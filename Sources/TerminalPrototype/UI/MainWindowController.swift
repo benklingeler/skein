@@ -5,6 +5,7 @@ final class MainWindowController: NSWindowController {
     private let store: WorkspaceStore
     private let paneArea: PaneAreaView
     private let splitController: SidebarSplitController
+    private let title = GlidingView()
     private let titleLeading: NSLayoutConstraint
     var onActive: (() -> Void)?
 
@@ -15,7 +16,10 @@ final class MainWindowController: NSWindowController {
             store: store, onNewPane: { controller?.newTab(nil) }, onOpenFile: { controller?.openFile(nil) }
         )
         let content = Self.belowToolbar(paneArea)
-        titleLeading = Self.placeTitle(Self.hosting(TitleView(store: store)), over: content.view)
+        let titleText = Self.hosting(TitleView(store: store))
+        titleText.autoresizingMask = [.width, .height]
+        title.addSubview(titleText)
+        titleLeading = Self.placeTitle(title, over: content.view)
         splitController = SidebarSplitController(
             sidebar: Self.belowToolbar(Self.hosting(SidebarView(store: store))), content: content, defaults: defaults
         )
@@ -46,6 +50,10 @@ final class MainWindowController: NSWindowController {
             splitDown: { controller?.splitDown(nil) },
             newTab: { controller?.newTab(nil) }
         ).accessory())
+        splitController.willFold = { [paneArea, title] in
+            paneArea.rememberPlaces()
+            title.rememberPlace()
+        }
         splitController.onFold = { [weak self] in self?.alignTitle() }
         alignTitle()
         window.center()

@@ -9,6 +9,7 @@ final class SidebarSplitController: NSSplitViewController {
     private static let railKey = "sidebarIsRail"
 
     private(set) var isRail = false
+    var willFold: (() -> Void)?
     var onFold: (() -> Void)?
 
     private let sidebar: NSSplitViewItem
@@ -38,13 +39,36 @@ final class SidebarSplitController: NSSplitViewController {
         super.viewDidLayout()
         let isNarrow = view.bounds.width < Self.narrowWindow
         guard isNarrow != self.isNarrow else { return }
+        let isFirst = self.isNarrow == nil
         self.isNarrow = isNarrow
-        fold(isNarrow || defaults.bool(forKey: Self.railKey))
+        let rail = isNarrow || defaults.bool(forKey: Self.railKey)
+        if rail != isRail, !isFirst { dissolveSidebar() }
+        fold(rail)
     }
 
     func toggle() {
+        dissolveSidebar()
         fold(!isRail)
         if isNarrow == false { defaults.set(isRail, forKey: Self.railKey) }
+    }
+
+    /// Lays a picture of the sidebar over the new one and fades it, because list and rail have no rows in common.
+    private func dissolveSidebar() {
+        willFold?()
+        let view = sidebar.viewController.view
+        guard !Motion.isReduced, view.window?.isVisible == true,
+              let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+        else { return }
+        view.cacheDisplay(in: view.bounds, to: picture)
+        let old = NSImageView(frame: view.bounds)
+        old.image = NSImage(size: view.bounds.size)
+        old.image?.addRepresentation(picture)
+        view.addSubview(old)
+        Motion.run(Motion.fade) {
+            old.animator().alphaValue = 0
+        } then: {
+            old.removeFromSuperview()
+        }
     }
 
     private func fold(_ rail: Bool) {
@@ -72,6 +96,12 @@ final class SidebarSplitController: NSSplitViewController {
 }
 
 private final class PlainSplitView: NSSplitView {
+    /// What glides from one side to the other is not cut off at the divider.
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        subview.clipsToBounds = false
+    }
+
     override var dividerColor: NSColor { .clear }
     override var dividerThickness: CGFloat { 0 }
     override func drawDivider(in _: NSRect) {}

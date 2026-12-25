@@ -2,7 +2,7 @@
 
 **Name:** Skein, a flock flying in a V: many sessions, one direction. The storage keeps the first name (bundle ID `dev.local.terminal-prototype`, data folder, Swift module), so saved workspaces carry over.
 
-**Mark:** two wings that form a shell prompt, the lower one coral. It is the app icon and never appears in the window, where it would read as one more status symbol. [Mark.swift](scripts/icon/Mark.swift) is its only source. [scripts/icon.sh](scripts/icon.sh) draws the app icon from it: a flat Night tile on the macOS icon grid, with the mark spanning about half of the tile, so it reads at 16 pixels.
+**Mark:** two wings that form a shell prompt, the lower one coral. It is the app icon and never appears in the window, where it would read as one more status symbol. [Mark.swift](scripts/icon/Mark.swift) is its only source. [scripts/icon.sh](scripts/icon.sh) draws the app icon from it: a flat Night tile on the macOS icon grid, with the mark at 56% of the tile's height.
 
 **Colors** ([Palette.swift](Sources/TerminalPrototype/Brand/Palette.swift))
 

@@ -29,8 +29,8 @@ func render(_ pixels: Int) -> Data {
     context.setLineWidth(6)
     context.strokePath()
 
-    // The mark spans half of the tile's area, so it stays readable at 16 pixels.
-    let side: CGFloat = 640
+    // A good half of the tile's height, like the symbols of other Mac apps.
+    let side: CGFloat = 460
     let box = CGRect(x: 512 - side / 2, y: 512 - side / 2, width: side, height: side)
     for (wing, fill) in zip(Mark.wings(in: box), [0xFFFFFF, 0xFF6A52] as [UInt32]) {
         context.addPath(wing)

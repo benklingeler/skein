@@ -26,7 +26,9 @@ struct Hotkey: Equatable {
     }
 
     init(pressed event: NSEvent) throws(Refusal) {
-        let key = event.characters(byApplyingModifiers: [])?.lowercased() ?? ""
+        let pressed = event.charactersIgnoringModifiers ?? ""
+        // Without Shift, 1 is not "!". Arrows and the like would be control characters that way.
+        let key = Shortcut.typesNothing(pressed) ? pressed : event.characters(byApplyingModifiers: [])?.lowercased() ?? ""
         let shortcut = Shortcut(key: key, modifiers: event.modifierFlags)
         guard !key.isEmpty, !shortcut.modifiers.isDisjoint(with: [.command, .control, .option]) else {
             throw .needsModifier

@@ -130,6 +130,15 @@ struct OtherAppsTests {
         #expect(Hotkey("space control+x") == nil)
     }
 
+    @Test func arrowsAndFunctionKeysHaveNames() throws {
+        let down = try Hotkey(pressed: press("\u{F701}", code: kVK_DownArrow, [.control, .option, .function]))
+        #expect(down.shortcut.symbols == "⌃⌥↓")
+        let f19 = try Hotkey(pressed: press("\u{F716}", code: kVK_F19, [.control, .command, .function]))
+        #expect(f19.shortcut.symbols == "⌃⌘F19")
+        let one = try Hotkey(pressed: press("!", code: kVK_ANSI_1, [.control, .shift]))
+        #expect(one.shortcut.symbols == "⌃⇧1")
+    }
+
     @Test func aKeyThatTypesIsRefused() throws {
         #expect(throws: Hotkey.Refusal.needsModifier) { try Hotkey(pressed: press("t", code: kVK_ANSI_T, .shift)) }
     }

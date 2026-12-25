@@ -21,11 +21,14 @@ struct Shortcut: Equatable {
     init?(pressed event: NSEvent) {
         guard let key = event.charactersIgnoringModifiers?.lowercased(), !key.isEmpty else { return nil }
         var modifiers = event.modifierFlags
-        let typesNothing = Self.names[key] != nil
+        let typesNothing = Self.typesNothing(key)
         guard modifiers.contains(.command) || (modifiers.contains(.control) && typesNothing) else { return nil }
         if !typesNothing, key == key.uppercased() { modifiers.remove(.shift) }
         self.init(key: key, modifiers: modifiers)
     }
+
+    /// Arrows, function keys and the like.
+    static func typesNothing(_ key: String) -> Bool { names[key] != nil }
 
     // MARK: - As the settings keep it
 

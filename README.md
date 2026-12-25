@@ -49,7 +49,7 @@ Tabs open in the current workspace.
 | Cmd+Plus, Cmd+Minus, Cmd+0 | Font size |
 | Ctrl+Cmd+S | Fold the sidebar into a narrow rail, or unfold it |
 
-Right-click a workspace to rename it, choose its folder or close it. Its first terminal starts in that folder.
+Double-click a workspace to rename it. Right-click it to choose its folder or close it. Its first terminal starts in that folder.
 
 Rest the pointer on a terminal or workspace in the sidebar to see its CPU share, memory, programs, open ports and Git branch. A click on a port opens it in the browser. CPU is in percent of one core, as in Activity Monitor. The numbers are read only while the card is open. They include everything started from the terminal, except programs of other users, such as commands under `sudo`, and programs that detached themselves.
 

@@ -37,10 +37,13 @@ private struct WorkspaceSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if isRenaming, !isRail {
-                RenameField(name: workspace.name) { name in
+                RenameField(name: workspace.name) { name, isKeyboardFree in
                     if let name { store.rename(workspace, to: name) }
                     isRenaming = false
+                    if isKeyboardFree { store.active.focusedPane?.session.focus() }
                 }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 6)
             } else {
                 header
             }
@@ -77,6 +80,7 @@ private struct WorkspaceSection: View {
             }
         }
         .lineLimit(1)
+        .simultaneousGesture(TapGesture(count: 2).onEnded { if !isRail { isRenaming = true } })
         .hoverCard(hoverCard) { WorkspaceCard(workspace: workspace) }
         .accessibilityLabel(workspace.name)
         .contextMenu {
@@ -113,26 +117,6 @@ private struct WorkspaceSection: View {
         panel.message = "New terminals in \(workspace.name) start in this folder."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         workspace.folder = url.path
-    }
-}
-
-private struct RenameField: View {
-    @State var name: String
-    let finish: (String?) -> Void
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        TextField("Workspace name", text: $name)
-            .textFieldStyle(.roundedBorder)
-            .focused($isFocused)
-            .onAppear { isFocused = true }
-            .onSubmit { finish(name) }
-            .onExitCommand { finish(nil) }
-            .onChange(of: isFocused) { _, focused in
-                if !focused { finish(name) }
-            }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 6)
     }
 }
 

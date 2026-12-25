@@ -20,6 +20,8 @@ final class PaneHarness {
     private(set) var phases: [AgentStatus.Phase?] = [nil]
     /// Every distinct title the programs in the pane set, as sent.
     private(set) var titles: [String] = []
+    private(set) var finishedCommands = 0
+    private var isReady = false
     let store: WorkspaceStore
     private let integration: AgentIntegration
     private let window: NSWindow
@@ -68,8 +70,19 @@ final class PaneHarness {
         window.contentView = pane.session.view
         window.orderBack(nil)
         pane.session.focus()
+        // The shell integration reports the folder right before each prompt, whatever the user's prompt looks like.
+        let reportDirectory = pane.session.onDirectoryChange
+        pane.session.onDirectoryChange = { [weak self] directory in
+            reportDirectory?(directory)
+            self?.isReady = true
+        }
+        let finishCommand = pane.session.onCommandFinish
+        pane.session.onCommandFinish = { [weak self] in
+            finishCommand?()
+            self?.finishedCommands += 1
+        }
         guard start == nil, previous == nil else { return }
-        try await wait { pane.session.text.contains("➜") || pane.session.text.contains("%") }
+        try await wait { self.isReady }
     }
 
     var hasExited: Bool { store.active.panes.isEmpty }

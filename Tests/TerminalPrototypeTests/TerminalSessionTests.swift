@@ -21,12 +21,31 @@ struct TerminalSessionTests {
         #expect(output == "truecolor unset ghostty", "\(output)")
     }
 
+    @Test func theUsageShowsWhatRunsInTheTerminal() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let monitor = UsageMonitor { [harness.pane] }
+        let reading = Task { await monitor.run() }
+        defer { reading.cancel() }
+        let server = "import socket,time; s=socket.create_server((\"127.0.0.1\",0)); time.sleep(60)"
+        harness.type("python3 -c '\(server)'")
+        harness.press(.return)
+        try await harness.wait { monitor.usage[harness.pane.id]?.ports.isEmpty == false }
+
+        let usage = try #require(monitor.usage[harness.pane.id])
+        #expect(usage.programs.contains { $0.name == "zsh" })
+        #expect(usage.ports.count == 1)
+        #expect(usage.memory > 1_000_000)
+        #expect(usage.cpu != nil)
+    }
+
     /// Draws full rows of one color and looks at the middle of the frame.
     @Test func trueColorIsDrawn() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }
         harness.type("clear; printf '\\e[48;2;200;80;40m%*s\\e[0m' $((COLUMNS * (LINES - 3))) ''")
         harness.press(.return)
+        try await harness.wait { harness.finishedCommands == 1 }
         try await Task.sleep(for: .seconds(1))
         let color = try #require(try harness.picture().colorAt(x: 0.5, y: 0.5)?.usingColorSpace(.sRGB))
         #expect(abs(color.redComponent * 255 - 200) < 8)
@@ -97,7 +116,7 @@ struct TerminalSessionTests {
         #expect(!harness.pane.session.text.contains("line number 20\n"))
         harness.type(":q")
         harness.press(.return)
-        try await harness.wait { harness.pane.session.text.contains("➜") }
+        try await harness.wait { harness.finishedCommands == 1 }
         #expect(try await harness.output(of: "print -r -- ${TERMINAL_FILE-unset}") == "unset")
     }
 
@@ -144,6 +163,8 @@ struct TerminalSessionTests {
     @Test func leavingTheShellClosesThePane() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }
+        // Ghostty takes a shell that ends within 250 ms for a failed start and keeps its message open.
+        try await Task.sleep(for: .milliseconds(500))
         harness.type("exit")
         harness.press(.return)
         try await harness.wait { harness.hasExited }

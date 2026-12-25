@@ -41,6 +41,9 @@ final class TerminalSession {
     /// The scrollback and the screen as plain text.
     var text: String { surface?.readScreenText() ?? "" }
 
+    /// The terminal device of the shell, such as "/dev/ttys004", once it runs.
+    var device: String? { terminal.ttyName.flatMap { $0.isEmpty ? nil : $0 } }
+
     func paste(_ text: String) {
         terminal.paste(text: text)
     }

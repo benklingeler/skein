@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Both workspaces with all their terminals, so a waiting Claude session shows wherever it runs.
-/// As a rail it keeps the symbols and numbers and leaves the names to the tooltips.
+/// All workspaces with their terminals, so a waiting Claude session shows wherever it runs.
+/// As a rail it keeps the symbols and numbers and leaves the names to the cards that open on hover.
 struct SidebarView: View {
     let store: WorkspaceStore
+    @State private var hoverCard = HoverCard()
 
     var body: some View {
         GeometryReader { geometry in
@@ -11,7 +12,7 @@ struct SidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
                     ForEach(store.workspaces) { workspace in
-                        WorkspaceSection(store: store, workspace: workspace, isRail: isRail)
+                        WorkspaceSection(store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -28,6 +29,7 @@ private struct WorkspaceSection: View {
     let store: WorkspaceStore
     let workspace: Workspace
     let isRail: Bool
+    let hoverCard: HoverCard
     @State private var isRenaming = false
 
     private var isOpen: Bool { store.active === workspace }
@@ -50,6 +52,7 @@ private struct WorkspaceSection: View {
                     isRail: isRail,
                     select: { store.focus(pane) }
                 )
+                .hoverCard(hoverCard) { TerminalCard(pane: pane) }
             }
         }
     }
@@ -74,12 +77,31 @@ private struct WorkspaceSection: View {
             }
         }
         .lineLimit(1)
-        .help("\(workspace.name)\n\(workspace.folder.abbreviatingHome)")
+        .hoverCard(hoverCard) { WorkspaceCard(workspace: workspace) }
         .accessibilityLabel(workspace.name)
         .contextMenu {
             if !isRail { Button("Rename") { isRenaming = true } }
             Button("Choose Folder…", action: chooseFolder)
+            if store.workspaces.count > 1 {
+                Divider()
+                Button("Close Workspace", action: close)
+            }
         }
+    }
+
+    private func close() {
+        if !workspace.panes.isEmpty {
+            let alert = NSAlert()
+            let count = workspace.panes.count
+            alert.messageText = "Close \(workspace.name)?"
+            alert.informativeText = count == 1
+                ? "Its terminal and what runs in it will be closed."
+                : "Its \(count) terminals and what runs in them will be closed."
+            alert.addButton(withTitle: "Close")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        store.close(workspace)
     }
 
     private func chooseFolder() {
@@ -142,8 +164,7 @@ private struct PaneRow: View {
             }
         }
         .lineLimit(1)
-        .help(tooltip)
-        .accessibilityLabel(tooltip)
+        .accessibilityLabel(description)
     }
 
     private func shortcut(_ text: String) -> some View {
@@ -167,7 +188,7 @@ private struct PaneRow: View {
         }
     }
 
-    private var tooltip: String {
+    private var description: String {
         if let agent = pane.agent { return "\(pane.displayTitle)\n\(agent.label)" }
         return pane.isPaused ? "\(pane.displayTitle)\nContinues when you open it" : pane.displayTitle
     }

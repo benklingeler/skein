@@ -56,11 +56,39 @@ struct WindowPictureTests {
         try await saveSidebar(of: store, in: window.appearance, "sidebar-\(theme)")
         try await saveSidebar(of: store, width: 60, in: window.appearance, "rail-\(theme)")
 
+        first[1].session.paste("python3 -c 'import socket,time; s=[socket.create_server((\"127.0.0.1\",0)) for _ in range(2)]; time.sleep(60)'")
+        first[1].session.view.keyDown(with: try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
+        )))
+        try await Task.sleep(for: .seconds(1))
+        try await saveCard(TerminalCard(pane: first[1]), in: window.appearance, "card-terminal-\(theme)")
+        try await saveCard(TerminalCard(pane: first[0]), in: window.appearance, "card-idle-\(theme)")
+        try await saveCard(WorkspaceCard(workspace: store.workspaces[0]), in: window.appearance, "card-workspace-\(theme)")
+        try await saveCard(WorkspaceCard(workspace: store.workspaces[1]), in: window.appearance, "card-long-\(theme)")
+
         store.saveForQuit()
         let restarted = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
             TerminalSession(directory: directory, environment: [:])
         }
         try await saveSidebar(of: restarted, in: window.appearance, "sidebar-restarted-\(theme)")
+        try await saveCard(TerminalCard(pane: restarted.panes[0]), in: window.appearance, "card-paused-\(theme)")
+    }
+
+    private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {
+        let content = NSHostingView(rootView: card.background(Color.brandSelection))
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: NSSize(width: 300, height: 100)),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = content
+        window.orderBack(nil)
+        try await Task.sleep(for: .seconds(1))
+        window.setContentSize(content.fittingSize)
+        try await save(window, name)
+        window.close()
     }
 
     private func saveSidebar(

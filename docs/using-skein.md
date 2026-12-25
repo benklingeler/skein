@@ -34,6 +34,8 @@ Skein asks your own shell for all of this, with your completions, functions and 
 
 In gray stands the rest of the last command in the history of your shell that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge, and in fish its own suggestions do.
 
+A click into the line moves the cursor there, in zsh, bash and fish.
+
 ## Shells
 
 New terminals start the login shell of your account. The Terminal page of the settings has a choice of the others that are installed: zsh, bash and fish.
@@ -133,7 +135,7 @@ Secure Keyboard Entry in the Skein menu keeps other apps from reading what you t
 
 ## Look and keys
 
-The Appearance page of the settings has themes for light and dark, the opacity, the font, its size and the cursor. With an opacity below 100%, the blurred desktop shows through the window. Text stays solid, and so does the whole window in full screen. On the Shortcuts page, click the keys of a command and type others. Delete takes them away.
+The Appearance page of the settings has themes for light and dark, the opacity, the font, its size, the height of the lines and the cursor. With an opacity below 100%, the blurred desktop shows through the window. Text stays solid, and so does the whole window in full screen. On the Shortcuts page, click the keys of a command and type others. Delete takes them away.
 
 ## VoiceOver
 

@@ -186,6 +186,20 @@ struct TerminalSettingsTests {
         #expect(try #require(after.last) < #require(before.last) * 2 / 3, "\(columns) became \(smaller)")
     }
 
+    @Test func higherLinesLeaveRoomForFewer() async throws {
+        let engine = TerminalEngine()
+        let harness = try await PaneHarness(engine: engine)
+        defer { harness.close() }
+        let before = try await harness.grid()
+        let settings = AppSettings()
+        settings.lineHeight = 150
+        engine.apply(settings)
+        try await harness.wait { harness.pane.session.display.scroll.visible < before.rows }
+        let after = try await harness.grid()
+        #expect(after.columns == before.columns)
+        #expect(abs(Double(before.rows) / Double(after.rows) - 1.5) < 0.1, "\(before.rows) became \(after.rows)")
+    }
+
     @Test func theOptionKeyCanBeAlt() async throws {
         let engine = TerminalEngine()
         let harness = try await PaneHarness(engine: engine)

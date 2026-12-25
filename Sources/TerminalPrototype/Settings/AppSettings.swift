@@ -28,6 +28,8 @@ final class AppSettings {
     /// Nil for JetBrains Mono, which Ghostty brings.
     var fontFamily: String? { didSet { save(fontFamily, "fontFamily") } }
     var fontSize: Int { didSet { save(fontSize, "fontSize") } }
+    /// In percent of what the font asks for.
+    var lineHeight: Int { didSet { save(lineHeight, "lineHeight") } }
     /// The name of a theme, nil for the one of Skein.
     var lightTheme: String? { didSet { save(lightTheme, "lightTheme") } }
     var darkTheme: String? { didSet { save(darkTheme, "darkTheme") } }
@@ -78,6 +80,7 @@ final class AppSettings {
     @ObservationIgnored private let defaults: UserDefaults?
 
     static let fontSizes = 8 ... 32
+    static let lineHeights = 100 ... 160
     /// With less, text in gray is hard to read over a bright desktop.
     static let opacities = 60 ... 100
 
@@ -97,6 +100,7 @@ final class AppSettings {
         appearance = choice("appearance", .system)
         fontFamily = value("fontFamily", nil)
         fontSize = min(max(value("fontSize", 13), Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
+        lineHeight = min(max(value("lineHeight", 100), Self.lineHeights.lowerBound), Self.lineHeights.upperBound)
         lightTheme = value("lightTheme", nil)
         darkTheme = value("darkTheme", nil)
         opacity = min(max(value("opacity", 100), Self.opacities.lowerBound), Self.opacities.upperBound)

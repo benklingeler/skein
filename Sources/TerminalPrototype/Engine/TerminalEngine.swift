@@ -57,6 +57,7 @@ final class TerminalEngine {
         TerminalConfiguration { config in
             if let family = settings.fontFamily { config.withFontFamily(family) }
             config.withFontSize(Float(settings.fontSize))
+            config.withCustom("adjust-cell-height", "\(settings.lineHeight - 100)%")
             config.withBackgroundOpacity(settings.layerOpacity)
             config.withCursorStyle(settings.cursorShape.style)
             config.withCursorStyleBlink(settings.cursorBlinks)

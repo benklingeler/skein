@@ -34,6 +34,13 @@ struct AppearancePage: View {
                         Stepper("Size", value: $settings.fontSize, in: AppSettings.fontSizes).labelsHidden()
                     }
                 }
+                LabeledContent("Line height") {
+                    HStack(spacing: 6) {
+                        Text("\(settings.lineHeight)%").monospacedDigit().foregroundStyle(.primary)
+                        Stepper("Line height", value: $settings.lineHeight, in: AppSettings.lineHeights, step: 10)
+                            .labelsHidden()
+                    }
+                }
             }
             Section("Cursor") {
                 Picker("Shape", selection: $settings.cursorShape) {

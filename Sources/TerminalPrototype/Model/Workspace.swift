@@ -12,14 +12,20 @@ final class Workspace: Identifiable {
     let id = UUID()
     var name: String
     var folder: String
+    /// Whether the sidebar shows only the name and not the terminals.
+    var isFolded: Bool
     private(set) var tabs: [Tab]
     private(set) var selectedIndex: Int
     /// All panes in the order of the tabs.
     private(set) var panes: [Pane]
 
-    init(name: String, folder: String, tabs: [Tab] = [], selectedIndex: Int = 0, panes: [Pane] = []) {
+    init(
+        name: String, folder: String, isFolded: Bool = false,
+        tabs: [Tab] = [], selectedIndex: Int = 0, panes: [Pane] = []
+    ) {
         self.name = name
         self.folder = folder
+        self.isFolded = isFolded
         self.tabs = tabs
         self.selectedIndex = tabs.indices.contains(selectedIndex) ? selectedIndex : 0
         self.panes = panes

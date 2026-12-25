@@ -31,8 +31,11 @@ private struct WorkspaceSection: View {
     let isRail: Bool
     let hoverCard: HoverCard
     @State private var isRenaming = false
+    @State private var isHovered = false
+    @State private var lastClick: (time: Date, wasFolded: Bool)?
 
     private var isOpen: Bool { store.active === workspace }
+    private var isFolded: Bool { workspace.isFolded && !workspace.panes.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -42,16 +45,19 @@ private struct WorkspaceSection: View {
                     isRenaming = false
                     if isKeyboardFree { store.active.focusedPane?.session.focus() }
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 6)
+                .padding(.leading, 26)
+                .padding(.trailing, 4)
+                .padding(.vertical, 10)
             } else {
                 header
             }
-            ForEach(workspace.panesByTab, id: \.first?.id) { panes in
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(panes) { row(for: $0) }
+            if !isFolded {
+                ForEach(workspace.panesByTab, id: \.first?.id) { panes in
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(panes) { row(for: $0) }
+                    }
+                    .modifier(SplitFrame(count: panes.count))
                 }
-                .modifier(SplitFrame(count: panes.count))
             }
         }
     }
@@ -68,29 +74,61 @@ private struct WorkspaceSection: View {
     }
 
     private var header: some View {
-        HoverRow(isSelected: isOpen && workspace.panes.isEmpty, action: { store.open(workspace) }) {
+        HoverRow(isSelected: isOpen && (isFolded || workspace.panes.isEmpty), action: click) {
             if isRail {
-                Text(workspace.initials)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(isOpen ? Color.brandText : .brandMuted)
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: 2) {
+                    Text(workspace.initials)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(isOpen ? Color.brandText : .brandMuted)
+                    if isFolded {
+                        if let pane = workspace.stuckPanes.first ?? workspace.newlyFinishedPanes.first {
+                            StatusGlyph(pane: pane)
+                        } else {
+                            count
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
             } else {
+                Image(systemName: isFolded ? "chevron.right" : "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.brandMuted)
+                    .opacity(workspace.panes.isEmpty ? 0 : 1)
+                    .frame(width: 16, height: 16)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(workspace.name)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(isOpen ? Color.brandText : .brandMuted)
-                    Text(workspace.folder.abbreviatingHome)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.brandMuted)
-                        .truncationMode(.middle)
+                    if isFolded, let news = workspace.news {
+                        Text(news)
+                            .font(.system(size: 11, weight: isStuck ? .medium : .regular))
+                            .foregroundStyle(isStuck ? Color.brandCoral : .brandMuted)
+                    } else {
+                        Text(workspace.folder.abbreviatingHome)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.brandMuted)
+                            .truncationMode(.middle)
+                    }
                 }
+                Spacer(minLength: 0)
+                // The button that shows on hover takes the place of the count.
+                count
+                    .opacity(isFolded && !isHovered ? 1 : 0)
+                    .frame(minWidth: 16, alignment: .trailing)
             }
         }
         .lineLimit(1)
-        .simultaneousGesture(TapGesture(count: 2).onEnded { if !isRail { isRenaming = true } })
+        .accessibilityLabel(description)
+        .overlay(alignment: .trailing) {
+            if isHovered, !isRail {
+                IconButton(label: "New Terminal", symbol: "plus", action: addTerminal).padding(.trailing, 4)
+            }
+        }
+        .onHover { isHovered = $0 }
         .hoverCard(hoverCard) { WorkspaceCard(workspace: workspace) }
-        .accessibilityLabel(workspace.name)
         .contextMenu {
+            Button("New Terminal", action: addTerminal)
+            Divider()
             if !isRail { Button("Rename") { isRenaming = true } }
             Button("Choose Folder…", action: chooseFolder)
             if store.workspaces.count > 1 {
@@ -98,6 +136,38 @@ private struct WorkspaceSection: View {
                 Button("Close Workspace", action: close)
             }
         }
+    }
+
+    private var isStuck: Bool { !workspace.stuckPanes.isEmpty }
+
+    private var count: some View {
+        Text("\(workspace.panes.count)")
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(Color.brandMuted)
+            .fixedSize()
+    }
+
+    private var description: String {
+        guard isFolded else { return workspace.name }
+        let count = workspace.panes.count
+        return [workspace.name, "Folded, \(count) terminal\(count == 1 ? "" : "s")", workspace.news]
+            .compactMap(\.self).joined(separator: "\n")
+    }
+
+    /// The second click of a double-click renames and takes back what the first one folded.
+    private func click() {
+        if !isRail, let lastClick, -lastClick.time.timeIntervalSinceNow < NSEvent.doubleClickInterval {
+            self.lastClick = nil
+            workspace.isFolded = lastClick.wasFolded
+            isRenaming = true
+        } else {
+            lastClick = (.now, workspace.isFolded)
+            store.openOrFold(workspace)
+        }
+    }
+
+    private func addTerminal() {
+        store.addTab(to: workspace)
     }
 
     private func close() {
@@ -196,6 +266,22 @@ private struct PaneRow: View {
     private var description: String {
         let status = pane.isPaused ? "Continues when you open it" : pane.statusText(at: pane.agent?.since ?? .now)
         return [pane.displayTitle, status].compactMap(\.self).joined(separator: "\n")
+    }
+}
+
+extension Workspace {
+    var stuckPanes: [Pane] { panes.filter(\.isStuck) }
+
+    var newlyFinishedPanes: [Pane] {
+        panes.filter { $0.agent?.phase == .finished && $0.agent?.isSeen == false }
+    }
+
+    /// What a folded workspace says about its terminals: first what needs the user, then what is finished.
+    var news: String? {
+        let stuck = stuckPanes.count
+        if stuck > 0 { return stuck == 1 ? "1 needs you" : "\(stuck) need you" }
+        let finished = newlyFinishedPanes.count
+        return finished > 0 ? "\(finished) finished" : nil
     }
 }
 

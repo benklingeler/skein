@@ -62,6 +62,23 @@ final class WorkspaceStore {
         workspace.focusedPane?.markSeen()
     }
 
+    /// Folds or unfolds the open workspace. Opens any other one and shows its terminals.
+    func openOrFold(_ workspace: Workspace) {
+        if active === workspace, !workspace.tabs.isEmpty {
+            workspace.isFolded.toggle()
+        } else {
+            workspace.isFolded = false
+            open(workspace)
+        }
+    }
+
+    /// Opens a workspace with a new terminal in its folder.
+    func addTab(to workspace: Workspace) {
+        workspace.isFolded = false
+        active = workspace
+        addTab(in: workspace.folder)
+    }
+
     /// Opens a new workspace for a folder and names it after the folder, unless there is a name.
     func addWorkspace(folder: String? = nil, name: String? = nil) {
         let folder = folder ?? currentDirectory
@@ -191,6 +208,8 @@ final class WorkspaceStore {
         struct Entry: Codable {
             var name: String
             var folder: String
+            /// Missing in files from before workspaces could fold.
+            var isFolded: Bool?
             var tabs: [Workspace.Tab] = []
             var selectedIndex = 0
             var panes: [Pane.Saved] = []
@@ -225,8 +244,8 @@ final class WorkspaceStore {
         let saved = Saved(
             workspaces: workspaces.map {
                 .init(
-                    name: $0.name, folder: $0.folder, tabs: $0.tabs, selectedIndex: $0.selectedIndex,
-                    panes: $0.panes.map(\.saved)
+                    name: $0.name, folder: $0.folder, isFolded: $0.isFolded, tabs: $0.tabs,
+                    selectedIndex: $0.selectedIndex, panes: $0.panes.map(\.saved)
                 )
             },
             activeIndex: workspaces.firstIndex { $0 === active } ?? 0
@@ -278,7 +297,7 @@ final class WorkspaceStore {
         }
         let known = Set(panes.map(\.id))
         return Workspace(
-            name: entry.name, folder: entry.folder,
+            name: entry.name, folder: entry.folder, isFolded: entry.isFolded ?? false,
             tabs: entry.tabs.filter { known.isSuperset(of: $0.tree.paneIDs) },
             selectedIndex: entry.selectedIndex, panes: panes
         )

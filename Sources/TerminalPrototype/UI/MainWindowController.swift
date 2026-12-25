@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 final class MainWindowController: NSWindowController {
-    private let store: WorkspaceStore
+    let store: WorkspaceStore
     private let paneArea: PaneAreaView
     private let splitController: SidebarSplitController
     private let title = GlidingView()
@@ -225,7 +225,7 @@ extension MainWindowController: NSMenuItemValidation {
              #selector(evenOutSplits):
             return (store.active.tree?.paneIDs.count ?? 0) > 1
         default:
-            return true
+            return canPerformCommand(item) ?? true
         }
     }
 }

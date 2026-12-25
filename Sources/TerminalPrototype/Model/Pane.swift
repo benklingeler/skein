@@ -43,12 +43,12 @@ final class Pane: Identifiable {
         self.directory = directory
         self.session = session
         settings = services.settings
-        shell = PaneShell(services: services) { [weak session] in session?.send($0) }
+        shell = PaneShell(services: services, session: session)
     }
 
     init(_ saved: Saved, session: TerminalSession, services: ShellServices = ShellServices()) {
         settings = services.settings
-        shell = PaneShell(services: services) { [weak session] in session?.send($0) }
+        shell = PaneShell(services: services, session: session)
         id = saved.id
         directory = saved.directory
         title = saved.title

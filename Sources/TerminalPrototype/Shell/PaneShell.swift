@@ -15,6 +15,11 @@ final class ShellServices {
         unknownPrograms = UnknownPrograms(history: history)
     }
 
+    /// The command line agent that writes commands, if there is one.
+    var assistant: (assistant: CommandAssistant, program: URL)? {
+        CommandAssistant.find(settings.assistant, in: path)
+    }
+
     func shellStarted(path: String, history file: String) {
         if !path.isEmpty { self.path = path }
         Task { await history.readShellHistory(at: file) }
@@ -32,22 +37,35 @@ final class PaneShell {
     }
 
     let menu: CompletionMenu
+    let question: CommandQuestion
     /// Whether the shell waits for a command.
     private(set) var isAtPrompt = false
     private(set) var running: RunningCommand?
     private(set) var last: (command: RunningCommand, record: CommandRecord)?
 
+    @ObservationIgnored private(set) var line = ""
     @ObservationIgnored private let services: ShellServices
     @ObservationIgnored private let send: (String) -> Void
+    @ObservationIgnored private let readScreen: () -> String
     /// In the vi mode of the shell, Escape is also the key to its commands.
     @ObservationIgnored private var usesVi = false
+    /// Whether a line that starts with # can be a comment. Otherwise it is always a question.
+    @ObservationIgnored private var hasComments = false
 
-    init(services: ShellServices, send: @escaping (String) -> Void) {
+    init(services: ShellServices, readScreen: @escaping () -> String = { "" }, send: @escaping (String) -> Void) {
         self.services = services
         self.send = send
+        self.readScreen = readScreen
         menu = CompletionMenu(edit: { send($0.keys) }, uses: { [history = services.history] in history.uses(of: $0) })
+        question = CommandQuestion(services: services) { send($0.keys) }
         menu.completeUnknown = { [services] in
             await services.unknownPrograms.completions(for: $0, path: services.path)
+        }
+    }
+
+    convenience init(services: ShellServices, session: TerminalSession) {
+        self.init(services: services, readScreen: { [weak session] in session?.text ?? "" }) { [weak session] in
+            session?.send($0)
         }
     }
 
@@ -59,19 +77,24 @@ final class PaneShell {
         switch message {
         case let .shell(path, history):
             services.shellStarted(path: path, history: history)
-        case let .prompt(_, isVi):
+        case let .prompt(id, isVi, hasComments):
             usesVi = isVi
+            self.hasComments = hasComments
             isAtPrompt = true
             menu.lineStarted()
+            changeLine(ShellLine(id: id, text: "", cursor: 0))
         case let .line(line):
             menu.lineChanged(to: line)
+            changeLine(line)
         case let .matches(matches):
             menu.found(matches)
-        case .ask:
-            break
+        case let .ask(line, text, environment):
+            menu.close()
+            ask(text, line: line, environment: environment)
         case .accepted:
             isAtPrompt = false
             menu.lineAccepted()
+            question.close()
         case let .started(command, prompt):
             isAtPrompt = false
             running = RunningCommand(command: command, prompt: prompt, start: .now)
@@ -82,9 +105,53 @@ final class PaneShell {
         }
     }
 
-    /// Whether the menu took a key before the terminal gets it.
+    private func changeLine(_ line: ShellLine) {
+        self.line = line.text
+        question.lineChanged(to: line)
+    }
+
+    // MARK: - Questions
+
+    /// Whether the last command failed and the shell waits, so that an assistant can look at it.
+    var canFix: Bool {
+        guard isAtPrompt, let last, !last.record.command.isEmpty else { return false }
+        return last.record.exitCode != 0 && services.assistant != nil
+    }
+
+    var canAsk: Bool { isAtPrompt && services.assistant != nil }
+
+    /// Turns the line into the start of a question. The user goes on typing.
+    func startQuestion() {
+        guard CommandQuestion.question(in: line) == nil else { return }
+        edit(.set("# " + line))
+    }
+
+    func fixLast() {
+        guard canFix else { return }
+        edit(.ask(fix: true))
+    }
+
+    private func ask(_ text: String?, line: Int, environment: [String: String]) {
+        let context = QuestionContext(folder: environment["PWD"] ?? NSHomeDirectory())
+        if let text {
+            question.ask(context.question(text), line: line, environment: environment)
+        } else if let last {
+            question.ask(context.fix(last.record, output: lastOutput), line: line, environment: environment)
+        }
+    }
+
+    /// What the last command printed, as far as the terminal still has it.
+    var lastOutput: String? {
+        guard let last, !last.record.command.isEmpty else { return nil }
+        return CommandOutput.last(
+            in: readScreen(), prompt: last.command.prompt, command: last.record.command, isAtPrompt: isAtPrompt
+        )
+    }
+
+    // MARK: - Keys
+
+    /// Whether the app took a key before the terminal gets it.
     func handle(_ event: NSEvent) -> Bool {
-        guard menu.isOpen else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key: CompletionMenu.Key? = switch (event.keyCode, modifiers) {
         case (48, []): .tab
@@ -95,6 +162,7 @@ final class PaneShell {
         case (53, []): .escape
         default: nil
         }
+        guard menu.isOpen else { return handleForQuestion(key) }
         guard let key else {
             menu.passed()
             return false
@@ -102,5 +170,18 @@ final class PaneShell {
         let isTaken = menu.handle(key)
         if key == .escape, usesVi { return false }
         return isTaken
+    }
+
+    private func handleForQuestion(_ key: CompletionMenu.Key?) -> Bool {
+        switch (key, question.state) {
+        case (.escape, _):
+            return question.escape() && !usesVi
+        case (.accept, .offered) where !hasComments && CommandQuestion.question(in: line) != "":
+            // The shell would only say that there is no command "#".
+            edit(.ask(fix: false))
+            return true
+        default:
+            return false
+        }
     }
 }

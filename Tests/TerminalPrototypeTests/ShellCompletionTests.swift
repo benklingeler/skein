@@ -101,7 +101,7 @@ struct ShellCompletionTests {
     @Test func theMenuStandsUnderTheWord() async throws {
         let harness = try await start()
         defer { harness.close() }
-        let popup = CompletionPopup(session: harness.pane.session, menu: harness.pane.shell.menu)
+        let popup = CompletionPopup(session: harness.pane.session, shell: harness.pane.shell)
         harness.type("cd ")
         try await harness.wait { popup.panel != nil }
         let panel = try #require(popup.panel)

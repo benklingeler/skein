@@ -4,13 +4,14 @@ import Foundation
 nonisolated enum ShellMessage: Equatable, Sendable {
     /// Where the shell finds programs, and the file with its history.
     case shell(path: String, history: String)
-    /// A new prompt waits for a line.
-    case prompt(line: Int, isVi: Bool)
+    /// A new prompt waits for a line. With comments, a line that starts with # can be meant as one.
+    case prompt(line: Int, isVi: Bool, hasComments: Bool)
     /// The line or the place of the cursor in it changed.
     case line(ShellLine)
     case matches(CompletionMatches)
-    /// A question on a line such as "# find large files".
-    case ask(line: Int, question: String)
+    /// A question on a line such as "# find large files", or nil for what to do about the last command. It comes with
+    /// the exported variables, because the user's agents may need them to sign in.
+    case ask(line: Int, question: String?, environment: [String: String])
     /// The user is done with the line.
     case accepted
     /// A command starts. The text is empty if it stays out of the history. The prompt is its last line.
@@ -27,8 +28,8 @@ nonisolated enum ShellMessage: Equatable, Sendable {
             guard let path = fields.text(), let history = fields.text() else { return nil }
             self = .shell(path: path, history: history)
         case "prompt":
-            guard let line = fields.number(), let keys = fields.text() else { return nil }
-            self = .prompt(line: line, isVi: keys == "vi")
+            guard let line = fields.number(), let keys = fields.text(), let comments = fields.text() else { return nil }
+            self = .prompt(line: line, isVi: keys == "vi", hasComments: comments == "on")
         case "line":
             guard let id = fields.number(), let cursor = fields.number(), let text = fields.text() else { return nil }
             self = .line(ShellLine(id: id, text: text, cursor: cursor))
@@ -36,8 +37,10 @@ nonisolated enum ShellMessage: Equatable, Sendable {
             guard let matches = CompletionMatches(&fields) else { return nil }
             self = .matches(matches)
         case "ask":
-            guard let line = fields.number(), let question = fields.text() else { return nil }
-            self = .ask(line: line, question: question)
+            guard let line = fields.number(), let kind = fields.text(), let question = fields.text() else { return nil }
+            var environment: [String: String] = [:]
+            while let name = fields.text(), let value = fields.text() { environment[name] = value }
+            self = .ask(line: line, question: kind == "question" ? question : nil, environment: environment)
         case "accepted":
             self = .accepted
         case "started":
@@ -95,17 +98,20 @@ nonisolated struct ShellLine: Equatable, Sendable {
 nonisolated enum ShellEdit: Equatable, Sendable {
     /// Replaces a part of the line, unless it has changed since.
     case replace(line: Int, from: Int, to: Int, text: String)
-    /// Puts a text in place of the whole line.
-    case set(String)
+    /// Puts a text in place of the whole line, whatever it is by now or only if it still has this number.
+    case set(String, line: Int? = nil)
     case run(String)
+    /// Lets the shell ask what is on its line, or what to do about the last command.
+    case ask(fix: Bool)
 
     /// The key that zsh waits for, and the message behind it. Everything but plain letters is written as a number, so
     /// that no part of it acts as a key.
     var keys: String {
         let message = switch self {
         case let .replace(line, from, to, text): "replace \(line) \(Self.encode(text)) \(from) \(to)"
-        case let .set(text): "set 0 \(Self.encode(text))"
+        case let .set(text, line): "set \(line ?? 0) \(Self.encode(text))"
         case let .run(text): "run 0 \(Self.encode(text))"
+        case let .ask(fix): "ask 0 \(fix ? "fix" : "question")"
         }
         return "\u{1B}[83;75~\(message)\u{1B}[201~"
     }

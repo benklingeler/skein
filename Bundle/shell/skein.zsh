@@ -12,7 +12,7 @@ typeset -g _skein_port="${TERMINAL_HOOK_URL##*:}"
 typeset -g _skein_settings="${${(%):-%x}:A:h}/settings.zsh"
 [[ -z "$TERMINAL_SHELL_SETTINGS" ]] || _skein_settings="$TERMINAL_SHELL_SETTINGS"
 # What the settings file can turn off.
-typeset -g _skein_menu=1 _skein_typing=1 _skein_ghost=1 _skein_ssh=1
+typeset -g _skein_menu=1 _skein_typing=1 _skein_ghost=1 _skein_ssh=1 _skein_questions=1
 
 # Sends fields to the app, separated by zero bytes. It does not wait for the answer, so it costs no time.
 function _skein_send {
@@ -35,12 +35,12 @@ typeset -g _skein_line= _skein_cursor= _skein_asked=
 
 function _skein_line_started {
     [[ ! -r "$_skein_settings" ]] || builtin source -- "$_skein_settings"
-    _skein_line= _skein_cursor= _skein_asked=
+    _skein_line= _skein_cursor=0 _skein_asked=
     _skein_take_tab
     (( ++_skein_line_id ))
     local keys=emacs
     [[ "$(bindkey -lL main)" != *' viins main' ]] || keys=vi
-    _skein_send prompt $_skein_line_id $keys
+    _skein_send prompt $_skein_line_id $keys $options[interactivecomments]
 }
 
 function _skein_line_changed {
@@ -264,12 +264,21 @@ function _skein_take_tab {
     fi
 }
 
+# Lets the app ask a command line agent, about a line like "# find large files" or about the last command. The app
+# starts the agent itself and needs the variables that the agent would have here, such as the one with its key.
+function _skein_ask_app {
+    setopt localoptions extendedglob
+    local -a exported
+    local name
+    for name in ${(k)parameters[(R)*export*]}; do exported+=("$name" "${(P)name}"); done
+    _skein_send ask $_skein_line_id "$1" "${${BUFFER##[[:space:]]#\##}##[[:space:]]#}" "${exported[@]}"
+}
+
 function skein-tab {
     setopt localoptions extendedglob
-    if [[ "$LBUFFER" == [[:space:]]#'#'[[:space:]]#[^[:space:]]* ]]; then
-        # A line like "# find large files" is a question.
-        _skein_send ask $_skein_line_id "${${BUFFER##[[:space:]]#\#}##[[:space:]]#}"
-    elif [[ -z "${LBUFFER//[[:space:]]/}" || "$CONTEXT" != start || "$LBUFFER" == *"${FZF_COMPLETION_TRIGGER-**}" ]]; then
+    if (( _skein_questions )) && [[ "$BUFFER" == [[:space:]]#'#'##[[:space:]]#[^[:space:]]* ]]; then
+        _skein_ask_app question
+    elif (( ! _skein_menu )) || [[ -z "${LBUFFER//[[:space:]]/}" || "$CONTEXT" != start || "$LBUFFER" == *"${FZF_COMPLETION_TRIGGER-**}" ]]; then
         zle "${_skein_tab_widget:-expand-or-complete}"
     else
         _skein_asked="$LBUFFER"
@@ -293,7 +302,12 @@ function skein-receive {
             local -i from=$parts[4] to=$parts[5]
             BUFFER="${BUFFER[1,from]}$text${BUFFER[to+1,-1]}"
             CURSOR=$(( from + $#text )) ;;
-        (set) BUFFER="$text" CURSOR=$#text ;;
+        (set)
+            (( ! parts[2] || parts[2] == _skein_line_id )) || return 0
+            BUFFER="$text" CURSOR=$#text
+            # A whole command from the app needs no completions.
+            _skein_asked="$text" ;;
+        (ask) _skein_ask_app "$text" ;;
         (run)
             BUFFER="$text" CURSOR=$#text
             zle accept-line ;;

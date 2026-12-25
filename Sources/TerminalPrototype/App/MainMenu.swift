@@ -8,6 +8,7 @@ enum MainMenu {
             appMenu(appName, controller),
             shellMenu(controller),
             editMenu(controller),
+            commandMenu(controller),
             viewMenu(controller),
             goMenu(controller),
             windows,
@@ -75,6 +76,16 @@ enum MainMenu {
         ))
         menu.addItem(.separator())
         menu.addItem(item("Clear", #selector(MainWindowController.clearTerminal), "k", target: controller))
+        return menu
+    }
+
+    private static func commandMenu(_ controller: MainWindowController) -> NSMenu {
+        let menu = NSMenu(title: "Command")
+        menu.addItem(item("Write a Command…", #selector(MainWindowController.writeCommand), "i", target: controller))
+        menu.addItem(item(
+            "Fix Last Command", #selector(MainWindowController.fixLastCommand), "i", [.command, .shift],
+            target: controller
+        ))
         return menu
     }
 

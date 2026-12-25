@@ -121,6 +121,7 @@ final class AppSettings {
         _skein_typing=\(completesWhileTyping ? 1 : 0)
         _skein_ghost=\(suggestsFromHistory ? 1 : 0)
         _skein_ssh=\(adaptsSSH ? 1 : 0)
+        _skein_questions=\(assistant == .off ? 0 : 1)
 
         """
     }

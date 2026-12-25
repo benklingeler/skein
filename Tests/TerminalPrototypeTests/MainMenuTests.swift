@@ -22,9 +22,9 @@ struct MainMenuTests {
 
     @Test func macOSKnowsTheMenusItAddsTo() throws {
         let menus = try makeMenu()
-        #expect(menus.map(\.title) == ["Skein", "Shell", "Edit", "View", "Go", "Window", "Help"])
-        #expect(NSApp.windowsMenu === menus[5])
-        #expect(NSApp.helpMenu === menus[6])
+        #expect(menus.map(\.title) == ["Skein", "Shell", "Edit", "Command", "View", "Go", "Window", "Help"])
+        #expect(NSApp.windowsMenu === menus[6])
+        #expect(NSApp.helpMenu === menus[7])
         #expect(NSApp.servicesMenu != nil)
     }
 

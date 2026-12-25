@@ -10,9 +10,11 @@ struct ShellMessageTests {
     @Test func messagesOfTheShellAreRead() throws {
         #expect(message("shell", "/bin:/usr/bin", "/Users/a/.zsh_history")
             == .shell(path: "/bin:/usr/bin", history: "/Users/a/.zsh_history"))
-        #expect(message("prompt", "3", "vi") == .prompt(line: 3, isVi: true))
+        #expect(message("prompt", "3", "vi", "off") == .prompt(line: 3, isVi: true, hasComments: false))
         #expect(message("line", "4", "2", "ls ö") == .line(ShellLine(id: 4, text: "ls ö", cursor: 2)))
-        #expect(message("ask", "5", "find large files") == .ask(line: 5, question: "find large files"))
+        #expect(message("ask", "5", "question", "find large files", "HOME", "/Users/a", "EMPTY", "")
+            == .ask(line: 5, question: "find large files", environment: ["HOME": "/Users/a", "EMPTY": ""]))
+        #expect(message("ask", "5", "fix", "") == .ask(line: 5, question: nil, environment: [:]))
         #expect(message("accepted") == .accepted)
         #expect(message("started", "make", "~ $ ") == .started(command: "make", prompt: "~ $ "))
         guard case let .finished(record) = message("finished", "2", "1.5", "/tmp", "make") else {

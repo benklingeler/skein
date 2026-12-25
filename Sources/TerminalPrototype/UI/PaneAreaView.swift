@@ -182,7 +182,7 @@ private final class PaneCardView: NSView {
     init(pane: Pane) {
         session = pane.session
         completionMenu = pane.shell.menu
-        completionPopup = CompletionPopup(session: pane.session, menu: pane.shell.menu)
+        completionPopup = CompletionPopup(session: pane.session, shell: pane.shell)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 10

@@ -162,6 +162,12 @@ SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
 
 The lines beside the window end at the sidebar rows. If the rows move, correct `ROWS` in `site/skein.js`. `site/images/social.png` is a picture of the page itself, 1200 by 630, for link previews.
 
+The page is live at https://skein.synode.dev, as static assets on Cloudflare Workers. The account and the domain are in `wrangler.jsonc`. To deploy a change:
+
+```bash
+pnpm dlx wrangler@4 deploy
+```
+
 ## License
 
 Skein is under the [MIT License](LICENSE). Two parts have licenses of their own: the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the fonts in `site/fonts` are under the SIL Open Font License, with the texts beside them.

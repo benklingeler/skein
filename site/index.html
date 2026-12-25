@@ -11,7 +11,9 @@
 <meta property="og:title" content="Eleven terminals. One needs you.">
 <meta property="og:description" content="Skein is a Mac terminal that shows what Claude Code is doing in every pane.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="images/social.png">
+<meta property="og:url" content="https://skein.synode.dev/">
+<meta property="og:image" content="https://skein.synode.dev/images/social.png">
+<link rel="canonical" href="https://skein.synode.dev/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="images/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="images/touch-icon.png">
@@ -154,7 +156,7 @@
   <section class="commands page" id="commands">
     <div>
       <h2>Open it from anywhere.</h2>
-      <p>Run <code>scripts/install-sk.sh</code> once, and <code>sk</code> works in every terminal on your Mac. It starts Skein if it has to.</p>
+      <p>Run <code class="path">build/Skein.app/<wbr>Contents/<wbr>MacOS/sk install</code> once, and <code>sk</code> works in every terminal on your Mac. It starts Skein if it has to.</p>
       <table>
         <caption class="hidden">The sk command</caption>
         <tr><th scope="row"><code>sk</code></th><td>New tab in this folder</td></tr>
@@ -186,7 +188,7 @@
     <dl>
       <div>
         <dt>Does it change my Claude settings?</dt>
-        <dd>No. Skein hands its hooks to <code>claude</code> when you start it in a pane. Your <code>settings.json</code> stays as it is, and your own hooks still run.</dd>
+        <dd>Only if you run <code>sk install</code>, which adds a plugin, and <code>sk uninstall</code> takes it out again. Without it, Skein hands its hooks to <code>claude</code> when you start it in a pane. Your own hooks still run.</dd>
       </div>
       <div>
         <dt>Where do the hooks report to?</dt>
@@ -201,8 +203,8 @@
         <dd>Skein asks first while Claude is busy, a program is running, or something in the background listens on a port.</dd>
       </div>
       <div>
-        <dt>Is it useful without Claude Code?</dt>
-        <dd>It is a terminal with workspaces, tabs and splits, drawn by Ghostty's engine. The states need Claude Code, started from zsh.</dd>
+        <dt>Does it work with other agents?</dt>
+        <dd>Gemini CLI shows its states too, after <code>sk install</code>. Codex and Copilot CLI are built in, but not yet tested with the real programs. Without an agent, Skein is a terminal with workspaces, tabs and splits.</dd>
       </div>
     </dl>
   </section>

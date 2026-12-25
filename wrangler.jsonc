@@ -1,0 +1,10 @@
+// The website in site/, as static assets on Cloudflare Workers.
+{
+  "name": "skein",
+  "account_id": "5c620efb31582f7de8a885bd2487827e",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./site" },
+  "routes": [{ "pattern": "skein.synode.dev", "custom_domain": true }]
+}

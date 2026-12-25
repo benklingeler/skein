@@ -24,8 +24,10 @@ final class WorkspaceStore {
     @ObservationIgnored var makeTerminalMenu: (() -> NSMenu)?
     /// Brings the window in front of the others.
     @ObservationIgnored var bringForward: (() -> Void)?
-    /// Gives a workspace a window of its own.
-    @ObservationIgnored var moveToNewWindow: ((Workspace) -> Void)?
+    /// What the other windows of the app show.
+    @ObservationIgnored var otherWindows: (() -> [WorkspaceStore])?
+    /// Gives a workspace to another window, or to a new one.
+    @ObservationIgnored var moveToWindow: ((Workspace, WorkspaceStore?) -> Void)?
     /// What became of a workspace file that could not be read at the start.
     @ObservationIgnored private(set) var damage: Damage?
 
@@ -152,21 +154,35 @@ final class WorkspaceStore {
         release(workspace)
     }
 
-    /// Takes a workspace out for another window, without ending its terminals.
+    /// Takes a workspace out for another window, without ending its terminals. Without its last one, the window has
+    /// to close.
     func release(_ workspace: Workspace) {
-        guard workspaces.count > 1, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
+        guard let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
+        guard workspaces.count > 1 else { return empty() }
         workspaces.remove(at: index)
         if active === workspace { open(workspaces[min(index, workspaces.count - 1)]) }
+    }
+
+    /// Takes a workspace from another window, with its running terminals.
+    func take(_ workspace: Workspace) {
+        workspaces.append(workspace)
+        workspace.panes.forEach(connect)
+        if !workspace.hasOwnName { takeProposedName(workspace) }
+        open(workspace)
     }
 
     /// Ends all terminals and forgets the file, because the window closes. Another window can open them again.
     func end() -> [ClosedPlaces.Place] {
         let places = workspaces.enumerated().map { place(of: $1, at: $0) }
+        empty()
+        try? FileManager.default.removeItem(at: file)
+        return places
+    }
+
+    private func empty() {
         (isSaving, hasQuit) = (false, true)
         workspaces = []
         active = Workspace(name: "", folder: "")
-        try? FileManager.default.removeItem(at: file)
-        return places
     }
 
     /// Lets "Reopen" bring back what another window had.

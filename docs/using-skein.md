@@ -20,7 +20,7 @@ In a window narrower than 820 points the sidebar folds by itself into a rail wit
 
 ## Windows
 
-Shift+Cmd+N opens another window with a workspace for the folder you are in. Each window has its own workspaces. To give one a window of its own, choose Move Workspace to New Window in the Shell menu or Move to New Window with a right-click on it. What runs in it goes on.
+Shift+Cmd+N opens another window with a workspace for the folder you are in. Each window has its own workspaces. To give one a window of its own, choose Move Workspace to New Window in the Shell menu or right-click it. With several windows, the right-click also moves it to one of the others, which are listed by the workspace that is open there. What runs in it goes on. A window closes when its last workspace moves away.
 
 The search for commands, terminals and output covers all windows, and Shift+Cmd+U also goes to a waiting agent in another one. The history, snippets and settings are the same everywhere.
 

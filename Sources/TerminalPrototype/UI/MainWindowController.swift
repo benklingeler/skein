@@ -67,7 +67,15 @@ final class MainWindowController: NSWindowController {
         )).accessory())
         store.makeTerminalMenu = { controller?.terminalMenu() ?? NSMenu() }
         store.bringForward = { controller?.bringForward() }
-        store.moveToNewWindow = { controller?.moveToNewWindow($0) }
+        store.otherWindows = { [weak store, weak windows] in store.flatMap { windows?.others(than: $0) } ?? [] }
+        store.moveToWindow = { [weak store, weak windows] workspace, other in
+            guard let store else { return }
+            if let other {
+                windows?.move(workspace, from: store, to: other)
+            } else {
+                windows?.move(workspace, from: store)
+            }
+        }
         splitController.willFold = { [paneArea, title] in
             paneArea.rememberPlaces()
             title.rememberPlace()
@@ -173,9 +181,7 @@ final class MainWindowController: NSWindowController {
     @objc func previousPane(_: Any?) { store.focusPane(offset: -1) }
 
     @objc func newWindow(_: Any?) { windows?.open(folder: store.active.focusedPane?.directory ?? store.active.folder) }
-    @objc func moveWorkspaceToNewWindow(_: Any?) { moveToNewWindow(store.active) }
-
-    private func moveToNewWindow(_ workspace: Workspace) { windows?.move(workspace, from: store) }
+    @objc func moveWorkspaceToNewWindow(_: Any?) { windows?.move(store.active, from: store) }
 
     /// A window that was never shown stays where it is.
     private func bringForward() {

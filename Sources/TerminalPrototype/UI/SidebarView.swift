@@ -221,8 +221,22 @@ private struct WorkspaceSection: View {
             Divider()
             if !isRail { Button("Rename") { isRenaming = true } }
             Button("Choose Folder…", action: chooseFolder)
+            let others = store.otherWindows?() ?? []
+            if !others.isEmpty {
+                Menu("Move to Window") {
+                    // A window has no name, so it is called after the workspace that is open in it.
+                    ForEach(others, id: \.active.id) { other in
+                        Button(other.active.name) { store.moveToWindow?(workspace, other) }
+                    }
+                    if store.workspaces.count > 1 {
+                        Divider()
+                        Button("New Window") { store.moveToWindow?(workspace, nil) }
+                    }
+                }
+            } else if store.workspaces.count > 1 {
+                Button("Move to New Window") { store.moveToWindow?(workspace, nil) }
+            }
             if store.workspaces.count > 1 {
-                Button("Move to New Window") { store.moveToNewWindow?(workspace) }
                 Divider()
                 Button("Close Workspace", action: close)
             }

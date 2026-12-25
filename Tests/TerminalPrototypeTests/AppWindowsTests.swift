@@ -90,6 +90,30 @@ final class AppWindowsTests {
         #expect(windows.controllers.count == 2)
     }
 
+    @Test func theLastWorkspaceThatMovesAwayClosesItsWindow() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        first.newWindow(nil)
+        let second = try #require(windows.current)
+        let workspace = second.store.active
+        let pane = try #require(workspace.panes.first)
+        #expect(second.store.otherWindows?().first === first.store)
+
+        second.store.moveToWindow?(workspace, first.store)
+        #expect(windows.controllers.count == 1)
+        #expect(windows.current === first)
+        #expect(first.store.workspaces.last === workspace)
+        #expect(first.store.active === workspace)
+        #expect(first.store.active.panes.first === pane)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "windows").path).isEmpty)
+        // It moved, so there is nothing to open again.
+        #expect(first.store.closed.last == nil)
+        first.store.addTab()
+        pane.session.onFocus?()
+        #expect(first.store.active.focusedPaneID == pane.id)
+    }
+
     @Test func aClosedWindowEndsItsTerminalsAndItsWorkspacesCanComeBack() async throws {
         let windows = try makeWindows()
         defer { close(windows) }

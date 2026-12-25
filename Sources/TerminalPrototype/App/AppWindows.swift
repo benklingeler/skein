@@ -97,6 +97,19 @@ final class AppWindows {
         open(with: workspace)
     }
 
+    /// Gives a workspace to another window. Its terminals go on, and a window without workspaces closes.
+    func move(_ workspace: Workspace, from store: WorkspaceStore, to other: WorkspaceStore) {
+        guard store !== other, let source = controllers.first(where: { $0.store === store }),
+              let target = controllers.first(where: { $0.store === other }),
+              store.workspaces.contains(where: { $0 === workspace }) else { return }
+        workspace.isFolded = false
+        store.release(workspace)
+        other.take(workspace)
+        makeCurrent(target)
+        if isShown { target.showWindow(nil) }
+        if store.workspaces.isEmpty { source.close() }
+    }
+
     private func open(with workspace: Workspace) {
         let before = current?.window
         // Sorted by name, they come back in the order in which they were opened.

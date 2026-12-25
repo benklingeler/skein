@@ -60,7 +60,9 @@ extension MainWindowController {
     /// What is useful with the pointer in a terminal, without the shortcuts that the main menu shows.
     func terminalMenu() -> NSMenu {
         let menu = NSMenu()
+        let link = pane?.session.linkAtMenu
         let groups: [[(String, Selector)]] = [
+            linkActions(for: link),
             [("Copy", #selector(NSText.copy(_:))), ("Paste", #selector(NSText.paste)),
              ("Select All", #selector(NSResponder.selectAll))],
             [("Copy Output of This Command", #selector(copyOutputHere)),
@@ -71,15 +73,36 @@ extension MainWindowController {
             [("Show Folder in Finder", #selector(showFolder)), ("Copy Folder Path", #selector(copyFolderPath))],
             [("Close Terminal", #selector(closePane))],
         ]
-        for group in groups {
+        for group in groups where !group.isEmpty {
             if !menu.items.isEmpty { menu.addItem(.separator()) }
             for (title, action) in group {
                 let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
                 if responds(to: action) { item.target = self }
+                if [#selector(openLink), #selector(copyLink)].contains(action) { item.representedObject = link }
                 menu.addItem(item)
             }
         }
         return menu
+    }
+
+    /// Anything can look like a path, so only one with a file counts.
+    private func linkActions(for link: String?) -> [(String, Selector)] {
+        guard let link, let pane else { return [] }
+        if TerminalSession.isWebLink(link) {
+            return [("Open Link", #selector(openLink)), ("Copy Link", #selector(copyLink))]
+        }
+        guard FileReference(link, in: pane.directory) != nil else { return [] }
+        return [("Open File", #selector(openLink)), ("Copy Path", #selector(copyLink))]
+    }
+
+    @objc func openLink(_ sender: Any?) {
+        if let link = (sender as? NSMenuItem)?.representedObject as? String { pane?.session.open(link: link) }
+    }
+
+    @objc func copyLink(_ sender: Any?) {
+        guard let link = (sender as? NSMenuItem)?.representedObject as? String else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(link, forType: .string)
     }
 
     @objc func showFolder(_: Any?) {

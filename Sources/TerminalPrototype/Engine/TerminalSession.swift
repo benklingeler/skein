@@ -99,6 +99,25 @@ final class TerminalSession {
         return selection
     }
 
+    /// The web address or path under the click of the menu.
+    var linkAtMenu: String? {
+        guard surface?.isMouseCaptured != true else { return nil }
+        return terminal.withLink(at: terminal.menuPoint) { display.link }
+    }
+
+    /// Never with the default app of the Mac for anything but web and mail, as a link can also name a script.
+    func open(link: String) {
+        if Self.isWebLink(link), let url = URL(string: link) {
+            NSWorkspace.shared.open(url)
+        } else {
+            onOpenFile?(link)
+        }
+    }
+
+    static func isWebLink(_ link: String) -> Bool {
+        ["http", "https", "mailto"].contains(URL(string: link)?.scheme?.lowercased())
+    }
+
     /// The terminal device of the shell, such as "/dev/ttys004", once it runs.
     var device: String? { terminal.ttyName.flatMap { $0.isEmpty ? nil : $0 } }
 
@@ -243,13 +262,9 @@ extension TerminalSession: TerminalSurfaceDesktopNotificationDelegate, TerminalS
 }
 
 extension TerminalSession: TerminalSurfaceOpenURLHandlingDelegate {
-    /// Always handled here: Ghostty would open anything else with its default app, scripts included.
+    /// Always handled here: Ghostty would open anything with its default app.
     func terminalShouldHandleOpenURL(_ text: String, kind _: TerminalOpenURLKind) -> Bool {
-        if let url = URL(string: text), ["http", "https", "mailto"].contains(url.scheme?.lowercased()) {
-            NSWorkspace.shared.open(url)
-        } else {
-            onOpenFile?(text)
-        }
+        open(link: text)
         return true
     }
 }

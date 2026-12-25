@@ -47,8 +47,8 @@ final class KeyedTerminalView: TerminalView {
 
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        guard let menu = onMenu?() else { return super.rightMouseDown(with: event) }
         menuPoint = event.locationInWindow
+        guard let menu = onMenu?() else { return super.rightMouseDown(with: event) }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
 
@@ -67,17 +67,36 @@ final class KeyedTerminalView: TerminalView {
     /// Selects what the command at a point in the window has printed. The engine does that for three clicks with
     /// Command. The release comes without it, as it would open a link there.
     func selectOutput(at point: NSPoint) {
-        func event(_ type: NSEvent.EventType, _ modifiers: NSEvent.ModifierFlags) -> NSEvent? {
-            NSEvent.mouseEvent(
-                with: type, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            )
-        }
-        guard let press = event(.leftMouseDown, .command), let release = event(.leftMouseUp, []) else { return }
+        guard let press = mouseEvent(.leftMouseDown, at: point, .command),
+              let release = mouseEvent(.leftMouseUp, at: point, [])
+        else { return }
         for _ in 0 ..< 3 {
             super.mouseDown(with: press)
             super.mouseUp(with: release)
         }
+    }
+
+    /// Lets the engine look for a link at a point in the window, which it does while Command is held. It reports the
+    /// link before "read" runs, and forgets it after. The pointer comes from outside, as the engine only looks when it
+    /// enters another cell.
+    func withLink<Result>(at point: NSPoint, read: () -> Result) -> Result {
+        let outside = convert(NSPoint(x: bounds.minX - 5, y: bounds.maxY + 5), to: nil)
+        func move(to point: NSPoint, _ modifiers: NSEvent.ModifierFlags) {
+            if let event = mouseEvent(.mouseMoved, at: point, modifiers) { super.mouseMoved(with: event) }
+        }
+        move(to: outside, .command)
+        move(to: point, .command)
+        defer { move(to: outside, []) }
+        return read()
+    }
+
+    private func mouseEvent(
+        _ type: NSEvent.EventType, at point: NSPoint, _ modifiers: NSEvent.ModifierFlags
+    ) -> NSEvent? {
+        NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        )
     }
 
     // MARK: - Services

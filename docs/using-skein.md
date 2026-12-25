@@ -118,6 +118,8 @@ macOS asks for permission when the first agent session starts. Sounds and banner
 
 Cmd+click a path in a terminal to open the file in a new tab, at the line if the path ends in one, such as `src/main.swift:12`. In programs that handle the mouse themselves, such as Claude Code in full screen, it is Shift+Cmd+click. Files open in `$VISUAL`, `$EDITOR` or vim, in this order. Pictures, PDFs, audio and video open in their default app.
 
+Right-click a web address or the path of a file to open or copy it.
+
 ## From other apps
 
 The Terminal page of the settings has two entries for this:

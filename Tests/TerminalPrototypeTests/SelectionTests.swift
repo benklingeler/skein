@@ -90,6 +90,43 @@ struct SelectionTests {
         #expect(opened.isEmpty)
     }
 
+    @Test func theMenuOnALinkOpensAndCopiesIt() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let controller = MainWindowController(store: harness.store)
+        harness.store.makeTerminalMenu = { controller.terminalMenu() }
+        let view = try #require(harness.pane.session.view as? KeyedTerminalView)
+        var opened: [String] = []
+        harness.pane.session.onOpenFile = { opened.append($0) }
+        // The address comes last, as a zsh can quote what is typed after one.
+        harness.type("clear; echo /etc/hosts; echo /etc/missing; echo plain; echo https://example.com/page")
+        harness.press(.return)
+        try await harness.wait { harness.pane.session.text.contains("/page\n") && harness.finishedCommands > 0 }
+        let lines = harness.pane.session.text.split(separator: "\n", omittingEmptySubsequences: false)
+        let cell = try #require(harness.pane.session.cursorFrame).height
+
+        func items(on line: Substring) throws -> [NSMenuItem] {
+            let row = try #require(lines.firstIndex(of: line))
+            let point = NSPoint(x: 30, y: view.bounds.height - 10 - (Double(row) + 0.5) * cell)
+            let click = try #require(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: view.convert(point, to: nil), modifierFlags: .control, timestamp: 0,
+                windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            return try #require(view.menu(for: click)).items
+        }
+        let web = try items(on: "https://example.com/page")
+        #expect(web.prefix(3).map(\.title) == ["Open Link", "Copy Link", ""])
+        #expect(web[1].representedObject as? String == "https://example.com/page")
+        let file = try items(on: "/etc/hosts")
+        #expect(file.prefix(3).map(\.title) == ["Open File", "Copy Path", ""])
+        #expect(try items(on: "/etc/missing").first?.title == "Copy")
+        #expect(try items(on: "plain").first?.title == "Copy")
+        #expect(harness.pane.session.display.link == nil)
+
+        controller.openLink(file[0])
+        #expect(opened == ["/etc/hosts"])
+    }
+
     @Test func aResetTakesBackWhatAProgramLeft() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

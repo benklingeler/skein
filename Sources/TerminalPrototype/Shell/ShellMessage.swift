@@ -1,11 +1,13 @@
 import Foundation
 
-/// What the line editor of a shell tells the app, see Bundle/shell/skein.zsh. The fields are separated by zero bytes.
+/// What a shell tells the app, see Bundle/shell. The fields are separated by zero bytes.
 nonisolated enum ShellMessage: Equatable, Sendable {
     /// Where the shell finds programs, and the file with its history.
     case shell(path: String, history: String)
     /// A new prompt waits for a line. With comments, a line that starts with # can be meant as one.
     case prompt(line: Int, isVi: Bool, hasComments: Bool)
+    /// bash waits for a line. It tells nothing about that line and takes none from the app.
+    case waiting
     /// The line or the place of the cursor in it changed.
     case line(ShellLine)
     case matches(CompletionMatches)
@@ -30,6 +32,8 @@ nonisolated enum ShellMessage: Equatable, Sendable {
         case "prompt":
             guard let line = fields.number(), let keys = fields.text(), let comments = fields.text() else { return nil }
             self = .prompt(line: line, isVi: keys == "vi", hasComments: comments == "on")
+        case "waiting":
+            self = .waiting
         case "line":
             guard let id = fields.number(), let cursor = fields.number(), let text = fields.text() else { return nil }
             self = .line(ShellLine(id: id, text: text, cursor: cursor))

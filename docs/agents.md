@@ -21,11 +21,11 @@ Everything is part of the app and is read from there, through the link `~/Librar
 
 `Bundle/agents` holds what Skein brings for each agent: hooks that call `sk hook`, which reports to the app on `127.0.0.1` with a token per app start. They run next to your own hooks. The app puts the events of every agent in the words of Claude Code, in `AgentEvents.swift`.
 
-Each pane starts zsh with a `claude` function that adds `--plugin-dir` with the plugin, so Claude Code needs no install there. The plugin also holds the skill, as `/skein:skein`. Claude Code may ask once before the first use.
+Each pane starts zsh or bash with a `claude` function that adds `--plugin-dir` with the plugin, so Claude Code needs no install there. The plugin also holds the skill, as `/skein:skein`. Claude Code may ask once before the first use.
 
 While Claude works, the sidebar shows its own `sk status` text, else its task list as "2/5 Fix the login", else "Working". A turn that ends while background agents still run shows as "Waiting for 2 agents", not as finished. A `claude` that Claude itself starts in the same terminal does not change the status.
 
-The function covers `claude` typed in zsh, not calls by full path, from scripts or from other shells. `sk install` covers those too. In a sandboxed Claude session the hooks still work, but `sk` needs `sandbox.network.allowLocalBinding` in the Claude Code settings.
+The function covers `claude` typed in that shell, not calls by full path, from scripts or from other shells. `sk install` covers those too. In a sandboxed Claude session the hooks still work, but `sk` needs `sandbox.network.allowLocalBinding` in the Claude Code settings.
 
 Hooks are silent between your approval of a tool and the end of that tool. In that gap the spinner in the window title of Claude, Gemini and Codex switches the status back to working.
 

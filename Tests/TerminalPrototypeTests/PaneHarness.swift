@@ -17,6 +17,7 @@ final class PaneHarness {
     /// What the app brings for the agents, as it is in the repository.
     nonisolated static let agents = repository.appending(path: "Bundle/agents")
     nonisolated static let shellScript = repository.appending(path: "Bundle/shell/skein.zsh")
+    nonisolated static let bashScript = repository.appending(path: "Bundle/shell/skein.bash")
     private nonisolated static let repository = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     nonisolated static let plugin = agents.appending(path: "claude/plugins/skein")
@@ -40,7 +41,7 @@ final class PaneHarness {
     init(
         directory: String? = nil, start: StartCommand? = nil, restarting previous: URL? = nil,
         size: NSSize = NSSize(width: 900, height: 600), services: ShellServices = ShellServices(),
-        engine: TerminalEngine = .shared
+        engine: TerminalEngine = .shared, shell: String = "/bin/zsh"
     ) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         // "swift test" sets it when its output is not a terminal; the shells would inherit it.
@@ -54,6 +55,7 @@ final class PaneHarness {
         receive = { pane, event in relay.store?.received(event, for: pane) }
         let integration = try AgentIntegration(
             folder: folder, plugin: Self.plugin, sk: Self.command, shellScript: Self.shellScript,
+            bashScript: Self.bashScript, userShell: shell,
             message: { pane, message in relay.store?.received(message, for: pane) },
             shell: { pane, message in relay.store?.received(message, for: pane) }, handler: receive
         )
@@ -66,7 +68,8 @@ final class PaneHarness {
             file: folder.appending(path: "workspaces.json"), services: services
         ) { pane, directory, start in
             TerminalSession(
-                directory: directory, environment: integration.environment(for: pane, start: start), engine: engine
+                directory: directory, environment: integration.environment(for: pane, start: start),
+                command: integration.command, engine: engine
             )
         }
         relay.store = store

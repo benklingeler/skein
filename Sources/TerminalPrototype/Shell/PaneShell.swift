@@ -48,6 +48,9 @@ final class PaneShell {
     let question: CommandQuestion
     /// Whether the shell waits for a command.
     private(set) var isAtPrompt = false
+    /// Whether the app can also change the line at the prompt, which only zsh allows.
+    var takesLines: Bool { isAtPrompt && editsLines }
+    private var editsLines = false
     private(set) var running: RunningCommand?
     private(set) var last: (command: RunningCommand, record: CommandRecord)?
 
@@ -89,8 +92,12 @@ final class PaneShell {
             usesVi = isVi
             self.hasComments = hasComments
             isAtPrompt = true
+            editsLines = true
             menu.lineStarted()
             changeLine(ShellLine(id: id, text: "", cursor: 0))
+        case .waiting:
+            isAtPrompt = true
+            editsLines = false
         case let .line(line):
             menu.lineChanged(to: line)
             changeLine(line)
@@ -122,11 +129,11 @@ final class PaneShell {
 
     /// Whether the last command failed and the shell waits, so that an assistant can look at it.
     var canFix: Bool {
-        guard isAtPrompt, let last, !last.record.command.isEmpty else { return false }
+        guard takesLines, let last, !last.record.command.isEmpty else { return false }
         return last.record.exitCode != 0 && services.assistant != nil
     }
 
-    var canAsk: Bool { isAtPrompt && services.assistant != nil }
+    var canAsk: Bool { takesLines && services.assistant != nil }
 
     /// Turns the line into the start of a question. The user goes on typing.
     func startQuestion() {

@@ -120,7 +120,7 @@ extension MainWindowController {
     /// Puts a command on the line of the shell without running it. A program that runs gets it as pasted text.
     private func insert(_ command: String) {
         guard let pane else { return }
-        if pane.shell.isAtPrompt {
+        if pane.shell.takesLines {
             pane.shell.edit(.set(command))
         } else {
             pane.session.paste(command)

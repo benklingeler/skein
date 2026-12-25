@@ -38,12 +38,16 @@ final class TerminalSession {
     private let terminal: KeyedTerminalView
     private var cellSize = CGSize.zero
 
-    init(directory: String, environment: [String: String], engine: TerminalEngine = .shared) {
+    /// Without a command it runs the login shell of the user.
+    init(
+        directory: String, environment: [String: String], command: String? = nil, engine: TerminalEngine = .shared
+    ) {
         terminal = KeyedTerminalView(frame: .zero)
         view = terminal
         terminal.configuration = TerminalSurfaceOptions(
             workingDirectory: directory,
             envVars: environment,
+            command: command,
             context: .split
         )
         terminal.delegate = self

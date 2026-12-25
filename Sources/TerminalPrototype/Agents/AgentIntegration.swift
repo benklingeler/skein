@@ -2,7 +2,7 @@ import Foundation
 import SkeinLink
 
 /// Connects the agent sessions in the panes to the app. For Claude Code that needs no change to the user's settings:
-/// a `claude` function in each pane's zsh passes the Skein plugin, whose hooks and skill talk to the app through sk.
+/// a `claude` function in the shell of each pane passes the Skein plugin, whose hooks and skill talk to the app through sk.
 /// The other agents cannot take a plugin per start and get theirs with "sk install".
 final class AgentIntegration {
     private nonisolated enum Variable {
@@ -22,11 +22,14 @@ final class AgentIntegration {
     private let plugin: URL?
     private let sk: URL?
     private let shellScript: URL?
+    private let bashScript: URL?
+    private let userShell: String
 
     private var port: UInt16 = 0
 
     init(
         folder: URL, plugin: URL? = bundledPlugin, sk: URL? = bundledCommand, shellScript: URL? = bundledShellScript,
+        bashScript: URL? = bundledBashScript, userShell: String = loginShell,
         open: @escaping HookServer.OpenHandler = { _ in },
         message: @escaping HookServer.MessageHandler = { _, _ in },
         shell: @escaping HookServer.ShellHandler = { _, _ in }, handler: @escaping HookServer.Handler
@@ -35,11 +38,20 @@ final class AgentIntegration {
         self.plugin = plugin
         self.sk = sk
         self.shellScript = shellScript
+        self.bashScript = bashScript
+        self.userShell = userShell
         server = try HookServer(open: open, message: message, shell: shell, handler: handler)
     }
 
     private static var bundledPlugin: URL? { bundled("agents/claude/plugins/skein") }
     private static var bundledShellScript: URL? { bundled("shell/skein.zsh") }
+    private static var bundledBashScript: URL? { bundled("shell/skein.bash") }
+
+    /// The shell that the user has chosen for this Mac.
+    private static var loginShell: String {
+        guard let user = getpwuid(getuid()), let shell = user.pointee.pw_shell else { return "/bin/zsh" }
+        return String(cString: shell)
+    }
 
     /// In the app, or in the repository after "swift run" there.
     private static func bundled(_ path: String) -> URL? {
@@ -79,6 +91,15 @@ final class AgentIntegration {
     func stop() {
         Connection.remove(from: folder)
         server.stop()
+    }
+
+    /// What a terminal runs, or nil for the login shell as it is. The bash of macOS has no place for a startup file
+    /// of the app, so the app names one, which loads those of the user first.
+    var command: String? {
+        guard let bashScript, URL(filePath: userShell).lastPathComponent == "bash" else { return nil }
+        func quoted(_ path: String) -> String { "'\(path.replacing("'", with: "'\\''"))'" }
+        // Ghostty makes a login shell of the first program, and a login shell would ignore the file.
+        return "/usr/bin/env \(quoted(userShell)) --init-file \(quoted(bashScript.path))"
     }
 
     func environment(for pane: UUID, start: StartCommand? = nil) -> [String: String] {

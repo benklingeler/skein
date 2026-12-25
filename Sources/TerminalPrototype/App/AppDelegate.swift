@@ -93,7 +93,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         output: SavedOutput(in: Self.folder))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
         let store = WorkspaceStore(file: workspaces, services: services) { pane, directory, start in
-            TerminalSession(directory: directory, environment: integration?.environment(for: pane, start: start) ?? [:])
+            TerminalSession(
+                directory: directory, environment: integration?.environment(for: pane, start: start) ?? [:],
+                command: integration?.command
+            )
         }
         self.store = store
         let controller = MainWindowController(store: store)

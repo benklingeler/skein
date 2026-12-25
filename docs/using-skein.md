@@ -26,7 +26,9 @@ Skein asks your own zsh for all of this, with your completions, functions and fo
 
 In gray stands the rest of the last command in the history of your zsh that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge.
 
-All of this needs zsh, the shell that macOS starts with. So do questions, the history, snippets, the return of the output after a restart, and tabs that start with a command, such as a file, an ssh link or an agent session. In bash and fish the rest of the terminal works as usual.
+All of this needs zsh, the shell that macOS starts with. So do questions.
+
+If bash is the login shell of your account, the history, snippets, the return of the output after a restart, and tabs that start with a command work too, such as a file, an ssh link or an agent session. This is tested with the bash 3.2 of macOS, not with a newer one. fish has none of these additions. The rest of the terminal does not depend on the shell.
 
 ## Questions
 
@@ -53,7 +55,7 @@ Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, 
 
 Return puts a command into the terminal without running it. Cmd+Backspace takes one out of the history.
 
-Skein keeps its own list of the last 10,000 commands in a file that only you can read. What your zsh leaves out with `HISTORY_IGNORE` or `HIST_IGNORE_SPACE` is left out here too. The Commands page of the settings clears the list or keeps it only until you quit.
+Skein keeps its own list of the last 10,000 commands in a file that only you can read. What your zsh leaves out with `HISTORY_IGNORE` or `HIST_IGNORE_SPACE` is left out here too, and so is what bash leaves out with `HISTIGNORE` or `ignorespace`. The Commands page of the settings clears the list or keeps it only until you quit.
 
 A snippet is a command with a name. Write `{{host}}` for a part that changes, and Skein asks for it each time. Save as Snippet in the Command menu starts one from the line you are typing, or from the last command.
 
@@ -120,6 +122,6 @@ Closing a terminal or quitting asks first while an agent is busy, a program runs
 
 Tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs are not started again.
 
-The last 2,000 lines of output come back above the new prompt, in terminals with zsh. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
+The last 2,000 lines of output come back above the new prompt, in terminals with zsh or bash. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
 
 If the file with the saved workspaces cannot be read, Skein says so, keeps it under a new name and starts with new workspaces.

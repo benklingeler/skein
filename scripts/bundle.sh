@@ -23,6 +23,8 @@ if [ "$name" = SkeinTest ]; then
     plutil -replace CFBundleIdentifier -string dev.synode.skein.test "$stage/Contents/Info.plist"
     plutil -replace CFBundleName -string "$name" "$stage/Contents/Info.plist"
     plutil -replace CFBundleDisplayName -string "$name" "$stage/Contents/Info.plist"
+    # Otherwise the Finder would offer the services of both apps, under the same names.
+    plutil -remove NSServices "$stage/Contents/Info.plist"
 fi
 cp Bundle/AppIcon.icns Bundle/Credits.html "$stage/Contents/Resources/"
 # The hooks and the skill for Claude Code and other agents, which "sk install" makes known to them.

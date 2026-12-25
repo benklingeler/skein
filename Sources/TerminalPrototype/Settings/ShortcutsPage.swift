@@ -4,10 +4,8 @@ import SwiftUI
 struct ShortcutsPage: View {
     let settings: AppSettings
     let shortcuts: MenuShortcuts
-    /// The command that waits for keys.
-    @State private var recorded: String?
+    @State private var recorder = KeyRecorder()
     @State private var refusal: (command: String, text: String)?
-    @State private var monitor: Any?
 
     var body: some View {
         Form {
@@ -34,6 +32,7 @@ struct ShortcutsPage: View {
 
     private func row(_ command: MenuShortcuts.Command) -> some View {
         LabeledContent {
+            let shortcut = shortcuts.shortcut(of: command)
             HStack(spacing: 4) {
                 if shortcuts.isChanged(command) {
                     IconButton(label: "Reset \(command.title)", symbol: "arrow.counterclockwise") {
@@ -41,15 +40,9 @@ struct ShortcutsPage: View {
                         change(command, to: command.standard)
                     }
                 }
-                Button {
-                    recorded == command.id ? stop() : record(command)
-                } label: {
-                    Text(recorded == command.id ? "Type keys" : shortcuts.shortcut(of: command)?.symbols ?? "None")
-                        .foregroundStyle(shortcuts.shortcut(of: command) == nil || recorded == command.id
-                            ? .secondary : .primary)
-                        .frame(minWidth: 72)
+                RecordedKeys(symbols: shortcut?.symbols, isRecording: recorder.recorded == command.id) {
+                    recorder.recorded == command.id ? stop() : record(command)
                 }
-                .help("Click, then type the new keys. Delete takes the shortcut away.")
                 .accessibilityLabel("Shortcut for \(command.title)")
             }
         } label: {
@@ -59,25 +52,10 @@ struct ShortcutsPage: View {
     }
 
     private func record(_ command: MenuShortcuts.Command) {
-        stop()
-        recorded = command.id
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
-            // A click elsewhere ends it. One on the button itself does too, by its own action.
-            guard event.type == .keyDown else { return event }
-            pressed(event, for: command)
-            return nil
-        }
-    }
-
-    private func pressed(_ event: NSEvent, for command: MenuShortcuts.Command) {
-        let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
-        switch event.charactersIgnoringModifiers {
-        case "\u{1B}" where isPlain: stop()
-        case "\u{7F}" where isPlain:
-            stop()
-            change(command, to: nil)
-        default:
-            guard let shortcut = Shortcut(pressed: event) else {
+        refusal = nil
+        recorder.record(command.id) { event in
+            let shortcut = event.flatMap { Shortcut(pressed: $0) }
+            if event != nil, shortcut == nil {
                 refusal = (command.id, "Use Command. The terminal needs the other keys.")
                 return
             }
@@ -92,9 +70,23 @@ struct ShortcutsPage: View {
     }
 
     private func stop() {
-        recorded = nil
+        recorder.stop()
         refusal = nil
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+    }
+}
+
+/// Shows keys and starts to record others.
+struct RecordedKeys: View {
+    let symbols: String?
+    let isRecording: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(isRecording ? "Type keys" : symbols ?? "None")
+                .foregroundStyle(symbols == nil || isRecording ? .secondary : .primary)
+                .frame(minWidth: 72)
+        }
+        .help("Click, then type the new keys. Delete takes the shortcut away.")
     }
 }

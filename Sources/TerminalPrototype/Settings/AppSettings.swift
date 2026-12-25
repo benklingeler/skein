@@ -58,8 +58,8 @@ final class AppSettings {
 
     // MARK: Shortcuts
 
-    /// Whether a shortcut shows and hides the window from every app.
-    var hasHotkey: Bool { didSet { save(hasHotkey, "hasHotkey") } }
+    /// The keys that show and hide the app from every other one, as "Hotkey" writes them.
+    var hotkey: String? { didSet { save(hotkey, "hotkey") } }
     /// Changed shortcuts by the name of the menu command. An empty text removes the shortcut.
     var shortcuts: [String: String] { didSet { save(shortcuts, "shortcuts") } }
 
@@ -101,7 +101,7 @@ final class AppSettings {
         suggestsFromHistory = value("suggestsFromHistory", true)
         keepsHistory = value("keepsHistory", true)
         assistant = choice("assistant", .automatic)
-        hasHotkey = value("hasHotkey", false)
+        hotkey = value("hotkey", nil)
         shortcuts = value("shortcuts", [:])
         detailLevel = choice("detailLevel", .engineer)
         detailChanges = value("detailChanges", [:])

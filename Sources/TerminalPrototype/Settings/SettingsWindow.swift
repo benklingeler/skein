@@ -18,8 +18,8 @@ final class SettingsWindowController: NSWindowController {
         let settings = services.settings
         let tabs = SettingsTabs()
         tabs.tabStyle = .toolbar
-        tabs.add("Appearance", "paintpalette", height: 422,AppearancePage(settings: settings))
-        tabs.add("Terminal", "terminal", height: 346,TerminalPage(settings: settings))
+        tabs.add("Appearance", "paintpalette", height: 422, AppearancePage(settings: settings))
+        tabs.add("Terminal", "terminal", height: 690, TerminalPage(settings: settings))
         tabs.add("Commands", "text.cursor", height: 456, CommandsPage(settings: settings, services: services))
         tabs.add("Snippets", "curlybraces", height: 440, SnippetsPage(store: services.snippets))
         tabs.add("Shortcuts", "keyboard", height: 520, ShortcutsPage(settings: settings, shortcuts: shortcuts))
@@ -67,7 +67,9 @@ private final class SettingsTabs: NSTabViewController {
               let page = tabViewItems[selectedTabViewItemIndex].viewController else { return }
         window.title = page.title ?? ""
         var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: page.preferredContentSize))
-        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        let screen = window.screen?.visibleFrame ?? .infinite
+        frame.size.height = min(frame.height, screen.height)
+        frame.origin = NSPoint(x: window.frame.minX, y: max(screen.minY, window.frame.maxY - frame.height))
         window.setFrame(frame, display: true, animate: animates)
     }
 }

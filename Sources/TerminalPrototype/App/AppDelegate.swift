@@ -9,9 +9,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var shortcuts: MenuShortcuts?
     private var settingsController: SettingsWindowController?
     private lazy var secureKeyboard = SecureKeyboard()
+    private lazy var hotkey = GlobalHotkey { [weak self] in self?.windowController?.toggleApp() }
+    private let openedItems = OpenedItems()
 
     func applicationDidFinishLaunching(_: Notification) {
+        NSApp.servicesProvider = openedItems
         Task { await start() }
+    }
+
+    func application(_: NSApplication, open urls: [URL]) {
+        openedItems.open(urls)
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
@@ -96,10 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let shortcuts = MenuShortcuts(menu: menu, settings: settings)
         self.shortcuts = shortcuts
         observe(settings) { shortcuts.apply() }
+        observe(settings) { [hotkey] in hotkey.keys = settings.hotkey.flatMap { Hotkey($0) } }
         store.open(store.active)
         startNotifier(store: store, controller: controller)
         controller.showWindow(nil)
         NSApp.activate()
+        openedItems.store = store
         do {
             try integration?.acceptCommands()
         } catch {

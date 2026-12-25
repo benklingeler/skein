@@ -291,6 +291,26 @@ final class WorkspaceStore {
         if !reference.openInDefaultApp() { addTab(running: .edit(reference)) }
     }
 
+    /// Opens what another app hands over: a folder, a file or an ssh link. False if it cannot.
+    func open(_ url: URL) -> Bool {
+        guard url.isFileURL else {
+            guard let address = SSHAddress(url) else { return false }
+            addTab(running: .connect(address))
+            return true
+        }
+        // Without the slash at the end of a folder.
+        let path = url.path
+        if OpenRequest(path: path).isFolder {
+            addTab(in: path)
+        } else if ["command", "tool"].contains(url.pathExtension.lowercased()) {
+            addTab(in: FileManager.default.homeDirectoryForCurrentUser.path, running: .run(path: path))
+        } else {
+            // Not in its usual app, which may be the one that handed it over.
+            addTab(running: .edit(FileReference(path: path)))
+        }
+        return true
+    }
+
     /// Opens what the sk command asks for.
     func open(_ request: OpenRequest) {
         if request.inNewWorkspace {

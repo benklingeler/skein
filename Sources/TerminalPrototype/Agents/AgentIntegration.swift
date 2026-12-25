@@ -100,6 +100,10 @@ final class AgentIntegration {
         case .install:
             // By its path, because "sk" can also be another program, such as the fuzzy finder skim.
             environment[Variable.command] = "\"$\(Variable.sk)\" install"
+        case let .connect(address):
+            environment[Variable.command] = address.command
+        case let .run(path):
+            environment[Variable.command] = "'\(path.replacing("'", with: "'\\''"))'"
         case let .edit(file):
             environment[Variable.file] = file.path
             environment[Variable.line] = file.line.map(String.init)

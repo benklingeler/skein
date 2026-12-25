@@ -39,6 +39,10 @@ struct TerminalPage: View {
                         + "\(AttentionNotifier.longCommand) seconds, if you are not looking at their terminal then.")
                 }
             }
+            Section("Other apps") {
+                HotkeyRow(settings: settings)
+                DefaultTerminalRow()
+            }
             Section("Other computers") {
                 Toggle(isOn: $settings.adaptsSSH) {
                     Explained("Use a common terminal type with ssh", "Few servers know the type of this terminal, "

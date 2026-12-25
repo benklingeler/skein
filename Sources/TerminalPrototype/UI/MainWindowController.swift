@@ -212,6 +212,20 @@ final class MainWindowController: NSWindowController {
     @objc func findPrevious(_: Any?) { store.active.focusedPane?.session.search.previous() }
     @objc func clearTerminal(_: Any?) { store.active.focusedPane?.session.perform(.clear) }
     @objc func toggleSidebar(_: Any?) { splitController.toggle() }
+
+    /// Hides the app while it is in front, and otherwise brings its window to the space that the user is in.
+    func toggleApp() {
+        guard let window else { return }
+        if NSApp.isActive, !window.isMiniaturized { return NSApp.hide(nil) }
+        NSApp.unhide(nil)
+        let behavior = window.collectionBehavior
+        window.collectionBehavior.insert(.moveToActiveSpace)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        // The user asked for it with keys that only this app has, so it may take the front.
+        NSApp.activate(ignoringOtherApps: true)
+        window.collectionBehavior = behavior
+    }
 }
 
 extension MainWindowController: NSMenuItemValidation {

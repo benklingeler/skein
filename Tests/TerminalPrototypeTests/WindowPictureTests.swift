@@ -207,6 +207,7 @@ struct WindowPictureTests {
         shortcuts.change(split, to: Shortcut(key: "j", modifiers: [.command, .control]))
         settings.lightTheme = "iTerm2 Solarized Light"
         settings.darkTheme = "Dracula"
+        settings.hotkey = "49 control+option+ "
         let controller = SettingsWindowController(services: store.services, shortcuts: shortcuts)
         let window = try #require(controller.window)
         let tabs = try #require(window.contentViewController as? NSTabViewController)

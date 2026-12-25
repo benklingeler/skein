@@ -8,6 +8,9 @@ enum StartCommand: Equatable {
     case edit(FileReference)
     /// Runs "sk install" where its output can be read, and with the PATH of the user's shell.
     case install
+    case connect(SSHAddress)
+    /// Runs a file that the user opened, such as one that ends in .command.
+    case run(path: String)
 }
 
 /// A session that its agent can continue.

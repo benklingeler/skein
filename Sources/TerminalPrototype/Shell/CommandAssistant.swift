@@ -40,8 +40,12 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
         }
     }
 
+    /// The status with which Gemini CLI ends when it has no account. Its text only names a file and variables.
+    private static let geminiSignedOut: Int32 = 41
+
     enum Failure: Error, Equatable {
         case noModel
+        case signedOut
         case noAnswer
         case tooSlow
         case refused(String)
@@ -49,6 +53,7 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
         func message(from assistant: CommandAssistant) -> String {
             switch self {
             case .noModel: "Ollama has no model yet. Get one with \"ollama pull\"."
+            case .signedOut: "\(assistant.title) is not signed in. Run \"\(assistant.rawValue)\" once to do that."
             case .noAnswer: "\(assistant.title) knows no command for this."
             case .tooSlow: "\(assistant.title) did not answer in time."
             case let .refused(reason):
@@ -86,6 +91,7 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
             let result = try await LocalCommand.run(
                 program, arguments, input: input, environment: environment, timeout: timeout
             )
+            if self == .gemini, result.status == Self.geminiSignedOut { throw Failure.signedOut }
             guard result.status == 0 else {
                 throw Failure.refused(Self.reason(in: result.errors) ?? Self.reason(in: result.output) ?? "")
             }

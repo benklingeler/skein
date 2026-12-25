@@ -125,7 +125,10 @@ struct CommandAssistantTests {
 
     @Test func theReasonOfAFailureIsShown() async throws {
         await #expect(throws: CommandAssistant.Failure.refused("Not signed in")) {
-            try await answer(.gemini, "echo; echo 'Not signed in' >&2; exit 41")
+            try await answer(.codex, "echo; echo 'Not signed in' >&2; exit 1")
+        }
+        await #expect(throws: CommandAssistant.Failure.signedOut) {
+            try await answer(.gemini, "echo 'Please set an Auth method in your settings.json' >&2; exit 41")
         }
         await #expect(throws: CommandAssistant.Failure.refused("Please run /login")) {
             try await answer(.claude, "echo 'Please run /login'; exit 1")

@@ -79,13 +79,45 @@ final class WorkspaceStore {
         addTab(in: workspace.folder)
     }
 
-    /// Opens a new workspace for a folder and names it after the folder, unless there is a name.
+    /// Opens a new workspace for a folder and names it after the project in it, unless there is a name.
     func addWorkspace(folder: String? = nil, name: String? = nil) {
-        let folder = folder ?? currentDirectory
-        let isHome = folder == FileManager.default.homeDirectoryForCurrentUser.path
-        let workspace = Workspace(name: name ?? (isHome ? "Home" : (folder as NSString).lastPathComponent), folder: folder)
+        let workspace = Workspace(name: name ?? "", hasOwnName: name != nil, folder: folder ?? currentDirectory)
         workspaces.append(workspace)
+        if name == nil { takeProposedName(workspace) }
         open(workspace)
+    }
+
+    /// Gives a name that the user did not choose the one that fits the new folder.
+    /// A name of their own stays, and the new one is only offered.
+    func changeFolder(of workspace: Workspace, to folder: String) async {
+        guard folder != workspace.folder else { return }
+        workspace.folder = folder
+        guard workspace.hasOwnName else { return takeProposedName(workspace) }
+        await workspace.nameSearch?.value
+        let name = proposedName(for: workspace)
+        if workspace.folder == folder, name != workspace.name { workspace.offeredName = name }
+    }
+
+    /// The best name for the folder that no other workspace has.
+    func proposedName(for workspace: Workspace) -> String {
+        let others = workspaces.filter { $0 !== workspace }
+        let taken = Set(others.map { $0.name.lowercased() })
+        // Two folders of one project, such as worktrees, are told apart by the folder, the same folder only by a number.
+        let isSecond = others.contains { $0.folder == workspace.folder }
+        let names = isSecond ? Array(workspace.proposedNames.prefix(1)) : workspace.proposedNames
+        if let free = names.first(where: { !taken.contains($0.lowercased()) }) { return free }
+        guard let name = names.first else { return workspace.name }
+        var number = 2
+        while taken.contains("\(name) \(number)".lowercased()) { number += 1 }
+        return "\(name) \(number)"
+    }
+
+    private func takeProposedName(_ workspace: Workspace) {
+        workspace.name = proposedName(for: workspace)
+        Task {
+            await workspace.nameSearch?.value
+            if !workspace.hasOwnName { workspace.name = proposedName(for: workspace) }
+        }
     }
 
     /// Ends all terminals of a workspace. One workspace always stays.
@@ -95,9 +127,12 @@ final class WorkspaceStore {
         if active === workspace { open(workspaces[min(index, workspaces.count - 1)]) }
     }
 
+    /// Without a name, the workspace is called after its folder again.
     func rename(_ workspace: Workspace, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { workspace.name = name }
+        guard name != workspace.name else { return }
+        workspace.hasOwnName = !name.isEmpty
+        if name.isEmpty { takeProposedName(workspace) } else { workspace.name = name }
     }
 
     // MARK: - Panes
@@ -207,12 +242,20 @@ final class WorkspaceStore {
     private struct Saved: Codable {
         struct Entry: Codable {
             var name: String
+            /// Missing in files from before names followed the folder.
+            var hasOwnName: Bool?
             var folder: String
             /// Missing in files from before workspaces could fold.
             var isFolded: Bool?
             var tabs: [Workspace.Tab] = []
             var selectedIndex = 0
             var panes: [Pane.Saved] = []
+
+            /// Before, a workspace was called "Workspace 1", "Home" or exactly like its folder until the user renamed it.
+            var isNamedByUser: Bool {
+                hasOwnName ?? (name.wholeMatch(of: /Workspace \d+|Home/) == nil
+                    && name.lowercased() != (folder as NSString).lastPathComponent.lowercased())
+            }
         }
 
         var workspaces: [Entry]
@@ -244,7 +287,7 @@ final class WorkspaceStore {
         let saved = Saved(
             workspaces: workspaces.map {
                 .init(
-                    name: $0.name, folder: $0.folder, isFolded: $0.isFolded, tabs: $0.tabs,
+                    name: $0.name, hasOwnName: $0.hasOwnName, folder: $0.folder, isFolded: $0.isFolded, tabs: $0.tabs,
                     selectedIndex: $0.selectedIndex, panes: $0.panes.map(\.saved)
                 )
             },
@@ -297,7 +340,7 @@ final class WorkspaceStore {
         }
         let known = Set(panes.map(\.id))
         return Workspace(
-            name: entry.name, folder: entry.folder, isFolded: entry.isFolded ?? false,
+            name: entry.name, hasOwnName: entry.isNamedByUser, folder: entry.folder, isFolded: entry.isFolded ?? false,
             tabs: entry.tabs.filter { known.isSuperset(of: $0.tree.paneIDs) },
             selectedIndex: entry.selectedIndex, panes: panes
         )

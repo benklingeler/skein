@@ -97,7 +97,7 @@ struct CommandTests {
         #expect(store.active.focusedPane?.directory == "/usr/share")
 
         store.open(OpenRequest(path: "\(directory)/my site", inNewWorkspace: true))
-        #expect(store.workspaces.map(\.name).last == "my site")
+        #expect(store.workspaces.map(\.name).last == "My Site")
         #expect(store.active === store.workspaces[2])
         #expect(store.active.panes.map(\.directory) == ["\(directory)/my site"])
 

@@ -46,10 +46,14 @@ private struct WorkspaceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if isRenaming, !isRail {
-                RenameField(name: workspace.name) { name, isKeyboardFree in
-                    if let name { store.rename(workspace, to: name) }
+            if isRenaming || workspace.offeredName != nil, !isRail {
+                RenameField(
+                    name: workspace.offeredName ?? workspace.name, placeholder: store.proposedName(for: workspace)
+                ) { name, isKeyboardFree in
+                    // A click elsewhere is no yes to an offered name.
+                    if let name, isKeyboardFree || name != workspace.offeredName { store.rename(workspace, to: name) }
                     isRenaming = false
+                    workspace.offeredName = nil
                     if isKeyboardFree { store.active.focusedPane?.session.focus() }
                 }
                 .padding(.leading, 26)
@@ -220,7 +224,11 @@ private struct WorkspaceSection: View {
         panel.prompt = "Choose"
         panel.message = "New terminals in \(workspace.name) start in this folder."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        workspace.folder = url.path
+        Task {
+            await store.changeFolder(of: workspace, to: url.path)
+            // The rail has no room for the field.
+            if isRail { workspace.offeredName = nil }
+        }
     }
 }
 

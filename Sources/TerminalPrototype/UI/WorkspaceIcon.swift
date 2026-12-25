@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The icon of the project in a workspace, or the first letters of its name.
+/// The icon of the project in a workspace, else a symbol that fits its name, else the first letters of the name.
 struct WorkspaceIcon: View {
     let workspace: Workspace
     let size: CGFloat
-    /// How many letters fit when there is no icon.
+    /// How many letters fit when there is nothing better.
     let letters: Int
 
     var body: some View {
@@ -23,12 +23,16 @@ struct WorkspaceIcon: View {
                         if icon.backing != .none { shape.strokeBorder(Color.brandText.opacity(0.12)) }
                     }
             } else {
-                Text(initials)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.brandText)
-                    .fixedSize()
-                    .frame(width: size, height: size)
-                    .background(Color.brandText.opacity(0.1), in: shape)
+                Group {
+                    if let symbol = ProjectSymbol.find(name: workspace.name, folder: workspace.folder) {
+                        Image(systemName: symbol).font(.system(size: size * 0.5, weight: .medium))
+                    } else {
+                        Text(initials).font(.system(size: 11, weight: .semibold)).fixedSize()
+                    }
+                }
+                .foregroundStyle(Color.brandText)
+                .frame(width: size, height: size)
+                .background(Color.brandText.opacity(0.1), in: shape)
             }
         }
         .accessibilityHidden(true)

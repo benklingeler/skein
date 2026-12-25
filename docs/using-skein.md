@@ -4,9 +4,13 @@
 
 Click a workspace to open it. Click the open one to fold its terminals away, and again to show them. A folded workspace shows how many terminals it has and whether an agent needs you or has finished in one of them. Rest the pointer on a workspace and click the plus to start a terminal in its folder.
 
-Double-click a workspace to rename it. Right-click it to choose its folder or close it. Its first terminal starts in that folder.
+Right-click a workspace to choose its folder or close it. Its first terminal starts in that folder.
 
-A workspace shows the icon of the project in its folder: a favicon, app icon or logo, such as `public/favicon.svg` or `AppIcon.icns`. To choose another one, put it at `.idea/icon.svg` or `.idea/icon.png`, where JetBrains editors look too. Skein looks when it starts and when the folder of the workspace changes. Without an icon you see the first letters of the name.
+A new workspace takes its name from the project in its folder: the title of the README, else the name of the folder in a readable form, so `ticket-shop` becomes "Ticket Shop". Folders such as `website` get the project in front. If another workspace has that name, the new one is called after its folder or gets a number.
+
+Double-click a workspace to rename it. Your name stays when you choose another folder. In the list, the field then opens with a name for the new folder: Return takes it, Escape keeps yours. An empty name goes back to the one that fits the folder. A name that you did not choose changes with the folder.
+
+A workspace shows the icon of the project in its folder: a favicon, app icon or logo, such as `public/favicon.svg` or `AppIcon.icns`. To choose another one, put it at `.idea/icon.svg` or `.idea/icon.png`, where JetBrains editors look too. Skein looks when it starts and when the folder of the workspace changes. Without an icon you see a symbol that fits the name, such as a cart for "Ticket Shop", or else the first letters.
 
 Right-click a terminal in the sidebar to show its folder in the Finder, copy the path of the folder or close the terminal.
 

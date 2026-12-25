@@ -11,7 +11,14 @@ final class Workspace: Identifiable {
 
     let id = UUID()
     var name: String
-    var folder: String { didSet { if folder != oldValue { findIcon() } } }
+    /// Whether the user chose the name. Any other name follows the folder.
+    var hasOwnName: Bool
+    var folder: String { didSet { if folder != oldValue { lookAtFolder() } } }
+    /// Names that fit the folder, the best one first.
+    private(set) var proposedNames: [String] = []
+    @ObservationIgnored private(set) var nameSearch: Task<Void, Never>?
+    /// A name for a new folder, offered in place of the user's own one until they take or drop it.
+    var offeredName: String?
     /// The icon of the project in the folder, if it has one.
     private(set) var icon: ProjectIcon?
     @ObservationIgnored private(set) var iconSearch: Task<Void, Never>?
@@ -23,21 +30,30 @@ final class Workspace: Identifiable {
     private(set) var panes: [Pane]
 
     init(
-        name: String, folder: String, isFolded: Bool = false,
+        name: String, hasOwnName: Bool = true, folder: String, isFolded: Bool = false,
         tabs: [Tab] = [], selectedIndex: Int = 0, panes: [Pane] = []
     ) {
         self.name = name
+        self.hasOwnName = hasOwnName
         self.folder = folder
         self.isFolded = isFolded
         self.tabs = tabs
         self.selectedIndex = tabs.indices.contains(selectedIndex) ? selectedIndex : 0
         self.panes = panes
         sortPanes()
-        findIcon()
+        lookAtFolder()
     }
 
-    private func findIcon() {
+    private func lookAtFolder() {
+        nameSearch?.cancel()
         iconSearch?.cancel()
+        guard !folder.isEmpty else { return }
+        // The path alone gives a name at once, the project may have a better one.
+        proposedNames = [ProjectName.fromPath(URL(filePath: folder, directoryHint: .isDirectory))]
+        nameSearch = Task { [weak self, folder] in
+            let names = await ProjectName.proposals(for: folder)
+            if !Task.isCancelled { self?.proposedNames = names }
+        }
         iconSearch = Task { [weak self, folder] in
             let icon = await ProjectIcon.find(for: folder)
             if !Task.isCancelled { self?.icon = icon }

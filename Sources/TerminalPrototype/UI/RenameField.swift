@@ -5,12 +5,14 @@ import SwiftUI
 /// Return and a click elsewhere keep the new name, Escape drops it.
 struct RenameField: NSViewRepresentable {
     let name: String
+    /// What an empty field stands for.
+    let placeholder: String
     /// Gets no name after Escape. The keyboard is free unless a click already gave it to something else.
     let finish: (_ name: String?, _ isKeyboardFree: Bool) -> Void
 
     func makeNSView(context: Context) -> NSTextField {
         let field = KeyboardField(string: name)
-        field.placeholderString = "Workspace name"
+        field.placeholderString = placeholder
         field.setAccessibilityLabel("Workspace name")
         field.font = .systemFont(ofSize: 12, weight: .semibold)
         field.bezelStyle = .roundedBezel

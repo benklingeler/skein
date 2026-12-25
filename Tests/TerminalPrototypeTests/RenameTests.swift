@@ -113,6 +113,45 @@ final class RenameTests {
         #expect(window.firstResponder === terminal)
     }
 
+    /// The folder of a workspace that the user named changes, and the field offers a new name.
+    private func offerName() async throws {
+        store.rename(store.workspaces[0], to: "Client work")
+        await store.changeFolder(of: store.workspaces[0], to: folder.appending(path: "ticket-shop").path)
+        try await wait { self.editor != nil }
+        #expect(editor?.string == "Ticket Shop")
+        #expect(store.workspaces[0].name == "Client work")
+    }
+
+    @Test func returnTakesTheNameForANewFolder() async throws {
+        try await offerName()
+        try press("\r", code: 36)
+        try await wait { self.window.firstResponder === self.terminal }
+        #expect(store.workspaces[0].name == "Ticket Shop")
+        #expect(window.firstResponder === terminal)
+    }
+
+    @Test(arguments: [true, false])
+    func escapeAndAClickElsewhereKeepTheUsersOwnName(byEscape: Bool) async throws {
+        try await offerName()
+        if byEscape { try press("\u{1B}", code: 53) } else { window.makeFirstResponder(terminal) }
+        try await wait { self.store.workspaces[0].offeredName == nil }
+        #expect(store.workspaces[0].offeredName == nil)
+        #expect(store.workspaces[0].name == "Client work")
+        #expect(window.firstResponder === terminal)
+    }
+
+    @Test func anEmptyNameGoesBackToTheOneOfTheFolder() async throws {
+        await store.changeFolder(of: store.workspaces[0], to: folder.appending(path: "ticket-shop").path)
+        store.rename(store.workspaces[0], to: "Client work")
+        try await click(times: 2)
+        try await wait { self.editor != nil }
+        #expect((editor?.delegate as? NSTextField)?.placeholderString == "Ticket Shop")
+        try #require(editor).insertText("", replacementRange: NSRange(location: 0, length: 11))
+        try press("\r", code: 36)
+        try await wait { self.store.workspaces[0].name == "Ticket Shop" }
+        #expect(store.workspaces[0].name == "Ticket Shop")
+    }
+
     @Test func aSingleClickDoesNotRename() async throws {
         try await click(times: 1)
         try await Task.sleep(for: .milliseconds(600))

@@ -154,6 +154,37 @@ final class WorkspaceFoldTests {
 
     private nonisolated static let pictures = ProcessInfo.processInfo.environment["WINDOW_PICTURES"]
 
+    private func savePicture(of window: NSWindow, _ name: String) throws {
+        let view = try #require(window.contentView)
+        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        try picture.representation(using: .png, properties: [:])?
+            .write(to: URL(filePath: try #require(Self.pictures)).appending(path: "\(name).png"))
+    }
+
+    /// A project icon, symbols, letters and the field that offers a name.
+    @Test(.enabled(if: pictures != nil), arguments: ["light", "dark"])
+    func everyKindOfIconIsDrawn(theme: String) async throws {
+        let icon = folder.appending(path: "acme-flow/favicon.svg")
+        try FileManager.default.createDirectory(at: icon.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2255CC"/></svg>"##.utf8).write(to: icon)
+        for name in ["acme-flow", "ticket-shop", "weather-lab", "notes-mcp", "home-infra", "paper-companies", "acme"] {
+            store.addWorkspace(folder: folder.appending(path: name).path)
+            await store.active.iconSearch?.value
+        }
+        store.rename(store.workspaces[1], to: "Client work")
+        for (width, kind) in [(232.0, "list"), (60, "rail")] {
+            let window = try await showSidebar(width: width, theme: theme)
+            window.setContentSize(NSSize(width: width, height: 780))
+            try await Task.sleep(for: .milliseconds(300))
+            try savePicture(of: window, "icons-\(kind)-\(theme)")
+        }
+        await store.changeFolder(of: store.workspaces[1], to: folder.appending(path: "music-school").path)
+        let window = try await showSidebar(theme: theme)
+        try await Task.sleep(for: .milliseconds(500))
+        try savePicture(of: window, "icons-offer-\(theme)")
+    }
+
     @Test(.enabled(if: pictures != nil), arguments: ["light", "dark"])
     func everyFoldedStateIsDrawn(theme: String) async throws {
         let names = ["Client work", "A workspace with a name that is far too long", "Website", "Notes", "Empty"]
@@ -173,11 +204,7 @@ final class WorkspaceFoldTests {
             for (index, state) in ["open", "other"].enumerated() {
                 store.open(store.workspaces[index == 0 ? 0 : 3])
                 let window = try await showSidebar(width: width, theme: theme)
-                let view = try #require(window.contentView)
-                let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-                view.cacheDisplay(in: view.bounds, to: picture)
-                try picture.representation(using: .png, properties: [:])?
-                    .write(to: URL(filePath: try #require(Self.pictures)).appending(path: "fold-\(kind)-\(state)-\(theme).png"))
+                try savePicture(of: window, "fold-\(kind)-\(state)-\(theme)")
             }
         }
     }

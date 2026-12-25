@@ -57,6 +57,27 @@ nonisolated final class ProjectIconTests {
         #expect(found().isEmpty)
     }
 
+    @Test func aWebPageNamesItsIcon() throws {
+        try write(Data(#"<link rel="icon" type="image/svg+xml" href="/rose.svg?v=2" />"#.utf8), to: "a/index.html")
+        try write(to: "a/public/rose.svg", "a/public/other.svg")
+        #expect(found(in: "a") == ["a/public/rose.svg"])
+        for (page, link) in [("b", "/vite.svg"), ("c", "https://example.com/rose.svg"), ("d", "../a/public/rose.svg"), ("e", "gone.svg")] {
+            try write(Data("<link rel='icon' href='\(link)'>".utf8), to: "\(page)/index.html")
+            try write(to: "\(page)/public/vite.svg")
+            #expect(found(in: page).isEmpty, "\(link)")
+        }
+    }
+
+    @Test func anIconCanCarryTheNameOfTheProject() throws {
+        try write(
+            to: "acme-shop/brand/acme-icon-blue.svg", "acme-shop/brand/slack-app-icon-1024.png",
+            "acme-shop/brand/arrow-icon.svg", "acme-shop/brand/acme-icon-16.png", "acme-shop/brand/acme-logo.svg"
+        )
+        #expect(found(in: "acme-shop") == [
+            "acme-shop/brand/slack-app-icon-1024.png", "acme-shop/brand/acme-icon-blue.svg", "acme-shop/brand/acme-logo.svg",
+        ])
+    }
+
     @Test func aFewRepositoriesInAFolderAreOneProjectAndManyAreNot() throws {
         try write(to: "app/favicon.svg", "app/.git/HEAD", "site/.git/HEAD")
         #expect(found() == ["app/favicon.svg"])
@@ -93,6 +114,8 @@ nonisolated final class ProjectIconTests {
         #expect(ProjectIcon.places(for: folder.path, home: folder).isEmpty)
         #expect(ProjectIcon.places(for: "/", home: folder).isEmpty)
         #expect(ProjectIcon.places(for: "", home: folder).isEmpty)
+        #expect(ProjectIcon.places(for: folder.appending(path: "Downloads").path, home: folder).isEmpty)
+        #expect(ProjectIcon.places(for: folder.appending(path: "Downloads/acme").path, home: folder).count == 1)
         #expect(ProjectIcon.places(for: folder.appending(path: "notes").path, home: folder).count == 1)
     }
 

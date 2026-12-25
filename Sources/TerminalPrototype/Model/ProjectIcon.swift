@@ -23,12 +23,14 @@ nonisolated struct ProjectIcon: Sendable {
         return nil
     }
 
-    /// Not the home folder or one above it: what lies in there says nothing about a project.
+    /// Not the home folder, one above it or its Downloads: what lies in there says nothing about a project.
     static func places(
         for folder: String, home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> [URL] {
         let start = URL(filePath: folder, directoryHint: .isDirectory).standardizedFileURL
-        guard !folder.isEmpty, !holds(home, start) else { return [] }
+        let home = home.standardizedFileURL
+        let isMixed = start.deletingLastPathComponent().path == home.path && mixed.contains(start.lastPathComponent)
+        guard !folder.isEmpty, !isMixed, !holds(home, start) else { return [] }
         guard let root = repository(around: start, home: home), root != start else { return [start] }
         return [start, root]
     }
@@ -50,6 +52,10 @@ nonisolated struct ProjectIcon: Sendable {
 
     // MARK: - Search
 
+    /// The folders of macOS in the home folder that collect files of all kinds.
+    private static let mixed: Set<String> = [
+        "Applications", "Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public",
+    ]
     private static let mostFolders = 1500
     private static let skipped: Set<String> = [
         "node_modules", "vendor", "third_party", "pods", "build", "dist", "out", "target", "deriveddata", "venv",
@@ -68,6 +74,7 @@ nonisolated struct ProjectIcon: Sendable {
         var visited = 0
         // What lies deep in a folder that is no repository rarely stands for the whole of it.
         let deepest = repository(around: folder) == nil ? 2 : 5
+        let words = folder.lastPathComponent.lowercased().split { !$0.isLetter }.filter { $0.count > 2 }.map(String.init)
         for depth in 0 ... deepest {
             var next: [URL] = []
             for directory in level where visited < mostFolders {
@@ -79,8 +86,10 @@ nonisolated struct ProjectIcon: Sendable {
                     if (try? entry.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                         let isPackage = ["app", "bundle", "xcodeproj"].contains(entry.pathExtension.lowercased())
                         if !isPackage, !skipped.contains(entry.lastPathComponent.lowercased()) { next.append(entry) }
-                    } else if let match = match(entry) {
+                    } else if let match = match(entry) ?? looseMatch(entry, words: words) {
                         found.append((entry, match.rank + 2 * depth, match.size))
+                    } else if entry.lastPathComponent == "index.html", let icon = linkedIcon(in: entry, of: folder) {
+                        found.append((icon, (icon.pathExtension.lowercased() == "svg" ? 1 : 3) + 2 * depth, 256))
                     }
                 }
             }
@@ -116,6 +125,33 @@ nonisolated struct ProjectIcon: Sendable {
         default: nil
         }
         return rank.map { ($0, size ?? 256) }
+    }
+
+    /// Names with more in them, such as "slack-app-icon-1024", or "acme-logo-blue" in the folder "acme-shop".
+    private static func looseMatch(_ file: URL, words: [String]) -> (rank: Int, size: Int)? {
+        guard ["svg", "png", "webp", "icns"].contains(file.pathExtension.lowercased()) else { return nil }
+        let name = file.deletingPathExtension().lastPathComponent.lowercased()
+        guard let parts = name.wholeMatch(of: /(?:(.+?)[-_])?(app[-_]?icon|icon|logo|mark)(?:[-_]([a-z]+))?(?:[-_](\d+))?/),
+              parts.2.hasPrefix("app") || parts.1.map({ words.contains(String($0)) }) == true
+        else { return nil }
+        let size = parts.4.flatMap { Int($0) }
+        if let size, size < smallest { return nil }
+        return (parts.2 == "logo" ? 7 : 5, size ?? 256)
+    }
+
+    /// The picture that a web page names as its icon. A path from "/" can start at the page, at the project or in "public".
+    private static func linkedIcon(in page: URL, of folder: URL) -> URL? {
+        guard let size = try? page.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 500_000,
+              let text = try? String(contentsOf: page, encoding: .utf8),
+              let link = text.firstMatch(of: /(?i)<link\s[^>]*rel=["'](?:shortcut )?icon["'][^>]*>/)?.output,
+              let path = link.firstMatch(of: /(?i)href=["']([^"'?#]+)/)?.1,
+              // The icon of the Vite template says nothing about the project.
+              !path.contains(":"), !path.hasPrefix("//"), !path.hasSuffix("vite.svg")
+        else { return nil }
+        let site = page.deletingLastPathComponent()
+        let roots = path.hasPrefix("/") ? [site, site.appending(path: "public"), folder, folder.appending(path: "public")] : [site]
+        return roots.map { $0.appending(path: String(path)).standardizedFileURL }
+            .first { $0.path.hasPrefix(folder.path + "/") && FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private static func isRepository(_ folder: URL) -> Bool {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The state of a terminal in one symbol. Each state has its own shape, so none depends on color alone.
+/// The state of a terminal in one icon. A finished terminal keeps its shape once seen and only turns muted.
 struct StatusGlyph: View {
     let pane: Pane
 
@@ -13,26 +13,20 @@ struct StatusGlyph: View {
         case .working:
             ProgressView().controlSize(.mini)
         case .idle:
-            symbol("circle", .brandMuted)
+            icon(.record, .brandMuted)
         case .waiting:
-            symbol("hand.raised.fill", .brandCoral)
+            icon(.hand, .brandCoral)
         case .failed:
-            symbol("exclamationmark.triangle.fill", .brandCoral)
+            icon(.dangerTriangle, .brandCoral)
         case .finished:
-            pane.agent?.isSeen == true
-                ? symbol("checkmark.circle", .brandMuted)
-                : symbol("checkmark.circle.fill", .brandText)
+            icon(.checkCircle, pane.agent?.isSeen == true ? .brandMuted : .brandText)
         case nil:
-            pane.isPaused
-                ? symbol("pause.circle", .brandMuted)
-                : symbol("chevron.right", .brandMuted, size: 10)
+            icon(pane.isPaused ? .pauseCircle : .altArrowRight, .brandMuted)
         }
     }
 
-    private func symbol(_ name: String, _ color: Color, size: CGFloat = 13) -> some View {
-        Image(systemName: name)
-            .font(.system(size: size, weight: .medium))
-            .foregroundStyle(color)
+    private func icon(_ icon: SolarIcon, _ color: Color) -> some View {
+        Image(nsImage: icon.image).foregroundStyle(color)
     }
 }
 

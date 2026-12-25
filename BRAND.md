@@ -16,7 +16,9 @@
 | Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |
 | Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session |
 
-The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Each status also has its own shape, so none depends on color alone. Text has a contrast of at least 4.5 to 1.
+The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Text has a contrast of at least 4.5 to 1.
+
+**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar and the arrow at a port are the system's own (SF Symbols).
 
 **Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
 

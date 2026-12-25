@@ -210,6 +210,7 @@
         <tr><th scope="row"><kbd>⌥⌘1</kbd> to <kbd>⌥⌘9</kbd></th><td>Workspace by its number</td></tr>
         <tr><th scope="row"><kbd>⌘T</kbd></th><td>New tab, same folder</td></tr>
         <tr><th scope="row"><kbd>⌘N</kbd></th><td>New workspace</td></tr>
+        <tr><th scope="row"><kbd>⇧⌘N</kbd></th><td>New window</td></tr>
         <tr><th scope="row"><kbd>⌘D</kbd></th><td>Split right</td></tr>
         <tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>Split down</td></tr>
         <tr><th scope="row"><kbd>⇧⌘P</kbd></th><td>Search commands and terminals</td></tr>
@@ -233,7 +234,7 @@
       </div>
       <div>
         <dt>What survives a restart?</dt>
-        <dd>Tabs, splits, folders, Claude sessions and the last 2,000 lines of output. A session continues with <code>claude --resume</code> once you open its tab. Other programs are not started again.</dd>
+        <dd>Windows, tabs, splits, folders, Claude sessions and the last 2,000 lines of output. A session continues with <code>claude --resume</code> once you open its tab. Other programs are not started again.</dd>
       </div>
       <div>
         <dt>What leaves my Mac?</dt>
@@ -242,6 +243,14 @@
       <div>
         <dt>Can I close something by accident?</dt>
         <dd>Skein asks first while Claude is busy, a program is running, or something in the background listens on a port.</dd>
+      </div>
+      <div>
+        <dt>Which shell do I need?</dt>
+        <dd>zsh, which macOS starts with, for everything on this page. With bash there are no completions and no questions with <code>#</code>, but the history and the return of the output work. fish runs without these additions.</dd>
+      </div>
+      <div>
+        <dt>Can I change how it looks?</dt>
+        <dd>The settings have the themes of Ghostty for light and dark, any font of your Mac with a fixed width, and the opacity of the window.</dd>
       </div>
       <div>
         <dt>Does it work with other agents?</dt>

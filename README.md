@@ -20,8 +20,8 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 - **Completions from your own shell.** A menu under the line shows what zsh knows: options with their meaning, files, branches. Earlier commands show in gray while you type.
 - **Commands from your own agent.** Type `# find large files` and press Tab. Claude, Codex, Gemini or Ollama on your Mac writes the command, and you decide whether to run it.
 - **One search for everything.** Shift+Cmd+P finds commands and terminals, and there is one each for the history, your snippets and the output of all terminals.
-- **Sessions survive a restart.** Tabs, splits, folders, agent sessions and the last output come back. A session continues when you open its tab.
-- **Workspaces with the icon of their project**, with tabs and splits that adapt to the width of the window, down to a narrow rail.
+- **Sessions survive a restart.** Windows, tabs, splits, folders, agent sessions and the last output come back. A session continues when you open its tab.
+- **Workspaces with the icon of their project**, with tabs and splits that adapt to the width of the window, down to a narrow rail. A workspace can move to a window of its own while its terminals go on.
 
 ## Install
 

@@ -118,4 +118,6 @@ scripts/test.sh
 
 Two suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `WindowPictureTests` saves pictures of every sidebar state. The first lines of each file show the command.
 
+`scripts/bundle.sh test` builds `build/SkeinTest.app`, which runs beside Skein with data of its own. Start it from there: macOS refuses notifications to an app in the temporary folder.
+
 `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version.

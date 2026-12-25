@@ -1,17 +1,29 @@
 #!/bin/sh
-# Builds a signed build/Skein.app.
+# Builds a signed build/Skein.app. "bundle.sh test" builds build/SkeinTest.app instead: an app with an ID
+# and data of its own that runs beside Skein, to try a change.
 set -e
 cd "$(dirname "$0")/.."
 . scripts/env.sh
 
+case "${1-}" in
+    "") name=Skein ;;
+    test) name=SkeinTest ;;
+    *) echo "Usage: scripts/bundle.sh [test]" >&2; exit 1 ;;
+esac
+
 xcrun swift build -c release --disable-keychain
 
 # Assemble in a fresh folder so files dropped from the app never linger, then swap it in.
-app=build/Skein.app
-stage=$(mktemp -d "${TMPDIR:-/tmp}/skein.XXXXXX")/Skein.app
+app=build/$name.app
+stage=$(mktemp -d "${TMPDIR:-/tmp}/skein.XXXXXX")/$name.app
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" build
 cp .build/release/TerminalPrototype .build/release/sk "$stage/Contents/MacOS/"
 cp Bundle/Info.plist "$stage/Contents/Info.plist"
+if [ "$name" = SkeinTest ]; then
+    plutil -replace CFBundleIdentifier -string dev.local.terminal-prototype.test "$stage/Contents/Info.plist"
+    plutil -replace CFBundleName -string "$name" "$stage/Contents/Info.plist"
+    plutil -replace CFBundleDisplayName -string "$name" "$stage/Contents/Info.plist"
+fi
 cp Bundle/AppIcon.icns Bundle/Credits.html "$stage/Contents/Resources/"
 # The Claude Code plugin, in a marketplace of its own so it can be installed.
 cp -R Bundle/claude "$stage/Contents/Resources/"

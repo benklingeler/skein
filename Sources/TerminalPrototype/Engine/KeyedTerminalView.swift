@@ -108,6 +108,15 @@ final class KeyedTerminalView: TerminalView {
         NSAccessibility.post(element: self, notification: .selectedTextChanged)
     }
 
+    /// Only the shell can change what stands there. Helpers that are told so type the text instead.
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        let changes = [
+            #selector(setAccessibilityValue), #selector(setAccessibilitySelectedText),
+            #selector(setAccessibilitySelectedTextRange),
+        ]
+        return !changes.contains(selector) && super.isAccessibilitySelectorAllowed(selector)
+    }
+
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
     override func accessibilityValue() -> Any? { content.text }

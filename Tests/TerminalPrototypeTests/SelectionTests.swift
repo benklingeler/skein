@@ -60,6 +60,9 @@ struct SelectionTests {
         let line = view.accessibilityInsertionPointLineNumber()
         #expect(view.accessibilityString(for: view.accessibilityRange(forLine: line)) == "$ echo hello")
         #expect(view.accessibilitySelectedText() == nil)
+        #expect(view.isAccessibilitySelectorAllowed(#selector(NSView.accessibilityValue)))
+        #expect(!view.isAccessibilitySelectorAllowed(#selector(NSView.setAccessibilityValue)))
+        #expect(!view.isAccessibilitySelectorAllowed(#selector(NSView.setAccessibilitySelectedTextRange)))
     }
 
     @Test func theOutputOfAnEarlierCommandIsSelectedUnderTheMenu() async throws {

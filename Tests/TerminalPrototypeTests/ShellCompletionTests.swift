@@ -83,6 +83,21 @@ struct ShellCompletionTests {
         try await harness.wait { harness.pane.session.text.contains("cd pears/") }
     }
 
+    /// Without the menu while typing, Tab in the shell itself has to open it.
+    @Test func tabOpensTheMenu() async throws {
+        let settings = AppSettings()
+        settings.completesWhileTyping = false
+        let harness = try await start(ShellServices(settings: settings))
+        defer { harness.close() }
+        harness.type("cd ")
+        try await harness.wait { harness.pane.shell.line == "cd " }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!harness.pane.shell.menu.isOpen)
+        harness.press(.tab)
+        try await harness.wait { labels(harness) == ["apples", "pears"] }
+        #expect(harness.pane.shell.menu.selected == 0)
+    }
+
     @Test func theMenuStandsUnderTheWord() async throws {
         let harness = try await start()
         defer { harness.close() }

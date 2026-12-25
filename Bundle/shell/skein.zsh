@@ -251,8 +251,8 @@ typeset -g _skein_tab_widget=
 
 # Tab opens the app's menu where it would open the one of zsh. Any other widget on Tab stays what it is.
 function _skein_take_tab {
-    local bound="${$(bindkey '^I')[2]}"
-    if (( _skein_menu )); then
+    local bound="${"$(bindkey '^I')"##* }"
+    if (( _skein_menu || _skein_questions )); then
         case "$bound" in
             (skein-tab) ;;
             (expand-or-complete|expand-or-complete-with-dots|expand-or-complete-prefix|complete-word|menu-complete|menu-expand-or-complete|fzf-completion)

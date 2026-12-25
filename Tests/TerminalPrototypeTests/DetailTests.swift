@@ -147,6 +147,20 @@ struct DetailTests {
         #expect(pane.displayTitle == "Fix the login page")
     }
 
+    /// Shells set the folder as title at the prompt, which says no more than the folder itself.
+    @Test(arguments: ["/tmp/shop", "/t/shop"]) func theFolderAsTitleIsStillTheFolder(title: String) {
+        let settings = AppSettings()
+        let pane = makePane(settings)
+        pane.titleChanged(to: title)
+        #expect(pane.isNamedAfterFolder && pane.displayTitle == "/tmp/shop")
+        settings.choose(.simple)
+        #expect(pane.displayTitle == "shop")
+        for other in ["/tmp/other", "/x/shop", "shop", "/tmp/shop/run.sh"] {
+            pane.titleChanged(to: other)
+            #expect(!pane.isNamedAfterFolder && pane.displayTitle == other)
+        }
+    }
+
     @Test func aFolderShowsAsNameOrPath() {
         let settings = AppSettings()
         let (shop, home) = (makePane(settings), makePane(settings, directory: NSHomeDirectory()))

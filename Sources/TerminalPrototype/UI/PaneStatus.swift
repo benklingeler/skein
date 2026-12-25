@@ -12,13 +12,16 @@ extension Pane {
     var isStuck: Bool { agent?.isStuck == true }
 
     /// Whether the title is only the folder.
-    var isNamedAfterFolder: Bool { name == nil && title.isEmpty }
+    var isNamedAfterFolder: Bool { name == nil && titleIsFolder }
+
+    /// Shells give the folder as title at the prompt.
+    private var titleIsFolder: Bool { title.isEmpty || title.isShortPath(of: directory.abbreviatingHome) }
 
     var displayTitle: String { name ?? automaticTitle }
 
     /// What the terminal is called without a name from the user.
     var automaticTitle: String {
-        if title.isEmpty { return folderLabel }
+        if titleIsFolder { return folderLabel }
         // The shell sets the whole command as title until the agent has one of its own.
         guard !settings.shows(.toolNames), let agent = Agent(rawValue: String(title.prefix { $0 != " " })) else {
             return title
@@ -33,6 +36,14 @@ extension Pane {
 
 extension String {
     var abbreviatingHome: String { (self as NSString).abbreviatingWithTildeInPath }
+
+    /// Whether this is a path as shells show it. Fish leaves only the first letters of the folders above, as in
+    /// "~/C/skein".
+    func isShortPath(of path: String) -> Bool {
+        let (short, long) = (components(separatedBy: "/"), path.components(separatedBy: "/"))
+        return short.count == long.count && short.first == long.first && short.last == long.last
+            && zip(short, long).allSatisfy { $1.hasPrefix($0) }
+    }
 
     var folderName: String { abbreviatingHome == "~" ? "Home" : (self as NSString).lastPathComponent }
 }

@@ -28,6 +28,10 @@ struct TerminalPage: View {
                     Explained("Keep up to", "How much of its output each terminal keeps to scroll back to. "
                         + "Open terminals keep the size they started with.")
                 }
+                Toggle(isOn: $settings.restoresOutput) {
+                    Explained("Show it again after a restart", "Skein saves the last 2,000 lines of each terminal on "
+                        + "this Mac when you quit it, and deletes them once they show again.")
+                }
             }
             Section("Notifications") {
                 Toggle(isOn: $settings.notifiesLongCommands) {

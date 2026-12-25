@@ -38,6 +38,8 @@ final class RenameTests {
 
     /// On the name of the first workspace.
     private var name: NSPoint { NSPoint(x: 60, y: window.contentLayoutRect.maxY - 20) }
+    /// On the first terminal below it.
+    private var row: NSPoint { NSPoint(x: 60, y: name.y - 34) }
     private var editor: NSTextView? { window.firstResponder as? NSTextView }
 
     private func wait(for condition: () -> Bool) async throws {
@@ -45,17 +47,17 @@ final class RenameTests {
         while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
     }
 
-    private func mouse(_ type: NSEvent.EventType, clicks: Int) throws -> NSEvent {
+    private func mouse(_ type: NSEvent.EventType, clicks: Int, at place: NSPoint? = nil) throws -> NSEvent {
         try #require(NSEvent.mouseEvent(
-            with: type, location: name, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            with: type, location: place ?? name, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1
         ))
     }
 
-    private func click(times: Int) async throws {
+    private func click(times: Int, at place: NSPoint? = nil) async throws {
         for count in 1 ... times {
-            window.sendEvent(try mouse(.leftMouseDown, clicks: count))
-            window.sendEvent(try mouse(.leftMouseUp, clicks: count))
+            window.sendEvent(try mouse(.leftMouseDown, clicks: count, at: place))
+            window.sendEvent(try mouse(.leftMouseUp, clicks: count, at: place))
             try await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -150,6 +152,50 @@ final class RenameTests {
         try press("\r", code: 36)
         try await wait { self.store.workspaces[0].name == "Ticket Shop" }
         #expect(store.workspaces[0].name == "Ticket Shop")
+    }
+
+    @Test func aDoubleClickOnATerminalNamesIt() async throws {
+        let pane = try #require(store.active.focusedPane)
+        try await click(times: 2, at: row)
+        try await wait { self.editor != nil }
+        #expect((editor?.delegate as? NSTextField)?.placeholderString == pane.automaticTitle)
+        try #require(editor).insertText("Server", replacementRange: NSRange(location: 0, length: editor?.string.count ?? 0))
+        try press("\r", code: 36)
+        try await wait { self.window.firstResponder === self.terminal }
+        #expect(pane.name == "Server")
+        #expect(!pane.isRenaming)
+        #expect(window.firstResponder === terminal)
+    }
+
+    @Test func aTitleThatIsNotChangedStaysOneOfTheProgram() async throws {
+        let pane = try #require(store.active.focusedPane)
+        controller.renameTerminal(nil)
+        try await wait { self.editor != nil }
+        try press("\r", code: 36)
+        try await wait { self.window.firstResponder === self.terminal }
+        #expect(pane.name == nil)
+        #expect(!pane.isRenaming)
+    }
+
+    @Test(arguments: [true, false])
+    func aDraggedTabGoesWhereItIsLetGo(inside: Bool) async throws {
+        store.addTab()
+        let tabs = store.active.tabs
+        // The list moves for the new row.
+        try await Task.sleep(for: .milliseconds(500))
+        window.sendEvent(try mouse(.leftMouseDown, clicks: 1, at: row))
+        for step in 1 ... 5 {
+            let place = NSPoint(x: row.x + (inside ? 0 : Double(step) * 80), y: row.y - Double(step) * 9)
+            window.sendEvent(try mouse(.leftMouseDragged, clicks: 1, at: place))
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        window.sendEvent(try mouse(
+            .leftMouseUp, clicks: 1, at: NSPoint(x: row.x + (inside ? 0 : 400), y: row.y - 45)
+        ))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(store.workspaces[0].tabs == (inside ? tabs.reversed() : tabs))
+        // Dragging is no click on the row.
+        #expect(store.active.focusedPaneID == tabs[1].focusedPaneID)
     }
 
     @Test func aSingleClickDoesNotRename() async throws {

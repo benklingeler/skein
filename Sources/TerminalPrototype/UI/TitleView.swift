@@ -27,7 +27,7 @@ struct TitleView: View {
 
     private var place: String? {
         guard let pane = store.active.focusedPane else { return nil }
-        return pane.title.isEmpty || !pane.settings.shows(.folderPaths)
+        return pane.isNamedAfterFolder || !pane.settings.shows(.folderPaths)
             ? store.active.name
             : "\(store.active.name), \(pane.directory.abbreviatingHome)"
     }

@@ -80,7 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observe(settings) { integration?.apply(settings) }
         let services = ShellServices(settings: settings, history: CommandHistory(
             file: Self.folder.appending(path: "commands.jsonl"), isSaving: settings.keepsHistory
-        ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")))
+        ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")),
+        output: SavedOutput(in: Self.folder))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
         let store = WorkspaceStore(
             file: Self.folder.appending(path: "workspaces.json"), services: services

@@ -78,7 +78,25 @@ enum MainMenu {
         }
         menu.addItem(.separator())
         menu.addItem(item("Save Output…", #selector(MainWindowController.saveOutput), "s", target: controller))
+        menu.addItem(.separator())
+        menu.addItem(item(
+            "Rename Terminal…", #selector(MainWindowController.renameTerminal), "r", [.command, .shift],
+            target: controller
+        ))
+        menu.addItem(item(
+            "Move Tab Up", #selector(MainWindowController.moveTabUp), character(NSUpArrowFunctionKey),
+            [.command, .shift], target: controller
+        ))
+        menu.addItem(item(
+            "Move Tab Down", #selector(MainWindowController.moveTabDown), character(NSDownArrowFunctionKey),
+            [.command, .shift], target: controller
+        ))
+        menu.addItem(.separator())
         menu.addItem(item("Close Terminal", #selector(MainWindowController.closePane), "w", target: controller))
+        menu.addItem(item(
+            "Reopen Closed Terminal", #selector(MainWindowController.reopenClosed), "t", [.command, .shift],
+            target: controller
+        ))
         return menu
     }
 

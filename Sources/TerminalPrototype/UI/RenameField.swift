@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// A field for the name of a workspace that takes the keyboard and selects the old name when it appears.
+/// A field for the name of a workspace or terminal that takes the keyboard and selects the old name when it appears.
 /// Return and a click elsewhere keep the new name, Escape drops it.
 struct RenameField: NSViewRepresentable {
+    let label: String
     let name: String
     /// What an empty field stands for.
     let placeholder: String
@@ -13,7 +14,7 @@ struct RenameField: NSViewRepresentable {
     func makeNSView(context: Context) -> NSTextField {
         let field = KeyboardField(string: name)
         field.placeholderString = placeholder
-        field.setAccessibilityLabel("Workspace name")
+        field.setAccessibilityLabel(label)
         field.font = .systemFont(ofSize: 12, weight: .semibold)
         field.bezelStyle = .roundedBezel
         field.usesSingleLineMode = true

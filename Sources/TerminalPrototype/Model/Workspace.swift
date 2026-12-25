@@ -118,6 +118,45 @@ final class Workspace: Identifiable {
         }
     }
 
+    func tab(of pane: UUID) -> (index: Int, tab: Tab)? {
+        tabIndex(of: pane).map { ($0, tabs[$0]) }
+    }
+
+    /// Brings back a pane that was removed: into its split if the rest of that is still together, or as a tab.
+    func putBack(_ pane: Pane, tab old: Tab, at index: Int) {
+        panes.append(pane)
+        let rest = Set(old.tree.paneIDs).subtracting([pane.id])
+        if !rest.isEmpty, let index = tabs.firstIndex(where: { Set($0.tree.paneIDs) == rest }) {
+            tabs[index].tree = old.tree
+            tabs[index].focusedPaneID = pane.id
+            selectedIndex = index
+        } else {
+            selectedIndex = min(index, tabs.count)
+            tabs.insert(Tab(tree: .pane(pane.id), focusedPaneID: pane.id), at: selectedIndex)
+        }
+        sortPanes()
+    }
+
+    /// Takes out a tab with its panes, to give them to another workspace.
+    func takeTab(of pane: UUID) -> (tab: Tab, panes: [Pane])? {
+        guard let index = tabIndex(of: pane) else { return nil }
+        let tab = tabs.remove(at: index)
+        let ids = Set(tab.tree.paneIDs)
+        let taken = panes.filter { ids.contains($0.id) }
+        panes.removeAll { ids.contains($0.id) }
+        if index < selectedIndex || selectedIndex == tabs.count { selectedIndex = max(0, selectedIndex - 1) }
+        return (tab, taken)
+    }
+
+    /// Adds a tab in front of the one with a pane, or at the end.
+    func insert(_ tab: Tab, panes new: [Pane], before pane: UUID?) {
+        let index = pane.flatMap { tabIndex(of: $0) } ?? tabs.count
+        if index <= selectedIndex, !tabs.isEmpty { selectedIndex += 1 }
+        tabs.insert(tab, at: index)
+        panes += new
+        sortPanes()
+    }
+
     func focus(_ id: UUID) {
         guard focusedPaneID != id, let index = tabIndex(of: id) else { return }
         tabs[index].focusedPaneID = id

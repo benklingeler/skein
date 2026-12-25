@@ -46,7 +46,7 @@ struct TerminalCard: View {
     }
 
     private var place: String {
-        let folder = pane.title.isEmpty ? nil : pane.folderLabel
+        let folder = pane.isNamedAfterFolder ? nil : pane.folderLabel
         let branch = pane.settings.shows(.gitBranch) ? GitBranch.current(in: pane.directory) : nil
         return [folder, branch].compactMap { $0 }.joined(separator: ", ")
     }

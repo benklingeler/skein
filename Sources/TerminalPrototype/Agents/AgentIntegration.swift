@@ -14,6 +14,7 @@ final class AgentIntegration {
         static let line = "TERMINAL_LINE"
         static let shell = "TERMINAL_SHELL"
         static let shellSettings = "TERMINAL_SHELL_SETTINGS"
+        static let output = "TERMINAL_OUTPUT"
     }
 
     private let server: HookServer
@@ -91,6 +92,7 @@ final class AgentIntegration {
         environment[Variable.sk] = sk?.path
         environment[Variable.shell] = shellScript?.path
         environment[Variable.shellSettings] = shellSettings.path
+        environment[Variable.output] = SavedOutput(in: folder).file(for: pane).path
         environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
         switch start {
         case let .resume(session):
@@ -124,9 +126,18 @@ final class AgentIntegration {
     fi
 
     if [[ -o interactive ]]; then
+        # Not for the shells that are started in this one.
+        typeset -g _terminal_output="$\(Variable.output)"
+        builtin unset \(Variable.output)
         function _terminal_define_commands {
             precmd_functions=(${precmd_functions:#_terminal_define_commands})
             builtin unfunction _terminal_define_commands
+            # What the terminal showed before the restart.
+            if [[ -r "$_terminal_output" ]]; then
+                builtin print -r -- "$(<"$_terminal_output")"
+                zmodload -F zsh/files b:zf_rm && zf_rm -f -- "$_terminal_output"
+            fi
+            builtin unset _terminal_output
             if [[ -x "$\(Variable.sk)" ]] && (( ! $+commands[sk] )); then
                 path+=("${\(Variable.sk):h}")
             fi

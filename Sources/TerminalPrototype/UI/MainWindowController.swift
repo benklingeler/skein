@@ -161,6 +161,17 @@ final class MainWindowController: NSWindowController {
         if let pane = store.active.focusedPane { store.close(pane, askingIn: window) }
     }
 
+    @objc func reopenClosed(_: Any?) { store.reopen() }
+
+    @objc func renameTerminal(_: Any?) {
+        if splitController.isRail { splitController.toggle() }
+        store.active.isFolded = false
+        store.active.focusedPane?.isRenaming = true
+    }
+
+    @objc func moveTabUp(_: Any?) { store.moveTab(-1) }
+    @objc func moveTabDown(_: Any?) { store.moveTab(1) }
+
     @objc func evenOutSplits(_: Any?) { store.active.evenOutSplits() }
     @objc func zoomSplit(_: Any?) { store.active.toggleZoom() }
     @objc func typeInAllSplits(_: Any?) { store.active.toggleTypingInAll() }
@@ -231,7 +242,16 @@ extension MainWindowController: NSMenuItemValidation {
             return store.nextWaitingPane != nil
         case #selector(findNext), #selector(findPrevious):
             return store.active.focusedPane?.session.search.needle.isEmpty == false
-        case #selector(closePane), #selector(clearTerminal), #selector(find),
+        case #selector(reopenClosed):
+            item.title = if case .workspace = store.closed.last { "Reopen Closed Workspace" } else {
+                "Reopen Closed Terminal"
+            }
+            return store.closed.last != nil
+        case #selector(moveTabUp):
+            return store.canMoveTab(-1)
+        case #selector(moveTabDown):
+            return store.canMoveTab(1)
+        case #selector(closePane), #selector(clearTerminal), #selector(find), #selector(renameTerminal),
              #selector(increaseFontSize), #selector(decreaseFontSize), #selector(resetFontSize):
             return store.active.focusedPane != nil
         case #selector(focusLeft), #selector(focusRight), #selector(focusUp), #selector(focusDown),

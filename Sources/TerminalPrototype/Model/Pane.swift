@@ -9,7 +9,12 @@ final class Pane: Identifiable {
     @ObservationIgnored let session: TerminalSession
     @ObservationIgnored let shell: PaneShell
     @ObservationIgnored let settings: AppSettings
+    /// Set by the programs in the terminal.
     private(set) var title = ""
+    /// Chosen by the user, over any title.
+    private(set) var name: String?
+    /// Whether the sidebar shows a field for the name.
+    var isRenaming = false
     private(set) var directory: String
     private(set) var agent: AgentStatus?
     private(set) var tasks = TaskList()
@@ -21,7 +26,7 @@ final class Pane: Identifiable {
     @ObservationIgnored private var statusSession: String?
     /// The session to continue after a restart. A session without a prompt cannot be continued.
     private(set) var resumable: AgentSession?
-    private var hasStarted = false
+    private(set) var hasStarted = false
     /// The shell sets titles of its own before a restored session runs again.
     @ObservationIgnored private var keepsTitle = false
     @ObservationIgnored private var titleShowsSpinner = false
@@ -34,6 +39,7 @@ final class Pane: Identifiable {
         let claudeSession: UUID?
         /// Nil for Claude.
         var agent: Agent?
+        var name: String?
 
         var session: AgentSession? { claudeSession.map { AgentSession(agent: agent ?? .claude, id: $0) } }
     }
@@ -52,6 +58,7 @@ final class Pane: Identifiable {
         id = saved.id
         directory = saved.directory
         title = saved.title
+        name = saved.name
         resumable = saved.session
         agentKind = saved.session?.agent ?? .claude
         keepsTitle = saved.session != nil
@@ -61,8 +68,21 @@ final class Pane: Identifiable {
     var saved: Saved {
         Saved(
             id: id, directory: directory, title: resumable == nil ? "" : title, claudeSession: resumable?.id,
-            agent: resumable.flatMap { $0.agent == .claude ? nil : $0.agent }
+            agent: resumable.flatMap { $0.agent == .claude ? nil : $0.agent }, name: name
         )
+    }
+
+    /// Without a name, the terminal is called what its programs say again.
+    func rename(to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.name = name.isEmpty ? nil : name
+    }
+
+    /// What the terminal shows, to show it again later. An agent brings its conversation back itself, and the
+    /// picture of a program that fills the window says nothing without the program.
+    var savableOutput: String? {
+        guard resumable == nil, hasStarted, shell.isAtPrompt || session.display.scroll.isPossible else { return nil }
+        return SavedOutput.text(of: session.text, line: shell.isAtPrompt ? shell.line : nil)
     }
 
     /// A session from before the restart that continues once its tab is opened.

@@ -5,6 +5,7 @@ import SwiftUI
 struct SidebarView: View {
     let store: WorkspaceStore
     @State private var hoverCard = HoverCard()
+    @State var drag = SidebarDrag()
 
     var body: some View {
         GeometryReader { geometry in
@@ -12,12 +13,17 @@ struct SidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
                     ForEach(store.workspaces) { workspace in
-                        WorkspaceSection(store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard)
+                        WorkspaceSection(
+                            store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
+                        )
                     }
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .moves(with: store.workspaces.map(Shown.init))
+                .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
+                .coordinateSpace(.named(SidebarDrag.space))
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
             }
             .scrollIndicators(isRail ? .never : .automatic)
             .scrollBounceBehavior(.basedOnSize)
@@ -47,9 +53,11 @@ private struct WorkspaceSection: View {
     let workspace: Workspace
     let isRail: Bool
     let hoverCard: HoverCard
+    let drag: SidebarDrag
     @State private var isRenaming = false
     @State private var isHovered = false
     @State private var lastClick: (time: Date, wasFolded: Bool)?
+    @State private var lastRowClick: (time: Date, pane: UUID)?
 
     private var isOpen: Bool { store.active === workspace }
     private var isFolded: Bool { workspace.isFolded && !workspace.panes.isEmpty }
@@ -59,7 +67,8 @@ private struct WorkspaceSection: View {
         VStack(alignment: .leading, spacing: 2) {
             if showsField {
                 RenameField(
-                    name: workspace.offeredName ?? workspace.name, placeholder: store.proposedName(for: workspace)
+                    label: "Workspace name", name: workspace.offeredName ?? workspace.name,
+                    placeholder: store.proposedName(for: workspace)
                 ) { name, isKeyboardFree in
                     // A click elsewhere is no yes to an offered name.
                     if let name, isKeyboardFree || name != workspace.offeredName { store.rename(workspace, to: name) }
@@ -74,13 +83,17 @@ private struct WorkspaceSection: View {
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
             } else {
                 header
+                    .draggable(as: .workspace(workspace.id), workspace.id, with: drag, in: store)
             }
             if !isFolded {
                 ForEach(workspace.panesByTab, id: \.first?.id) { panes in
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(panes) { row(for: $0) }
+                        ForEach(panes) { pane in
+                            if pane.isRenaming, !isRail { nameField(for: pane) } else { row(for: pane) }
+                        }
                     }
                     .modifier(SplitFrame(count: panes.count))
+                    .draggable(as: .tab(panes[0].id), panes[0].id, with: drag, in: store)
                 }
             }
         }
@@ -99,10 +112,14 @@ private struct WorkspaceSection: View {
             number: number(of: pane),
             hasNumbers: workspace.panes.first.flatMap(number) != nil,
             isRail: isRail,
-            select: { store.focus(pane) }
+            select: { click(on: pane) }
         )
         .hoverCard(hoverCard) { TerminalCard(pane: pane) }
         .contextMenu {
+            if !isRail {
+                Button("Rename") { pane.isRenaming = true }
+                Divider()
+            }
             Button("Show Folder in Finder") {
                 NSWorkspace.shared.open(URL(filePath: pane.directory, directoryHint: .isDirectory))
             }
@@ -113,6 +130,33 @@ private struct WorkspaceSection: View {
             Divider()
             Button("Close Terminal") { store.close(pane, askingIn: NSApp.mainWindow) }
         }
+    }
+
+    /// The second click of a double-click renames.
+    private func click(on pane: Pane) {
+        if !isRail, let lastRowClick, lastRowClick.pane == pane.id,
+           -lastRowClick.time.timeIntervalSinceNow < NSEvent.doubleClickInterval {
+            self.lastRowClick = nil
+            pane.isRenaming = true
+        } else {
+            lastRowClick = (.now, pane.id)
+            store.focus(pane)
+        }
+    }
+
+    private func nameField(for pane: Pane) -> some View {
+        RenameField(
+            label: "Terminal name", name: pane.displayTitle, placeholder: pane.automaticTitle
+        ) { name, isKeyboardFree in
+            // The title that a program set stays one that programs can change.
+            if let name, pane.name != nil || name != pane.automaticTitle { pane.rename(to: name) }
+            pane.isRenaming = false
+            if isKeyboardFree { store.active.focusedPane?.session.focus() }
+        }
+        .padding(.leading, 26)
+        .padding(.trailing, 4)
+        // As high as a row, so the rows below stay where they are.
+        .frame(height: 28)
     }
 
     private var header: some View {
@@ -328,7 +372,7 @@ private struct PaneRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(pane.displayTitle)
                         .font(.system(size: 13))
-                        .truncationMode(pane.title.isEmpty ? .head : .tail)
+                        .truncationMode(pane.isNamedAfterFolder ? .head : .tail)
                     status
                 }
                 Spacer(minLength: 0)

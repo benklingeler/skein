@@ -148,6 +148,37 @@ struct WindowPictureTests {
     }
 
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func tabsOnTheirWayAreDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let state = FileManager.default.temporaryDirectory.appending(path: "terminal-window-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: state) }
+        let store = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        let appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        store.open(store.workspaces[1])
+        store.open(store.workspaces[0])
+        store.addTab()
+        store.split(.sideBySide)
+        store.addTab()
+        let panes = store.panes
+        panes[0].rename(to: "Server")
+        panes[1].isRenaming = true
+        try await saveSidebar(of: store, in: appearance, "tab-name-\(theme)")
+        panes[1].isRenaming = false
+
+        let drag = SidebarDrag()
+        for (name, item, width, y) in [
+            ("tab-drag", SidebarDrag.Item.tab(panes[0].id), 232.0, 150.0), ("tab-drag-first", .tab(panes[3].id), 232, 20),
+            ("workspace-drag", .workspace(store.workspaces[0].id), 232, 900), ("rail-drag", .tab(panes[0].id), 60, 150),
+        ] {
+            try await saveSidebar(of: store, width: width, in: appearance, drag: drag, "\(name)-\(theme)") {
+                drag.move(item, to: CGPoint(x: 30, y: y), in: store.dragSections)
+            }
+        }
+    }
+
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
     func theDetailPageIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         let settings = AppSettings()
@@ -270,7 +301,8 @@ struct WindowPictureTests {
     }
 
     private func saveSidebar(
-        of store: WorkspaceStore, width: CGFloat = 232, in appearance: NSAppearance?, _ name: String
+        of store: WorkspaceStore, width: CGFloat = 232, in appearance: NSAppearance?, drag: SidebarDrag = SidebarDrag(),
+        _ name: String, prepare: () -> Void = {}
     ) async throws {
         let sidebar = NSWindow(
             contentRect: NSRect(x: -4000, y: -4000, width: width, height: 560),
@@ -278,8 +310,10 @@ struct WindowPictureTests {
         )
         sidebar.isReleasedWhenClosed = false
         sidebar.appearance = appearance
-        sidebar.contentView = NSHostingView(rootView: SidebarView(store: store).background(Color.brandFrame))
+        sidebar.contentView = NSHostingView(rootView: SidebarView(store: store, drag: drag).background(Color.brandFrame))
         sidebar.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        prepare()
         try await save(sidebar, name)
         sidebar.close()
     }

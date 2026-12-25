@@ -35,6 +35,7 @@ final class WorkspaceStore {
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let makeSession: SessionFactory
     @ObservationIgnored private var isSaving = true
+    @ObservationIgnored private var hasQuit = false
     @ObservationIgnored private var lastSaved: Data?
 
     /// What the terminals share about commands.
@@ -131,6 +132,10 @@ final class WorkspaceStore {
     /// Ends all terminals of a workspace. One workspace always stays.
     func close(_ workspace: Workspace) {
         guard workspaces.count > 1, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
+        let outputs = workspace.panes.compactMap { pane in output(of: pane).map { (pane.id, $0) } }
+        closed.add(.workspace(.init(
+            entry: Saved.Entry(workspace), outputs: Dictionary(outputs) { $1 }, index: index
+        )))
         workspaces.remove(at: index)
         if active === workspace { open(workspaces[min(index, workspaces.count - 1)]) }
     }
@@ -141,6 +146,107 @@ final class WorkspaceStore {
         guard name != workspace.name else { return }
         workspace.hasOwnName = !name.isEmpty
         if name.isEmpty { takeProposedName(workspace) } else { workspace.name = name }
+    }
+
+    /// Moves a workspace in front of another one, or to the end.
+    func move(_ workspace: Workspace, before other: Workspace?) {
+        guard workspace !== other, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
+        var workspaces = workspaces
+        workspaces.remove(at: index)
+        workspaces.insert(workspace, at: workspaces.firstIndex { $0 === other } ?? workspaces.count)
+        if workspaces.map(\.id) != self.workspaces.map(\.id) { self.workspaces = workspaces }
+    }
+
+    // MARK: - Tabs
+
+    /// Moves the tab of a pane in front of the tab of another one, or to the end of a workspace.
+    func moveTab(of pane: UUID, to target: Workspace, before other: UUID?) {
+        guard let source = workspace(of: pane), let (index, tab) = source.tab(of: pane) else { return }
+        if let other, tab.tree.paneIDs.contains(other) { return }
+        if source === target {
+            let next = source.tabs.indices.contains(index + 1) ? source.tabs[index + 1].tree.paneIDs.first : nil
+            let place = other.flatMap { target.tab(of: $0)?.tab.tree.paneIDs.first }
+            if next == place { return }
+        }
+        let focused = active.focusedPaneID
+        guard let taken = source.takeTab(of: pane) else { return }
+        target.insert(taken.tab, panes: taken.panes, before: other)
+        // The user goes on with the terminal they had.
+        if let focused, let workspace = workspace(of: focused) {
+            workspace.focus(focused)
+            if active !== workspace { active = workspace }
+        }
+    }
+
+    /// Where the open tab goes with one step, over the edge into the next workspace.
+    private func step(_ offset: Int) -> (target: Workspace, before: UUID?)? {
+        guard let pane = active.focusedPaneID, let index = active.tab(of: pane)?.index,
+              let place = workspaces.firstIndex(where: { $0 === active })
+        else { return nil }
+        let tabs = active.tabs
+        if offset < 0 {
+            if index > 0 { return (active, tabs[index - 1].tree.paneIDs.first) }
+            return place > 0 ? (workspaces[place - 1], nil) : nil
+        }
+        if index + 1 < tabs.count {
+            return (active, index + 2 < tabs.count ? tabs[index + 2].tree.paneIDs.first : nil)
+        }
+        guard place + 1 < workspaces.count else { return nil }
+        return (workspaces[place + 1], workspaces[place + 1].tabs.first?.tree.paneIDs.first)
+    }
+
+    func canMoveTab(_ offset: Int) -> Bool { step(offset) != nil }
+
+    func moveTab(_ offset: Int) {
+        guard let pane = active.focusedPaneID, let step = step(offset) else { return }
+        step.target.isFolded = false
+        moveTab(of: pane, to: step.target, before: step.before)
+    }
+
+    // MARK: - Closing and opening again
+
+    /// What "Reopen" would bring back.
+    private(set) var closed = ClosedPlaces()
+
+    /// Ends a terminal and remembers it.
+    func remove(_ id: UUID) {
+        guard let workspace = workspace(of: id), let pane = workspace.pane(id), let (index, tab) = workspace.tab(of: id)
+        else { return }
+        if !hasQuit {
+            closed.add(.pane(.init(
+                pane: pane.saved, output: output(of: pane), workspace: workspace.id, tab: tab, index: index
+            )))
+        }
+        workspace.remove(id)
+    }
+
+    func reopen() {
+        switch closed.takeLast() {
+        case let .pane(place):
+            if let output = place.output { services.output?.save(output, for: place.pane.id) }
+            let workspace = workspaces.first { $0.id == place.workspace } ?? active
+            workspace.isFolded = false
+            workspace.putBack(restore(place.pane), tab: place.tab, at: place.index)
+            open(workspace)
+        case let .workspace(place):
+            for (pane, output) in place.outputs { services.output?.save(output, for: pane) }
+            let workspace = restore(place.entry)
+            workspaces.insert(workspace, at: min(place.index, workspaces.count))
+            open(workspace)
+        case nil: break
+        }
+    }
+
+    private func output(of pane: Pane) -> String? {
+        services.settings.restoresOutput ? pane.savableOutput : nil
+    }
+
+    private func saveOutput() {
+        guard let saved = services.output else { return }
+        guard services.settings.restoresOutput else { return saved.keepOnly([]) }
+        // One that did not start since the last restart still has its file.
+        for pane in panes where pane.hasStarted { saved.save(output(of: pane) ?? "", for: pane.id) }
+        saved.keepOnly(panes.map(\.id))
     }
 
     // MARK: - Panes
@@ -261,7 +367,7 @@ final class WorkspaceStore {
             return false
         }
         session.makeMenu = { [weak self] in self?.makeTerminalMenu?() ?? NSMenu() }
-        session.onExit = { [weak self, id = pane.id] in self?.workspace(of: id)?.remove(id) }
+        session.onExit = { [weak self, id = pane.id] in self?.remove(id) }
     }
 
     private func partners(of pane: Pane) -> [Pane] {
@@ -270,7 +376,7 @@ final class WorkspaceStore {
 
     // MARK: - Saving
 
-    private struct Saved: Codable {
+    struct Saved: Codable {
         struct Entry: Codable {
             var name: String
             /// Missing in files from before names followed the folder.
@@ -281,6 +387,21 @@ final class WorkspaceStore {
             var tabs: [Workspace.Tab] = []
             var selectedIndex = 0
             var panes: [Pane.Saved] = []
+
+            init(name: String, folder: String) {
+                self.name = name
+                self.folder = folder
+            }
+
+            init(_ workspace: Workspace) {
+                name = workspace.name
+                hasOwnName = workspace.hasOwnName
+                folder = workspace.folder
+                isFolded = workspace.isFolded
+                tabs = workspace.tabs
+                selectedIndex = workspace.selectedIndex
+                panes = workspace.panes.map(\.saved)
+            }
 
             /// Before, a workspace was called "Workspace 1", "Home" or exactly like its folder until the user renamed it.
             var isNamedByUser: Bool {
@@ -303,7 +424,9 @@ final class WorkspaceStore {
     /// Saves a last time. The Claude sessions end after this and must not disappear from the file.
     func saveForQuit() {
         save()
+        saveOutput()
         isSaving = false
+        hasQuit = true
     }
 
     private func saveOnChange() {
@@ -316,12 +439,7 @@ final class WorkspaceStore {
 
     private func save() {
         let saved = Saved(
-            workspaces: workspaces.map {
-                .init(
-                    name: $0.name, hasOwnName: $0.hasOwnName, folder: $0.folder, isFolded: $0.isFolded, tabs: $0.tabs,
-                    selectedIndex: $0.selectedIndex, panes: $0.panes.map(\.saved)
-                )
-            },
+            workspaces: workspaces.map(Saved.Entry.init),
             activeIndex: workspaces.firstIndex { $0 === active } ?? 0
         )
         let encoder = JSONEncoder()
@@ -362,13 +480,15 @@ final class WorkspaceStore {
         }
     }
 
+    private func restore(_ saved: Pane.Saved) -> Pane {
+        let start = saved.session.map { StartCommand.resume($0) }
+        let pane = Pane(saved, session: makeSession(saved.id, saved.directory, start), services: services)
+        connect(pane)
+        return pane
+    }
+
     private func restore(_ entry: Saved.Entry) -> Workspace {
-        let panes = entry.panes.map { saved in
-            let start = saved.session.map { StartCommand.resume($0) }
-            let pane = Pane(saved, session: makeSession(saved.id, saved.directory, start), services: services)
-            connect(pane)
-            return pane
-        }
+        let panes = entry.panes.map(restore)
         let known = Set(panes.map(\.id))
         return Workspace(
             name: entry.name, hasOwnName: entry.isNamedByUser, folder: entry.folder, isFolded: entry.isFolded ?? false,

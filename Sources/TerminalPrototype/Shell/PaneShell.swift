@@ -6,14 +6,17 @@ final class ShellServices {
     let settings: AppSettings
     let history: CommandHistory
     let snippets: SnippetStore
+    /// Nil where nothing is kept.
+    let output: SavedOutput?
     let unknownPrograms: UnknownPrograms
     /// Where the shells find programs. The app itself starts without the PATH of the user.
     private(set) var path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
 
     init(
         settings: AppSettings = AppSettings(), history: CommandHistory = CommandHistory(),
-        snippets: SnippetStore = SnippetStore()
+        snippets: SnippetStore = SnippetStore(), output: SavedOutput? = nil
     ) {
+        self.output = output
         self.settings = settings
         self.history = history
         self.snippets = snippets

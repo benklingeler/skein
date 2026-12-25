@@ -5,6 +5,8 @@ import UserNotifications
 final class SystemNotices: NSObject, NoticePresenter, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
     private let onOpen: (UUID) -> Void
+    /// Notices on their way to macOS, by their pane.
+    private var coming: [UUID: Task<Void, Never>] = [:]
 
     init(onOpen: @escaping (UUID) -> Void) {
         self.onOpen = onOpen
@@ -15,26 +17,42 @@ final class SystemNotices: NSObject, NoticePresenter, UNUserNotificationCenterDe
     }
 
     func askForPermission() {
-        // Without .badge, macOS also hides the badge of the Dock icon.
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { @Sendable _, error in
-            if let error { NSLog("Notifications could not be allowed: %@", error.localizedDescription) }
+        Task { await isAllowed() }
+    }
+
+    /// macOS asks the user only the first time, and answers for them from then on.
+    private func isAllowed() async -> Bool {
+        do {
+            // Without .badge, macOS also hides the badge of the Dock icon.
+            return try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        } catch {
+            NSLog("Notifications could not be allowed: %@", error.localizedDescription)
+            return false
         }
     }
 
     /// The pane is the identifier, so a new notice of a pane replaces the old one.
     func show(_ notice: Notice) {
-        let content = UNMutableNotificationContent()
-        content.title = notice.title
-        content.subtitle = notice.subtitle
-        content.body = notice.body
-        content.sound = notice.playsSound ? .default : nil
-        let request = UNNotificationRequest(identifier: notice.pane.uuidString, content: content, trigger: nil)
-        center.add(request) { @Sendable error in
-            if let error { NSLog("The notification could not be shown: %@", error.localizedDescription) }
+        coming[notice.pane]?.cancel()
+        coming[notice.pane] = Task {
+            // macOS refuses a notice that comes before the user has answered.
+            guard await isAllowed(), !Task.isCancelled else { return }
+            let content = UNMutableNotificationContent()
+            content.title = notice.title
+            content.subtitle = notice.subtitle
+            content.body = notice.body
+            content.sound = notice.playsSound ? .default : nil
+            let request = UNNotificationRequest(identifier: notice.pane.uuidString, content: content, trigger: nil)
+            do {
+                try await center.add(request)
+            } catch {
+                NSLog("The notification could not be shown: %@", error.localizedDescription)
+            }
         }
     }
 
     func withdraw(_ pane: UUID) {
+        coming.removeValue(forKey: pane)?.cancel()
         center.removePendingNotificationRequests(withIdentifiers: [pane.uuidString])
         center.removeDeliveredNotifications(withIdentifiers: [pane.uuidString])
     }

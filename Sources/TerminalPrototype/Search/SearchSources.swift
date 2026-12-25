@@ -1,0 +1,177 @@
+import AppKit
+
+/// What the search panel can look through.
+extension QuickSearch {
+    // MARK: - Commands
+
+    /// Every command of the menus that works now, every other terminal and workspace, and the snippets.
+    static func commands(
+        of menu: NSMenu, store: WorkspaceStore, perform: @escaping (NSMenuItem) -> Void,
+        insert: @escaping (String) -> Void
+    ) -> QuickSearch {
+        let all = menuResults(of: menu, perform: perform) + placeResults(in: store)
+            + store.services.snippets.snippets.map { snippetResult($0, insert: insert) }
+        return QuickSearch(
+            prompt: "Search commands and terminals", hint: "Return runs a command or opens a terminal."
+        ) { text in
+            SearchRank.sort(all, by: text, name: \.title, note: \.note)
+        }
+    }
+
+    private static func menuResults(of menu: NSMenu, perform: @escaping (NSMenuItem) -> Void) -> [SearchResult] {
+        // The menu of the app, with About and Quit, is the least likely one.
+        let submenus = menu.items.compactMap(\.submenu)
+        return (submenus.dropFirst() + submenus.prefix(1)).flatMap { submenu in
+            // Asks each command whether it works now.
+            submenu.update()
+            return submenu.items.filter { item in
+                guard let action = item.action, item.isEnabled, !item.isHidden, !item.hasSubmenu else { return false }
+                return !ownActions.contains(action)
+            }.map { item in
+                SearchResult(
+                    id: "command \(submenu.title) \(item.title)", title: item.title, note: submenu.title,
+                    symbol: "command", shortcut: Shortcut(of: item)?.symbols ?? ""
+                ) { .finish { perform(item) } }
+            }
+        }
+    }
+
+    /// The panel itself, and the numbered places, which have better names below.
+    private static let ownActions = [
+        #selector(MainWindowController.searchCommands), #selector(MainWindowController.openPane),
+        #selector(MainWindowController.openWorkspace),
+    ]
+
+    private static func placeResults(in store: WorkspaceStore) -> [SearchResult] {
+        let terminals = store.workspaces.flatMap { workspace in
+            workspace.panes.filter { $0.id != store.active.focusedPaneID }.map { pane in
+                SearchResult(
+                    id: "terminal \(pane.id)", title: pane.displayTitle,
+                    note: [workspace.name, pane.statusText()].compactMap(\.self).joined(separator: ", "),
+                    symbol: "terminal"
+                ) { .finish { store.focus(pane) } }
+            }
+        }
+        let workspaces = store.workspaces.filter { $0 !== store.active }.map { workspace in
+            SearchResult(
+                id: "workspace \(workspace.id)", title: workspace.name, note: workspace.folder.abbreviatingHome,
+                symbol: "folder"
+            ) { .finish { store.open(workspace) } }
+        }
+        return terminals + workspaces
+    }
+
+    // MARK: - History
+
+    /// Every command once, the last one first.
+    static func history(_ history: CommandHistory, insert: @escaping (String) -> Void) -> QuickSearch {
+        // Read again after a command was removed.
+        var entries: [(record: CommandRecord, text: String)]?
+        func load() -> [(record: CommandRecord, text: String)] {
+            var seen = Set<String>()
+            let loaded = history.all.reversed().filter { seen.insert($0.command).inserted }
+                .map { ($0, "\($0.command) \($0.directory?.abbreviatingHome ?? "")".lowercased()) }
+            entries = loaded
+            return loaded
+        }
+        return QuickSearch(
+            prompt: "Search the history",
+            hint: "Return puts the command in the terminal. ⌘⌫ forgets it.",
+            empty: { $0.isEmpty ? "No command ran yet" : "Nothing found" },
+            remove: {
+                history.remove($0.title)
+                entries = nil
+            },
+            find: { text in
+                let words = text.lowercased().split(separator: " ").map(String.init)
+                return (entries ?? load()).lazy
+                    .filter { entry in words.allSatisfy { entry.text.contains($0) } }
+                    .prefix(limit)
+                    .map { historyResult($0.record, insert: insert) }
+            }
+        )
+    }
+
+    private static func historyResult(_ record: CommandRecord, insert: @escaping (String) -> Void) -> SearchResult {
+        // The history file of the shell has no folders, and often no times.
+        let time = record.date == .distantPast ? nil : record.date.formatted(
+            .relative(presentation: .named).locale(Locale(identifier: "en_US"))
+        )
+        let place = [record.directory?.folderName, time].compactMap(\.self).joined(separator: ", ")
+        let failed = (record.exitCode ?? 0) != 0
+        return SearchResult(
+            id: record.command, title: record.command, note: failed ? "Failed, \(place)" : place,
+            symbol: failed ? "exclamationmark.triangle" : "clock", isCode: true
+        ) { .finish { insert(record.command) } }
+    }
+
+    // MARK: - Snippets
+
+    static func snippets(
+        _ store: SnippetStore, insert: @escaping (String) -> Void, add: @escaping () -> Void
+    ) -> QuickSearch {
+        let new = SearchResult(id: "new", title: "New Snippet…", symbol: "plus") { .finish(add) }
+        return QuickSearch(
+            prompt: "Search snippets", hint: "Return puts the snippet in the terminal."
+        ) { text in
+            let found = SearchRank.sort(store.snippets, by: text, name: \.name, note: \.command)
+            return found.map { snippetResult($0, insert: insert) } + [new]
+        }
+    }
+
+    private static func snippetResult(_ snippet: Snippet, insert: @escaping (String) -> Void) -> SearchResult {
+        SearchResult(
+            id: "snippet \(snippet.id)", title: snippet.name, note: snippet.command, symbol: "curlybraces"
+        ) {
+            fill(snippet, with: [:], insert: insert)
+        }
+    }
+
+    /// Asks for one value after the other. The list shows what the command looks like so far.
+    private static func fill(
+        _ snippet: Snippet, with values: [String: String], insert: @escaping (String) -> Void
+    ) -> SearchResult.Step {
+        guard let blank = snippet.blanks.first(where: { values[$0] == nil }) else {
+            return .finish { insert(snippet.filled(with: values)) }
+        }
+        return .ask(QuickSearch(
+            prompt: "Value for “\(blank)”", hint: "Return goes on. Escape cancels."
+        ) { text in
+            let values = text.isEmpty ? values : values.merging([blank: text]) { $1 }
+            return [SearchResult(
+                id: "preview", title: snippet.filled(with: values), symbol: "curlybraces", isCode: true
+            ) {
+                // Return on an empty field leaves the value out.
+                fill(snippet, with: values.merging([blank: text]) { $1 }, insert: insert)
+            }]
+        })
+    }
+
+    // MARK: - Output
+
+    /// Lines in all terminals. Terminals from before a restart have none until they are opened.
+    static func output(of store: WorkspaceStore) -> QuickSearch {
+        // Read with the first key, as a long scrollback takes a moment.
+        lazy var terminals = store.panes.map { ($0, OutputSearch($0.session.text)) }
+        return QuickSearch(
+            prompt: "Find in all terminals", hint: "Return shows the line in its terminal.",
+            empty: { $0.isEmpty ? "Type what you are looking for" : "Nothing found" }
+        ) { text in
+            guard !text.isEmpty else { return [] }
+            let limit = max(10, limit / max(terminals.count, 1))
+            return terminals.flatMap { pane, output in
+                output.matches(text, limit: limit).map { match in
+                    SearchResult(
+                        id: "\(pane.id) \(match.later)", title: String(match.line.prefix(300)),
+                        note: pane.displayTitle, symbol: "text.magnifyingglass", isCode: true
+                    ) {
+                        .finish {
+                            store.focus(pane)
+                            pane.session.search.show(text, match: match.later)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

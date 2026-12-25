@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let store, let shortcuts else { return }
         let controller = settingsController ?? SettingsWindowController(services: store.services, shortcuts: shortcuts)
         settingsController = controller
+        if store.services.snippets.draft != nil { controller.showSnippets() }
         controller.showWindow(nil)
     }
 
@@ -77,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observe(settings) { integration?.apply(settings) }
         let services = ShellServices(settings: settings, history: CommandHistory(
             file: Self.folder.appending(path: "commands.jsonl"), isSaving: settings.keepsHistory
-        ))
+        ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
         let store = WorkspaceStore(
             file: Self.folder.appending(path: "workspaces.json"), services: services

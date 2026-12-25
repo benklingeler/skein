@@ -214,7 +214,7 @@ private final class PaneCardView: NSView {
             isHidden = false
             return
         }
-        completionMenu.close()
+        closePopups()
         if fades {
             fadeOut { [weak self] in
                 if let self, !isVisible { isHidden = true }
@@ -222,6 +222,12 @@ private final class PaneCardView: NSView {
         } else {
             isHidden = true
         }
+    }
+
+    /// A question goes on without its hint, which comes back with the answer.
+    private func closePopups() {
+        completionMenu.close()
+        completionPopup.hide()
     }
 
     private func observeBackground() {
@@ -284,8 +290,8 @@ private final class PaneCardView: NSView {
 
     override func layout() {
         super.layout()
-        // The word that the menu belongs to moves with the size.
-        if session.view.frame != bounds { completionMenu.close() }
+        // The word that they belong to moves with the size.
+        if session.view.frame != bounds { closePopups() }
         session.view.frame = bounds
         let width = min(Self.findBarWidth, bounds.width - 2 * Self.findBarMargin)
         findBar?.frame = CGRect(

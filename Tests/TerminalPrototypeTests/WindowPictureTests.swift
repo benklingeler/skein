@@ -152,6 +152,65 @@ struct WindowPictureTests {
         )
     }
 
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func theSearchPanelIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let state = FileManager.default.temporaryDirectory.appending(path: "terminal-search-\(UUID().uuidString).json")
+        let store = WorkspaceStore(file: state) { _, directory, _ in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        store.addTab()
+        store.addTab(in: "/tmp")
+        store.services.snippets.save(Snippet(name: "Restart a service", command: "ssh {{host}} restart {{service}}"))
+        let commands: [(String, Int, Double)] = [
+            ("git status", 0, 1), ("swift build", 1, 14), ("curl -s https://example.com/a/rather/long/path/that/does/not/fit/in/one/line?of=the&panel=here | jq .", 0, 300),
+        ]
+        for (command, exitCode, minutes) in commands.reversed() {
+            store.services.history.add(CommandRecord(
+                command: command, directory: "/Users/me/Code/skein", date: .now.addingTimeInterval(-60 * minutes),
+                exitCode: exitCode
+            ))
+        }
+        let main = MainWindowController(store: store)
+        let menu = MainMenu.make(appName: "Skein", controller: main)
+        let window = try #require(main.window)
+        window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        let snippets = QuickSearch.snippets(store.services.snippets, insert: { _ in }, add: {})
+        guard case let .ask(blank) = snippets.results[0].choose() else { Issue.record("no question"); return }
+        let searches: [(String, QuickSearch, String)] = [
+            ("commands", .commands(of: menu, store: store, perform: { _ in }, insert: { _ in }), ""),
+            ("commands-typed", .commands(of: menu, store: store, perform: { _ in }, insert: { _ in }), "spl"),
+            ("history", .history(store.services.history, insert: { _ in }), ""),
+            ("snippets", snippets, ""),
+            ("blank", blank, "web1"),
+            ("output-empty", .output(of: store), ""),
+            ("nothing", .history(store.services.history, insert: { _ in }), "zzz"),
+        ]
+        for (name, search, text) in searches {
+            main.quickSearch.show(search, over: window)
+            let panel = try #require(main.quickSearch.panel)
+            try await Task.sleep(for: .milliseconds(300))
+            search.text = text
+            try await save(panel, "search-\(name)-\(theme)")
+        }
+        main.quickSearch.close()
+        store.services.snippets.save(Snippet(name: "Logs", command: "tail -f /var/log/system.log"))
+        for snippet in [nil, store.services.snippets.snippets[0]] {
+            let editor = SnippetEditor(
+                snippet: snippet ?? Snippet(name: "", command: ""), isNew: snippet == nil, save: { _ in }, cancel: {}
+            )
+            try await saveCard(editor, in: window.appearance, "snippet-\(snippet == nil ? "new" : "edit")-\(theme)")
+        }
+        try await saveCard(
+            SnippetsPage(store: store.services.snippets).frame(width: 520, height: 260), in: window.appearance,
+            "settings-snippets-\(theme)"
+        )
+    }
+
     private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {
         let content = NSHostingView(rootView: card.background(Color.brandSelection))
         let window = NSWindow(

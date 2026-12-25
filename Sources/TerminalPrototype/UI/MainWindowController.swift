@@ -7,6 +7,7 @@ final class MainWindowController: NSWindowController {
     private let splitController: SidebarSplitController
     private let title = GlidingView()
     private let titleLeading: NSLayoutConstraint
+    let quickSearch = QuickSearchPanel()
     var onActive: (() -> Void)?
 
     init(store: WorkspaceStore, defaults: UserDefaults = .standard) {

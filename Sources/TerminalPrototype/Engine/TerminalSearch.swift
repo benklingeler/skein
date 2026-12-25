@@ -12,6 +12,8 @@ final class TerminalSearch {
     /// Rises when the field in the open bar should take the keyboard again.
     private(set) var keyboardRequests = 0
 
+    /// The match to go to once the engine has found that many.
+    @ObservationIgnored private var target: Int?
     @ObservationIgnored private let perform: (String) -> Void
 
     init(perform: @escaping (String) -> Void) {
@@ -36,9 +38,18 @@ final class TerminalSearch {
 
     func change(to text: String) {
         guard text != needle else { return }
+        target = nil
         needle = text
         (total, selected) = (nil, nil)
         perform("search:\(text)")
+    }
+
+    /// Opens the bar with a text and goes to one of its matches, counted from the end.
+    func show(_ text: String, match index: Int) {
+        close()
+        needle = text
+        target = index
+        open()
     }
 
     /// The engine counts from the end, so the next match is the one above.
@@ -52,7 +63,11 @@ final class TerminalSearch {
     }
 
     func found(total: Int?) {
-        if isOpen { self.total = total }
+        guard isOpen else { return }
+        self.total = total
+        guard let target, let total, total > target else { return }
+        self.target = nil
+        for _ in 0 ... target { perform("navigate_search:next") }
     }
 
     func moved(to selected: Int?) {

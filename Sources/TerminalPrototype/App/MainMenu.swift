@@ -29,7 +29,7 @@ enum MainMenu {
         menu.addItem(item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.showSettings), ","))
-        menu.addItem(item("Install sk and Agent Hooks",#selector(MainWindowController.installAgentHooks), target: controller))
+        menu.addItem(item("Install sk and Agent Hooks", #selector(MainWindowController.installAgentHooks), target: controller))
         menu.addItem(.separator())
         let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "Services")
@@ -75,6 +75,10 @@ enum MainMenu {
         menu.addItem(item(
             "Find Previous", #selector(MainWindowController.findPrevious), "g", [.command, .shift], target: controller
         ))
+        menu.addItem(item(
+            "Find in All Terminals…", #selector(MainWindowController.searchOutput), "f", [.command, .shift],
+            target: controller
+        ))
         menu.addItem(.separator())
         menu.addItem(item("Clear", #selector(MainWindowController.clearTerminal), "k", target: controller))
         return menu
@@ -82,6 +86,20 @@ enum MainMenu {
 
     private static func commandMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "Command")
+        menu.addItem(item(
+            "Search Commands…", #selector(MainWindowController.searchCommands), "p", [.command, .shift],
+            target: controller
+        ))
+        menu.addItem(item(
+            "Search History…", #selector(MainWindowController.searchHistory), "h", [.command, .shift],
+            target: controller
+        ))
+        menu.addItem(.separator())
+        menu.addItem(item(
+            "Snippets…", #selector(MainWindowController.searchSnippets), "s", [.command, .shift], target: controller
+        ))
+        menu.addItem(item("Save as Snippet…", #selector(MainWindowController.saveAsSnippet), target: controller))
+        menu.addItem(.separator())
         menu.addItem(item("Write a Command…", #selector(MainWindowController.writeCommand), "i", target: controller))
         menu.addItem(item(
             "Fix Last Command", #selector(MainWindowController.fixLastCommand), "i", [.command, .shift],

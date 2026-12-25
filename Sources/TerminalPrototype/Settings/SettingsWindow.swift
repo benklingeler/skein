@@ -21,6 +21,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.add("Appearance", "paintpalette", height: 422,AppearancePage(settings: settings))
         tabs.add("Terminal", "terminal", height: 346,TerminalPage(settings: settings))
         tabs.add("Commands", "text.cursor", height: 456, CommandsPage(settings: settings, services: services))
+        tabs.add("Snippets", "curlybraces", height: 440, SnippetsPage(store: services.snippets))
         tabs.add("Shortcuts", "keyboard", height: 520, ShortcutsPage(settings: settings, shortcuts: shortcuts))
         tabs.add("Detail", "list.bullet.indent", height: 440, DetailPage(settings: settings))
         let window = NSWindow(contentViewController: tabs)
@@ -33,6 +34,12 @@ final class SettingsWindowController: NSWindowController {
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("not used") }
+
+    func showSnippets() {
+        guard let tabs = contentViewController as? NSTabViewController,
+              let index = tabs.tabViewItems.firstIndex(where: { $0.label == "Snippets" }) else { return }
+        tabs.selectedTabViewItemIndex = index
+    }
 }
 
 /// Pages of different heights. The window takes the one of the open page and keeps its upper edge in place.

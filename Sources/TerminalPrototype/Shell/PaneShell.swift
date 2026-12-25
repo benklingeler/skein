@@ -5,13 +5,18 @@ import Observation
 final class ShellServices {
     let settings: AppSettings
     let history: CommandHistory
+    let snippets: SnippetStore
     let unknownPrograms: UnknownPrograms
     /// Where the shells find programs. The app itself starts without the PATH of the user.
     private(set) var path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
 
-    init(settings: AppSettings = AppSettings(), history: CommandHistory = CommandHistory()) {
+    init(
+        settings: AppSettings = AppSettings(), history: CommandHistory = CommandHistory(),
+        snippets: SnippetStore = SnippetStore()
+    ) {
         self.settings = settings
         self.history = history
+        self.snippets = snippets
         unknownPrograms = UnknownPrograms(history: history)
     }
 

@@ -78,24 +78,50 @@ indirect enum SplitTree: Codable, Equatable {
         return .split(split)
     }
 
-    func layout(in area: CGRect, gap: CGFloat) -> Layout {
+    /// Halves side by side go on top of each other where the area is too narrow for both.
+    func layout(in area: CGRect, gap: CGFloat, minimumWidth: CGFloat = 0) -> Layout {
         switch self {
         case let .pane(id):
             return Layout(panes: [id: area])
         case let .split(split):
-            let length = split.axis == .sideBySide ? area.width : area.height
+            let axis = Self.axis(of: split, width: area.width, gap: gap, minimumWidth: minimumWidth)
+            let length = axis == .sideBySide ? area.width : area.height
             let firstLength = (max(0, length - gap) * split.fraction).rounded()
-            let edge: CGRectEdge = split.axis == .sideBySide ? .minXEdge : .minYEdge
+            let edge: CGRectEdge = axis == .sideBySide ? .minXEdge : .minYEdge
             let (first, rest) = area.divided(atDistance: firstLength, from: edge)
             let (divider, second) = rest.divided(atDistance: gap, from: edge)
-            let firstLayout = split.first.layout(in: first, gap: gap)
-            let secondLayout = split.second.layout(in: second, gap: gap)
+            let firstLayout = split.first.layout(in: first, gap: gap, minimumWidth: minimumWidth)
+            let secondLayout = split.second.layout(in: second, gap: gap, minimumWidth: minimumWidth)
             return Layout(
                 panes: firstLayout.panes.merging(secondLayout.panes) { kept, _ in kept },
-                dividers: [Divider(splitID: split.id, axis: split.axis, frame: divider, area: area)]
+                dividers: [Divider(splitID: split.id, axis: axis, frame: divider, area: area)]
                     + firstLayout.dividers + secondLayout.dividers
             )
         }
+    }
+
+    /// Shows only the focused pane when the area is too small for all of them.
+    func layout(in area: CGRect, gap: CGFloat, minimum: CGSize, focused: UUID) -> Layout {
+        fits(area.size, gap: gap, minimum: minimum)
+            ? layout(in: area, gap: gap, minimumWidth: minimum.width)
+            : SplitTree.pane(focused).layout(in: area, gap: gap)
+    }
+
+    /// Counts with even halves, so dragging a divider never hides a pane.
+    private func fits(_ size: CGSize, gap: CGFloat, minimum: CGSize) -> Bool {
+        guard case let .split(split) = self else { return true }
+        var half = size
+        switch Self.axis(of: split, width: size.width, gap: gap, minimumWidth: minimum.width) {
+        case .sideBySide: half.width = (size.width - gap) / 2
+        case .stacked: half.height = (size.height - gap) / 2
+        }
+        return half.height >= minimum.height
+            && split.first.fits(half, gap: gap, minimum: minimum)
+            && split.second.fits(half, gap: gap, minimum: minimum)
+    }
+
+    private static func axis(of split: Split, width: CGFloat, gap: CGFloat, minimumWidth: CGFloat) -> Axis {
+        width < 2 * minimumWidth + gap ? .stacked : split.axis
     }
 }
 

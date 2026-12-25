@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.store = store
         let controller = MainWindowController(store: store)
         windowController = controller
-        NSApp.mainMenu = MainMenu.make(appName: "Terminal Prototype", controller: controller)
+        NSApp.mainMenu = MainMenu.make(appName: "Skein", controller: controller)
         store.open(store.active)
         controller.showWindow(nil)
         NSApp.activate()

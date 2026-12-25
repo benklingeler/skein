@@ -1,0 +1,45 @@
+import AppKit
+import SwiftUI
+
+/// The colors of the brand, see BRAND.md. The engine theme takes the terminal background from here too.
+enum Palette {
+    static let lightBackground = "FFFFFF"
+    static let darkBackground = "14171A"
+
+    /// The window around the terminals.
+    static let frame = color(light: "ECEFF1", dark: "1F2327")
+    static let paneBackground = color(light: lightBackground, dark: darkBackground)
+    static let line = color(light: "D9DEE2", dark: "2E343A")
+    static let selection = color(light: "FFFFFF", dark: "2E343A")
+    static let text = color(light: "1B1F22", dark: "E6E9EB")
+    static let mutedText = color(light: "5C666E", dark: "9BA3AA")
+    /// Only for what needs the user.
+    static let coral = color(light: "C4341D", dark: "FF6A52")
+
+    private static func color(light: String, dark: String) -> NSColor {
+        NSColor(name: nil) { appearance in
+            NSColor(hex: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
+        }
+    }
+}
+
+extension Color {
+    static let brandFrame = Color(nsColor: Palette.frame)
+    static let brandLine = Color(nsColor: Palette.line)
+    static let brandSelection = Color(nsColor: Palette.selection)
+    static let brandText = Color(nsColor: Palette.text)
+    static let brandMuted = Color(nsColor: Palette.mutedText)
+    static let brandCoral = Color(nsColor: Palette.coral)
+}
+
+private extension NSColor {
+    convenience init(hex: String) {
+        let value = Int(hex, radix: 16) ?? 0
+        self.init(
+            srgbRed: CGFloat(value >> 16 & 0xFF) / 255,
+            green: CGFloat(value >> 8 & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}

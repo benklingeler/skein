@@ -5,7 +5,7 @@ import Testing
 
 /// Draws the window with every sidebar state in light and dark, to look at:
 /// WINDOW_PICTURES=<folder> scripts/test.sh --filter WindowPictureTests
-/// The sidebar loses its colors in the window pictures, so it is also drawn on a plain background.
+/// The split is drawn at several window sizes, the sidebar also alone, as a list and as a rail.
 @Suite(.serialized)
 struct WindowPictureTests {
     private nonisolated static let folder = ProcessInfo.processInfo.environment["WINDOW_PICTURES"]
@@ -48,7 +48,13 @@ struct WindowPictureTests {
         show(.init(.permissionRequest, tool: "mcp__calendar__list_events"), "Check dates", in: second[3])
         try await save(window, "states-\(theme)")
 
+        store.focus(first[1])
+        for (width, height) in [(1180, 760), (760, 560), (480, 640), (380, 280)] {
+            window.setContentSize(NSSize(width: width, height: height))
+            try await save(window, "split-\(width)-\(theme)")
+        }
         try await saveSidebar(of: store, in: window.appearance, "sidebar-\(theme)")
+        try await saveSidebar(of: store, width: 60, in: window.appearance, "rail-\(theme)")
 
         store.saveForQuit()
         let restarted = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
@@ -57,14 +63,16 @@ struct WindowPictureTests {
         try await saveSidebar(of: restarted, in: window.appearance, "sidebar-restarted-\(theme)")
     }
 
-    private func saveSidebar(of store: WorkspaceStore, in appearance: NSAppearance?, _ name: String) async throws {
+    private func saveSidebar(
+        of store: WorkspaceStore, width: CGFloat = 232, in appearance: NSAppearance?, _ name: String
+    ) async throws {
         let sidebar = NSWindow(
-            contentRect: NSRect(x: -4000, y: -4000, width: 220, height: 560),
+            contentRect: NSRect(x: -4000, y: -4000, width: width, height: 560),
             styleMask: [.titled], backing: .buffered, defer: false
         )
         sidebar.isReleasedWhenClosed = false
         sidebar.appearance = appearance
-        sidebar.contentView = NSHostingView(rootView: SidebarView(store: store).background(.background))
+        sidebar.contentView = NSHostingView(rootView: SidebarView(store: store).background(Color.brandFrame))
         sidebar.orderBack(nil)
         try await save(sidebar, name)
         sidebar.close()

@@ -3,11 +3,21 @@ import SwiftUI
 
 final class MainWindowController: NSWindowController {
     private let store: WorkspaceStore
-    private var paneArea: PaneAreaView?
-    private let splitController = NSSplitViewController()
+    private let paneArea: PaneAreaView
+    private let splitController: SidebarSplitController
+    private let titleLeading: NSLayoutConstraint
 
-    init(store: WorkspaceStore) {
+    init(store: WorkspaceStore, defaults: UserDefaults = .standard) {
         self.store = store
+        weak var controller: MainWindowController?
+        paneArea = PaneAreaView(
+            store: store, onNewPane: { controller?.newTab(nil) }, onOpenFile: { controller?.openFile(nil) }
+        )
+        let content = Self.belowToolbar(paneArea)
+        titleLeading = Self.placeTitle(Self.hosting(TitleView(store: store)), over: content.view)
+        splitController = SidebarSplitController(
+            sidebar: Self.belowToolbar(Self.hosting(SidebarView(store: store))), content: content, defaults: defaults
+        )
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -15,17 +25,14 @@ final class MainWindowController: NSWindowController {
             defer: false
         )
         super.init(window: window)
-
-        let paneArea = PaneAreaView(store: store) { [weak self] in self?.newTab(nil) }
-        self.paneArea = paneArea
-        splitController.splitView = PlainSplitView()
-        splitController.splitView.isVertical = true
-        splitController.addSplitViewItem(sidebarItem())
-        splitController.addSplitViewItem(contentItem(paneArea))
+        controller = self
 
         window.contentViewController = splitController
         window.setContentSize(NSSize(width: 1180, height: 760))
-        window.contentMinSize = NSSize(width: 640, height: 400)
+        window.contentMinSize = NSSize(width: 380, height: 280)
+        window.backgroundColor = Palette.frame
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.toolbarStyle = .unifiedCompact
         window.titlebarSeparatorStyle = .none
         window.delegate = self
@@ -33,6 +40,8 @@ final class MainWindowController: NSWindowController {
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
+        splitController.onFold = { [weak self] in self?.alignTitle() }
+        alignTitle()
         window.center()
         window.setFrameAutosaveName("main")
         observeTitle()
@@ -47,21 +56,30 @@ final class MainWindowController: NSWindowController {
         super.showWindow(sender)
     }
 
-    private func sidebarItem() -> NSSplitViewItem {
-        let sidebar = NSHostingView(rootView: SidebarView(store: store))
-        sidebar.sizingOptions = []
-        sidebar.safeAreaRegions = []
-        let item = NSSplitViewItem(sidebarWithViewController: Self.belowToolbar(sidebar))
-        item.minimumThickness = 220
-        item.maximumThickness = 360
-        item.titlebarSeparatorStyle = .none
-        return item
+    /// The title starts where the terminals start. A rail is narrower than the window buttons, so it follows them then.
+    private func alignTitle() {
+        titleLeading.constant = splitController.isRail ? 72 : 4
     }
 
-    private func contentItem(_ paneArea: PaneAreaView) -> NSSplitViewItem {
-        let item = NSSplitViewItem(viewController: Self.belowToolbar(paneArea))
-        item.titlebarSeparatorStyle = .none
-        return item
+    private static func placeTitle(_ title: NSView, over content: NSView) -> NSLayoutConstraint {
+        title.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(title)
+        let leading = title.leadingAnchor.constraint(equalTo: content.leadingAnchor)
+        NSLayoutConstraint.activate([
+            leading,
+            title.topAnchor.constraint(equalTo: content.topAnchor),
+            title.bottomAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor),
+            // Room for the toolbar buttons.
+            title.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -124),
+        ])
+        return leading
+    }
+
+    private static func hosting(_ view: some View) -> NSView {
+        let hosting = NSHostingView(rootView: view)
+        hosting.sizingOptions = []
+        hosting.safeAreaRegions = []
+        return hosting
     }
 
     private static func belowToolbar(_ view: NSView) -> NSViewController {
@@ -81,8 +99,7 @@ final class MainWindowController: NSWindowController {
 
     private func observeTitle() {
         withObservationTracking {
-            window?.title = store.active.name
-            window?.subtitle = store.active.focusedPane?.directory.abbreviatingHome ?? ""
+            window?.title = store.title
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeTitle() }
         }
@@ -138,24 +155,22 @@ final class MainWindowController: NSWindowController {
     @objc func focusDown(_: Any?) { focusNeighbor(.down) }
 
     private func focusNeighbor(_ direction: SplitTree.Direction) {
-        guard let current = store.active.focusedPaneID,
-              let neighbor = paneArea?.currentLayout.neighbor(of: current, toward: direction)
-        else { return }
-        store.active.focus(neighbor)
+        guard let current = store.active.focusedPaneID else { return }
+        if let neighbor = paneArea.currentLayout.neighbor(of: current, toward: direction) {
+            store.active.focus(neighbor)
+        } else if paneArea.currentLayout.panes.count == 1, let ids = store.active.tree?.paneIDs,
+                  let index = ids.firstIndex(of: current) {
+            // The window is too small for the split and shows one half at a time.
+            let next = index + (direction == .left || direction == .up ? -1 : 1)
+            if ids.indices.contains(next) { store.active.focus(ids[next]) }
+        }
     }
 
     @objc func increaseFontSize(_: Any?) { store.active.focusedPane?.session.perform(.increaseFontSize) }
     @objc func decreaseFontSize(_: Any?) { store.active.focusedPane?.session.perform(.decreaseFontSize) }
     @objc func resetFontSize(_: Any?) { store.active.focusedPane?.session.perform(.resetFontSize) }
     @objc func clearTerminal(_: Any?) { store.active.focusedPane?.session.perform(.clear) }
-    @objc func toggleSidebar(_ sender: Any?) { splitController.toggleSidebar(sender) }
-}
-
-/// The pane cards already set the content apart from the sidebar.
-private final class PlainSplitView: NSSplitView {
-    override var dividerColor: NSColor { .clear }
-    override var dividerThickness: CGFloat { 0 }
-    override func drawDivider(in _: NSRect) {}
+    @objc func toggleSidebar(_: Any?) { splitController.toggle() }
 }
 
 extension MainWindowController: NSMenuItemValidation {
@@ -173,6 +188,9 @@ extension MainWindowController: NSMenuItemValidation {
             item.title = pane?.displayTitle ?? "Terminal \(item.tag + 1)"
             item.state = pane != nil && pane?.id == store.active.focusedPaneID ? .on : .off
             return pane != nil
+        case #selector(toggleSidebar):
+            item.title = splitController.isRail ? "Unfold Sidebar" : "Fold Sidebar"
+            return true
         case #selector(nextPane), #selector(previousPane):
             return store.panes.count > 1
         case #selector(closePane), #selector(clearTerminal),
@@ -197,13 +215,14 @@ extension MainWindowController: NSWindowDelegate {
 }
 
 extension MainWindowController: NSToolbarDelegate {
+    private static let foldItem = NSToolbarItem.Identifier("foldSidebar")
     private static let newTabItem = NSToolbarItem.Identifier("newTab")
     private static let splitRightItem = NSToolbarItem.Identifier("splitRight")
     private static let splitDownItem = NSToolbarItem.Identifier("splitDown")
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
-            .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace,
+            Self.foldItem, .flexibleSpace,
             Self.splitRightItem, Self.splitDownItem, Self.newTabItem,
         ]
     }
@@ -216,6 +235,8 @@ extension MainWindowController: NSToolbarDelegate {
         _: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
         switch identifier {
+        case Self.foldItem:
+            item(identifier, "Fold or Unfold Sidebar", symbol: "sidebar.leading", action: #selector(toggleSidebar))
         case Self.newTabItem:
             item(identifier, "New Tab", symbol: "plus", action: #selector(newTab))
         case Self.splitRightItem:

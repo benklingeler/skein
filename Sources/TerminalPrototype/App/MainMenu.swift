@@ -58,7 +58,7 @@ enum MainMenu {
     private static func viewMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "View")
         menu.addItem(item(
-            "Show or Hide Sidebar", #selector(MainWindowController.toggleSidebar), "s", [.command, .control],
+            "Fold Sidebar", #selector(MainWindowController.toggleSidebar), "s", [.command, .control],
             target: controller
         ))
         menu.addItem(.separator())

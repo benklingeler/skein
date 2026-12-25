@@ -1,4 +1,6 @@
-# Terminal Prototype
+<img src="docs/icon.png" width="96" alt="">
+
+# Skein
 
 A native Mac terminal with two workspaces that shows in its sidebar what Claude Code is doing in every pane: working, waiting for you, finished or failed. Ghostty's engine draws the terminals.
 
@@ -9,7 +11,7 @@ scripts/bundle.sh
 ```
 
 ```bash
-open "build/Terminal Prototype.app"
+open build/Skein.app
 ```
 
 ## Keys
@@ -26,9 +28,11 @@ open "build/Terminal Prototype.app"
 | Opt+Cmd+arrows | Move between the halves of a split |
 | Cmd+K | Clear |
 | Cmd+Plus, Cmd+Minus, Cmd+0 | Font size |
-| Ctrl+Cmd+S | Show or hide the sidebar |
+| Ctrl+Cmd+S | Fold the sidebar into a narrow rail, or unfold it |
 
 Right-click a workspace to rename it or choose its folder. Its first terminal starts there.
+
+In a window narrower than 820 points the sidebar folds by itself. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. [BRAND.md](BRAND.md) holds the name, mark, colors and layout rules.
 
 ## Files
 

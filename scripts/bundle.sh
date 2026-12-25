@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds a signed "build/Terminal Prototype.app".
+# Builds a signed build/Skein.app.
 set -e
 cd "$(dirname "$0")/.."
 . scripts/env.sh
@@ -7,11 +7,12 @@ cd "$(dirname "$0")/.."
 xcrun swift build -c release --disable-keychain
 
 # Assemble in a fresh folder so files dropped from the app never linger, then swap it in.
-app="build/Terminal Prototype.app"
-stage=$(mktemp -d "${TMPDIR:-/tmp}/terminal-prototype.XXXXXX")/"Terminal Prototype.app"
+app=build/Skein.app
+stage=$(mktemp -d "${TMPDIR:-/tmp}/skein.XXXXXX")/Skein.app
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" build
 cp .build/release/TerminalPrototype "$stage/Contents/MacOS/"
 cp Bundle/Info.plist "$stage/Contents/Info.plist"
+cp Bundle/AppIcon.icns "$stage/Contents/Resources/"
 # Ghostty's terminal description and shell integration.
 cp -R .build/release/GhosttyKit_GhosttyTerminal.bundle "$stage/Contents/Resources/"
 plutil -lint -s "$stage/Contents/Info.plist"

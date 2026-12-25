@@ -54,6 +54,19 @@ struct SplitTreeTests {
         #expect([b, c].contains(layout.neighbor(of: a, toward: .right)))
     }
 
+    @Test func aNarrowAreaStacksTheHalvesAndASmallOneShowsTheFocusedPane() {
+        func layout(_ width: CGFloat, _ height: CGFloat) -> SplitTree.Layout {
+            tree.layout(
+                in: CGRect(x: 0, y: 0, width: width, height: height), gap: 8,
+                minimum: CGSize(width: 220, height: 110), focused: b
+            )
+        }
+        #expect(layout(448, 400).dividers.map(\.axis) == [.sideBySide, .stacked])
+        #expect(layout(447, 500).dividers.map(\.axis) == [.stacked, .stacked])
+        #expect(layout(447, 500).panes[a] == CGRect(x: 0, y: 0, width: 447, height: 246))
+        #expect(layout(447, 300) == .init(panes: [b: CGRect(x: 0, y: 0, width: 447, height: 300)]))
+    }
+
     @Test func tooSmallAnAreaGivesNoNegativeSizes() {
         let layout = tree.layout(in: CGRect(x: 0, y: 0, width: 4, height: 4), gap: 8)
         #expect(layout.panes.values.allSatisfy { $0.width >= 0 && $0.height >= 0 })

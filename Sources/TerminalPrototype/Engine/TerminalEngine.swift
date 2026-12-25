@@ -18,18 +18,18 @@ enum TerminalEngine {
     )
 
     private static let light = theme(
-        background: Palette.lightBackground, foreground: "1F2328", cursor: "1F2328", selection: "CFD6DE",
+        background: Palette.lightBackground, foreground: "1B1F22", cursor: "1B1F22", selection: "D3DAE0",
         colors: [
-            "#24292F", "#CF222E", "#116329", "#7D4E00", "#0969DA", "#8250DF", "#1B7C83", "#6E7781",
-            "#57606A", "#A40E26", "#1A7F37", "#633C01", "#218BFF", "#A475F9", "#3192AA", "#8C959F",
+            "#1B1F22", "#C4341D", "#1F7A4D", "#8A5A00", "#1A66C2", "#7C4BC4", "#14757D", "#66717A",
+            "#566068", "#A82A16", "#17653F", "#704900", "#14529E", "#643AA3", "#0F5F66", "#8A949C",
         ]
     )
 
     private static let dark = theme(
-        background: Palette.darkBackground, foreground: "E3E5E8", cursor: "E3E5E8", selection: "3A4048",
+        background: Palette.darkBackground, foreground: "E6E9EB", cursor: "E6E9EB", selection: "3A424A",
         colors: [
-            "#484F58", "#FF7B72", "#3FB950", "#D29922", "#58A6FF", "#BC8CFF", "#39C5CF", "#B1BAC4",
-            "#6E7681", "#FFA198", "#56D364", "#E3B341", "#79C0FF", "#D2A8FF", "#56D4DD", "#FFFFFF",
+            "#4A525A", "#FF7A66", "#6CC495", "#E0B25C", "#6FB1F5", "#C29BEF", "#5CC4CC", "#BCC5CB",
+            "#7C868E", "#FF9C8C", "#8FDBB0", "#F0CB84", "#98C9FA", "#D7B9F7", "#86DADF", "#FFFFFF",
         ]
     )
 

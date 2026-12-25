@@ -1,0 +1,31 @@
+# Brand
+
+**Name:** Skein, a flock flying in a V: many sessions, one direction. The storage keeps the first name (bundle ID `dev.local.terminal-prototype`, data folder, Swift module), so saved workspaces carry over.
+
+**Mark:** two wings that form a shell prompt. In the logo the lower wing is coral. In the window the mark has one color, and its wings light up in turn while Claude works. [Mark.swift](Sources/TerminalPrototype/Brand/Mark.swift) is its only source. [scripts/icon.sh](scripts/icon.sh) draws the app icon from it: a flat Night tile on the macOS icon grid, with the mark spanning about half of the tile, so it reads at 16 pixels.
+
+**Colors** ([Palette.swift](Sources/TerminalPrototype/Brand/Palette.swift))
+
+| Name | Light | Dark | Use |
+|---|---|---|---|
+| Frame | `#ECEFF1` | `#1F2327` | the window around the terminals |
+| Sheet | `#FFFFFF` | `#14171A` | terminals |
+| Line | `#D9DEE2` | `#2E343A` | edges of a terminal |
+| Selection | `#FFFFFF` | `#2E343A` | the open row in the sidebar |
+| Text | `#1B1F22` | `#E6E9EB` | names and titles |
+| Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |
+| Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session |
+
+The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no shadows, no second accent. Each status also has its own shape, so none depends on color alone. Text has a contrast of at least 4.5 to 1.
+
+**Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
+
+**Layout:** one flat frame with the terminals as sheets, 8 points apart. The layout follows the window:
+
+| Window | Sidebar | Splits |
+|---|---|---|
+| 820 points or wider | list, or rail if you fold it | as you made them |
+| narrower | rail with symbol and number | halves below 220 points go on top of each other |
+| too small for all halves | rail | only the focused half |
+
+**Voice:** short and literal. Say what a session needs ("Allow Bash?", "Has a question"), without exclamation marks or cheer.

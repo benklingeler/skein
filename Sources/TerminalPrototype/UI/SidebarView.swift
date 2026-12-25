@@ -1,69 +1,84 @@
 import SwiftUI
 
-/// Both workspaces with all their panes, so a waiting Claude session shows wherever it runs.
+/// Both workspaces with all their terminals, so a waiting Claude session shows wherever it runs.
+/// As a rail it keeps the symbols and numbers and leaves the names to the tooltips.
 struct SidebarView: View {
     let store: WorkspaceStore
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(store.workspaces) { workspace in
-                    WorkspaceSection(store: store, workspace: workspace)
+        GeometryReader { geometry in
+            let isRail = geometry.size.width < 120
+            ScrollView {
+                VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
+                    ForEach(store.workspaces) { workspace in
+                        WorkspaceSection(store: store, workspace: workspace, isRail: isRail)
+                    }
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .scrollIndicators(isRail ? .never : .automatic)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Color.brandText)
     }
 }
 
 private struct WorkspaceSection: View {
     let store: WorkspaceStore
     let workspace: Workspace
+    let isRail: Bool
     @State private var isRenaming = false
 
     private var isOpen: Bool { store.active === workspace }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            header
+            if isRenaming, !isRail {
+                RenameField(name: workspace.name) { name in
+                    if let name { store.rename(workspace, to: name) }
+                    isRenaming = false
+                }
+            } else {
+                header
+            }
             ForEach(workspace.panes) { pane in
                 PaneRow(
                     pane: pane,
                     isSelected: isOpen && workspace.focusedPaneID == pane.id,
-                    shortcut: store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? "⌘\($0 + 1)" : nil },
+                    number: store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? $0 + 1 : nil },
+                    isRail: isRail,
                     select: { store.focus(pane) }
                 )
             }
         }
     }
 
-    @ViewBuilder private var header: some View {
-        if isRenaming {
-            RenameField(name: workspace.name) { name in
-                if let name { store.rename(workspace, to: name) }
-                isRenaming = false
-            }
-        } else {
-            HoverRow(isSelected: isOpen && workspace.panes.isEmpty, action: { store.open(workspace) }) {
+    private var header: some View {
+        HoverRow(isSelected: isOpen && workspace.panes.isEmpty, action: { store.open(workspace) }) {
+            if isRail {
+                Text(workspace.initials)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isOpen ? Color.brandText : .brandMuted)
+                    .frame(maxWidth: .infinity)
+            } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(workspace.name)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(isOpen ? .primary : .secondary)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(isOpen ? Color.brandText : .brandMuted)
                     Text(workspace.folder.abbreviatingHome)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandMuted)
                         .truncationMode(.middle)
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
             }
-            .help("\(workspace.name)\n\(workspace.folder.abbreviatingHome)")
-            .contextMenu {
-                Button("Rename") { isRenaming = true }
-                Button("Choose Folder…", action: chooseFolder)
-            }
+        }
+        .lineLimit(1)
+        .help("\(workspace.name)\n\(workspace.folder.abbreviatingHome)")
+        .accessibilityLabel(workspace.name)
+        .contextMenu {
+            if !isRail { Button("Rename") { isRenaming = true } }
+            Button("Choose Folder…", action: chooseFolder)
         }
     }
 
@@ -102,139 +117,66 @@ private struct RenameField: View {
 private struct PaneRow: View {
     let pane: Pane
     let isSelected: Bool
-    let shortcut: String?
+    let number: Int?
+    let isRail: Bool
     let select: () -> Void
 
     var body: some View {
         HoverRow(isSelected: isSelected, action: select) {
-            StatusSymbol(agent: pane.agent, isPaused: pane.isPaused)
-                .frame(width: 16)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(pane.displayTitle)
-                    .font(.system(size: 13))
-                    .truncationMode(pane.title.isEmpty ? .head : .tail)
-                if let agent = pane.agent {
-                    StatusText(agent: agent)
-                } else if pane.isPaused {
-                    Text("Paused")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+            if isRail {
+                VStack(spacing: 2) {
+                    StatusGlyph(pane: pane)
+                    if let number { shortcut("\(number)") }
                 }
-            }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-            if let shortcut {
-                Text(shortcut)
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-            }
-        }
-        .help(pane.isPaused ? "\(pane.displayTitle)\nContinues when you open it" : pane.displayTitle)
-    }
-}
-
-private struct StatusSymbol: View {
-    let agent: AgentStatus?
-    let isPaused: Bool
-
-    var body: some View {
-        if let agent {
-            if agent.phase == .working {
-                ProgressView()
-                    .controlSize(.mini)
+                .frame(maxWidth: .infinity)
             } else {
-                Image(systemName: agent.symbol)
-                    .foregroundStyle(agent.color)
+                StatusGlyph(pane: pane)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(pane.displayTitle)
+                        .font(.system(size: 13))
+                        .truncationMode(pane.title.isEmpty ? .head : .tail)
+                    status
+                }
+                Spacer(minLength: 0)
+                if let number { shortcut("⌘\(number)") }
             }
-        } else if isPaused {
-            Image(systemName: "pause.circle")
-                .foregroundStyle(.secondary)
-        } else {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
         }
+        .lineLimit(1)
+        .help(tooltip)
+        .accessibilityLabel(tooltip)
     }
-}
 
-private struct StatusText: View {
-    let agent: AgentStatus
+    private func shortcut(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(Color.brandMuted)
+            .fixedSize()
+    }
 
-    var body: some View {
-        TimelineView(.periodic(from: agent.since, by: 60)) { context in
-            Text(text(at: context.date))
+    @ViewBuilder private var status: some View {
+        if let agent = pane.agent {
+            TimelineView(.periodic(from: agent.since, by: 60)) { context in
+                Text(agent.label(at: context.date))
+                    .font(.system(size: 11, weight: agent.isStuck ? .medium : .regular))
+                    .foregroundStyle(agent.isStuck ? Color.brandCoral : .brandMuted)
+            }
+        } else if pane.isPaused {
+            Text("Paused")
                 .font(.system(size: 11))
-                .foregroundStyle(agent.needsAttention ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(Color.brandMuted)
         }
     }
 
-    private func text(at date: Date) -> String {
-        let minutes = Int(date.timeIntervalSince(agent.since) / 60)
-        guard minutes > 0, agent.phase != .idle else { return agent.label }
-        let age = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h"
-        return "\(agent.label), \(age)"
+    private var tooltip: String {
+        if let agent = pane.agent { return "\(pane.displayTitle)\n\(agent.label)" }
+        return pane.isPaused ? "\(pane.displayTitle)\nContinues when you open it" : pane.displayTitle
     }
 }
 
-/// A row whose whole area is clickable.
-private struct HoverRow<Content: View>: View {
-    let isSelected: Bool
-    let action: () -> Void
-    @ViewBuilder let content: Content
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) { content }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.primary.opacity(isSelected ? 0.1 : isHovered ? 0.05 : 0), in: .rect(cornerRadius: 7))
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .onHover { isHovered = $0 }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-extension AgentStatus {
-    var label: String {
-        switch phase {
-        case .idle: "Ready"
-        case .working: "Working"
-        case let .waiting(.permission(tool)): "Allow \(Self.toolLabel(tool))?"
-        case .waiting(.question): "Has a question"
-        case .waiting(.plan): "Plan to review"
-        case .waiting(.input): "Needs your input"
-        case .finished: "Finished"
-        case let .failed(reason): reason
-        }
-    }
-
-    /// "mcp__calendar__list_events" becomes "list_events".
-    private static func toolLabel(_ tool: String) -> String {
-        tool.hasPrefix("mcp__") ? tool.components(separatedBy: "__").last ?? tool : tool
-    }
-
-    fileprivate var symbol: String {
-        switch phase {
-        case .idle, .working: "circle"
-        case .waiting: "hand.raised.fill"
-        case .finished: isSeen ? "checkmark.circle" : "checkmark.circle.fill"
-        case .failed: "exclamationmark.triangle.fill"
-        }
-    }
-
-    fileprivate var color: Color {
-        switch phase {
-        case .idle, .working: .secondary
-        case .waiting: .orange
-        case .finished: isSeen ? .secondary : .green
-        case .failed: .red
-        }
+private extension Workspace {
+    /// "Client work" becomes "CW", "Workspace 2" becomes "W2".
+    var initials: String {
+        name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 }
 

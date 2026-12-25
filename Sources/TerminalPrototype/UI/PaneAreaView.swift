@@ -1,20 +1,25 @@
 import AppKit
+import SwiftUI
 
 /// Lays out the panes of the open tab. Panes opened before stay attached but hidden, so their shells keep
 /// running without drawing. A pane from before a restart starts its shell when its tab is first opened.
 final class PaneAreaView: NSView {
     private static let gap: CGFloat = 8
+    private static let minimumPane = CGSize(width: 220, height: 110)
     private static let minimumPaneLength: CGFloat = 120
 
     private let store: WorkspaceStore
     private var cards: [UUID: PaneCardView] = [:]
     private var dividers: [PaneDividerView] = []
-    private let emptyView: EmptyWorkspaceView
+    private let emptyView: NSView
     private(set) var currentLayout = SplitTree.Layout()
 
-    init(store: WorkspaceStore, onNewPane: @escaping () -> Void) {
+    init(store: WorkspaceStore, onNewPane: @escaping () -> Void, onOpenFile: @escaping () -> Void) {
         self.store = store
-        emptyView = EmptyWorkspaceView(onNewPane: onNewPane)
+        let emptyView = NSHostingView(rootView: EmptyWorkspaceView(newTerminal: onNewPane, openFile: onOpenFile))
+        emptyView.sizingOptions = []
+        emptyView.safeAreaRegions = []
+        self.emptyView = emptyView
         super.init(frame: .zero)
         addSubview(emptyView)
         observe()
@@ -41,23 +46,16 @@ final class PaneAreaView: NSView {
     private func sync() {
         let open = store.active
         let panes = store.panes
-        let visibleIDs = Set(open.tree?.paneIDs ?? [])
+        let openIDs = Set(open.tree?.paneIDs ?? [])
         let liveIDs = Set(panes.map(\.id))
         for (id, card) in cards where !liveIDs.contains(id) {
             card.removeFromSuperview()
             cards[id] = nil
         }
-        for pane in panes where cards[pane.id] == nil && visibleIDs.contains(pane.id) {
-            let card = PaneCardView(content: pane.session.view)
+        for pane in panes where cards[pane.id] == nil && openIDs.contains(pane.id) {
+            let card = PaneCardView(session: pane.session)
             cards[pane.id] = card
             addSubview(card)
-        }
-
-        for pane in panes where cards[pane.id] != nil {
-            let isVisible = visibleIDs.contains(pane.id)
-            cards[pane.id]?.isHidden = !isVisible
-            cards[pane.id]?.isMarked = visibleIDs.count > 1 && open.focusedPaneID == pane.id
-            pane.session.setVisible(isVisible)
         }
         emptyView.isHidden = open.tree != nil
         arrange()
@@ -65,12 +63,22 @@ final class PaneAreaView: NSView {
     }
 
     private func arrange() {
-        let area = bounds.insetBy(dx: Self.gap, dy: Self.gap)
-        emptyView.frame = bounds
-        guard area.width > 0, area.height > 0 else { return }
-        currentLayout = store.active.tree?.layout(in: area, gap: Self.gap) ?? SplitTree.Layout()
-        for (id, frame) in currentLayout.panes {
-            cards[id]?.frame = frame
+        // The toolbar and the sidebar already keep their distance on the other two sides.
+        let area = CGRect(
+            x: 0, y: 0, width: max(0, bounds.width - Self.gap), height: max(0, bounds.height - Self.gap)
+        )
+        emptyView.frame = area
+        let open = store.active
+        if area.width > 0, area.height > 0 {
+            currentLayout = open.focusedPaneID.flatMap {
+                open.tree?.layout(in: area, gap: Self.gap, minimum: Self.minimumPane, focused: $0)
+            } ?? SplitTree.Layout()
+        }
+        let isSplit = currentLayout.panes.count > 1
+        for (id, card) in cards {
+            if let frame = currentLayout.panes[id] { card.frame = frame }
+            card.isVisible = currentLayout.panes[id] != nil
+            card.isMarked = isSplit && open.focusedPaneID == id
         }
         arrangeDividers()
     }
@@ -106,22 +114,31 @@ final class PaneAreaView: NSView {
     }
 }
 
-/// A rounded card around one terminal. The outline marks the pane that has the keyboard.
+/// A rounded sheet with one terminal. The outline marks the pane that has the keyboard.
 private final class PaneCardView: NSView {
     var isMarked = false {
         didSet { if isMarked != oldValue { needsDisplay = true } }
     }
 
-    private let content: NSView
+    var isVisible = true {
+        didSet {
+            guard isVisible != oldValue else { return }
+            isHidden = !isVisible
+            session.setVisible(isVisible)
+        }
+    }
 
-    init(content: NSView) {
-        self.content = content
+    private let session: TerminalSession
+
+    init(session: TerminalSession) {
+        self.session = session
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        addSubview(content)
+        addSubview(session.view)
+        session.setVisible(true)
     }
 
     @available(*, unavailable)
@@ -131,13 +148,13 @@ private final class PaneCardView: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = Palette.paneBackground.cgColor
-        layer?.borderWidth = isMarked ? 1.5 : 0.5
-        layer?.borderColor = (isMarked ? NSColor.controlAccentColor : .separatorColor).cgColor
+        layer?.borderWidth = isMarked ? 1.5 : 1
+        layer?.borderColor = (isMarked ? Palette.mutedText : Palette.line).cgColor
     }
 
     override func layout() {
         super.layout()
-        content.frame = bounds
+        session.view.frame = bounds
     }
 }
 
@@ -157,36 +174,5 @@ private final class PaneDividerView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let divider else { return }
         onDrag?(divider, event.locationInWindow)
-    }
-}
-
-private final class EmptyWorkspaceView: NSView {
-    private let onNewPane: () -> Void
-
-    init(onNewPane: @escaping () -> Void) {
-        self.onNewPane = onNewPane
-        super.init(frame: .zero)
-        let label = NSTextField(labelWithString: "No open terminal")
-        label.font = .systemFont(ofSize: 15, weight: .semibold)
-        label.textColor = .secondaryLabelColor
-        let button = NSButton(title: "New Terminal", target: self, action: #selector(newPane))
-        button.bezelStyle = .push
-        button.controlSize = .large
-        let stack = NSStackView(views: [label, button])
-        stack.orientation = .vertical
-        stack.spacing = 12
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) { fatalError("not used") }
-
-    @objc private func newPane() {
-        onNewPane()
     }
 }

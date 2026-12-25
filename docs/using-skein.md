@@ -74,11 +74,15 @@ Skein keeps its own list of the last 10,000 commands in a file that only you can
 
 A snippet is a command with a name. Write `{{host}}` for a part that changes, and Skein asks for it each time. Save as Snippet in the Command menu starts one from the line you are typing, or from the last command.
 
-Cmd+F searches one terminal and its scrollback. Return goes to the next match, from the newest to the oldest, and Shift+Return to the previous one. Escape closes the bar. Cmd+G opens it again with the last text.
+Cmd+F searches one terminal and its scrollback. Return goes to the next match, from the newest to the oldest, and Shift+Return to the previous one. Escape closes the bar. Cmd+G opens it again with the last text. Cmd+E takes the selected text for the search.
 
 ## Commands and their output
 
-Cmd+Up and Cmd+Down go from one command to the next in the output. Shift+Cmd+C copies what the last command printed, and Cmd+S saves the output of the terminal to a file. A right-click in a terminal has both too.
+Cmd+Up and Cmd+Down go from one command to the next in the output. Shift+Cmd+C copies what the last command printed, and Cmd+S saves the output of the terminal to a file. A right-click in a terminal has both too, and Copy Output of This Command for the one under the pointer. Three clicks with Cmd select that output.
+
+Files that you drop on a terminal come as paths, for example to finish a command. The services of other apps, under Services in the Skein menu, work with the selected text.
+
+Cmd+K clears the output. If a program leaves strange characters or no cursor behind, Opt+Cmd+R resets the terminal.
 
 A program that reports its progress, such as a download, shows it as a line at the upper edge of the terminal and in the sidebar. A command that took longer than 15 seconds sends a notification when it ends, if you are not looking at its terminal.
 
@@ -128,6 +132,10 @@ Secure Keyboard Entry in the Skein menu keeps other apps from reading what you t
 ## Look and keys
 
 The Appearance page of the settings has themes for light and dark, the opacity, the font, its size and the cursor. With an opacity below 100%, the blurred desktop shows through the window. Text stays solid, and so does the whole window in full screen. On the Shortcuts page, click the keys of a command and type others. Delete takes them away.
+
+## VoiceOver
+
+VoiceOver reads the last 5,000 rows of a terminal line by line, with the place of the cursor and the selected text. It also says the selected entry of the menu of completions and the answer to a question. This is covered by automated tests, but not yet tried with VoiceOver itself.
 
 ## Closing
 

@@ -10,6 +10,11 @@ final class KeyedTerminalView: TerminalView {
     /// The menu for a click with the right button. Nil leaves the click to the program in the terminal.
     var onMenu: (() -> NSMenu?)?
     var hasSelection: () -> Bool = { false }
+    var readSelection: () -> String? = { nil }
+    var readText: () -> ReadableText = { ReadableText("", fromCursorRow: "", column: 0) }
+    /// Where the menu was opened, in the window.
+    private(set) var menuPoint = NSPoint.zero
+    private var readable: (text: ReadableText, time: ContinuousClock.Instant)?
 
     var cursor = NSCursor.iBeam {
         didSet { if cursor != oldValue { window?.invalidateCursorRects(for: self) } }
@@ -19,6 +24,12 @@ final class KeyedTerminalView: TerminalView {
         // While an input method composes a character, its keys are its own.
         if !hasMarkedText(), onKey?(event) == true { return }
         super.keyDown(with: event)
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        Task { [weak self] in
+            // Until the program has drawn what the key does.
+            try? await Task.sleep(for: .milliseconds(50))
+            self?.textChanged()
+        }
     }
 
     /// Gives the terminal a key that was typed in another one.
@@ -37,6 +48,7 @@ final class KeyedTerminalView: TerminalView {
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         guard let menu = onMenu?() else { return super.rightMouseDown(with: event) }
+        menuPoint = event.locationInWindow
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
 
@@ -46,9 +58,83 @@ final class KeyedTerminalView: TerminalView {
     }
 
     /// For a click with Control.
-    override func menu(for _: NSEvent) -> NSMenu? {
+    override func menu(for event: NSEvent) -> NSMenu? {
         window?.makeFirstResponder(self)
+        menuPoint = event.locationInWindow
         return onMenu?()
+    }
+
+    /// Selects what the command at a point in the window has printed. The engine does that for three clicks with
+    /// Command. The release comes without it, as it would open a link there.
+    func selectOutput(at point: NSPoint) {
+        func event(_ type: NSEvent.EventType, _ modifiers: NSEvent.ModifierFlags) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )
+        }
+        guard let press = event(.leftMouseDown, .command), let release = event(.leftMouseUp, []) else { return }
+        for _ in 0 ..< 3 {
+            super.mouseDown(with: press)
+            super.mouseUp(with: release)
+        }
+    }
+
+    // MARK: - Services
+
+    /// Offers the selected text to the services of macOS, and takes the text that one returns.
+    override func validRequestor(
+        forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?
+    ) -> Any? {
+        let canSend = sendType == nil || (sendType == .string && hasSelection())
+        let canTake = returnType == nil || returnType == .string
+        return canSend && canTake ? self : super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    // MARK: - VoiceOver
+
+    /// Several questions come at once, and each would read the whole text.
+    private var content: ReadableText {
+        if let readable, readable.time.duration(to: .now) < .milliseconds(200) { return readable.text }
+        let text = readText()
+        readable = (text, .now)
+        return text
+    }
+
+    /// Lets VoiceOver read what is new.
+    func textChanged() {
+        readable = nil
+        NSAccessibility.post(element: self, notification: .valueChanged)
+        NSAccessibility.post(element: self, notification: .selectedTextChanged)
+    }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
+    override func accessibilityValue() -> Any? { content.text }
+    override func accessibilityNumberOfCharacters() -> Int { content.length }
+    override func accessibilitySelectedText() -> String? { readSelection() }
+    override func accessibilitySelectedTextRange() -> NSRange { content.range(ofSelection: readSelection()) }
+    override func accessibilityInsertionPointLineNumber() -> Int { content.line(at: content.cursor) }
+    override func accessibilityVisibleCharacterRange() -> NSRange { NSRange(location: 0, length: content.length) }
+    override func accessibilityLine(for index: Int) -> Int { content.line(at: index) }
+    override func accessibilityRange(forLine line: Int) -> NSRange { content.range(ofLine: line) }
+    override func accessibilityString(for range: NSRange) -> String? { content.string(in: range) }
+
+    override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        content.string(in: range).map { NSAttributedString(string: $0) }
+    }
+}
+
+extension KeyedTerminalView: @preconcurrency NSServicesMenuRequestor {
+    func writeSelection(to pasteboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+        guard types.contains(.string), let selection = readSelection(), !selection.isEmpty else { return false }
+        pasteboard.clearContents()
+        return pasteboard.setString(selection, forType: .string)
+    }
+
+    func readSelection(from pasteboard: NSPasteboard) -> Bool {
+        // Asks first if the text could run commands, as ⌘V does.
+        pasteboard.string(forType: .string).map { pasteWithProtection(text: $0) } ?? false
     }
 }
 

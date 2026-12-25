@@ -109,8 +109,11 @@ final class MenuShortcuts {
         #selector(MainWindowController.openPane), #selector(MainWindowController.openWorkspace),
     ]
 
+    /// A new version can bring a command with keys that the user has given to another one. Then it gets none.
     func shortcut(of command: Command) -> Shortcut? {
-        settings.shortcuts[command.id].map { Shortcut($0) } ?? command.standard
+        if let chosen = settings.shortcuts[command.id] { return Shortcut(chosen) }
+        guard let standard = command.standard else { return nil }
+        return settings.shortcuts.values.contains(standard.text) ? nil : standard
     }
 
     func isChanged(_ command: Command) -> Bool { settings.shortcuts[command.id] != nil }

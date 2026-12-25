@@ -56,7 +56,7 @@ struct MenuShortcutsTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let (menu, shortcuts, controller) = make(AppSettings(defaults: defaults))
         let split = try #require(shortcuts.commands.first { $0.title == "Split Right" })
-        let shortcut = Shortcut(key: "e", modifiers: .command)
+        let shortcut = Shortcut(key: "j", modifiers: .command)
         #expect(shortcuts.change(split, to: shortcut) == nil)
         shortcuts.apply()
         #expect(try Shortcut(of: item("Split Right", in: menu)) == shortcut)
@@ -68,6 +68,17 @@ struct MenuShortcutsTests {
         again.apply()
         #expect(try Shortcut(of: item("Split Right", in: restarted)) == split.standard)
         withExtendedLifetime((controller, other)) {}
+    }
+
+    @Test func aNewCommandLeavesTheKeysToTheOneThatTheUserChose() throws {
+        let settings = AppSettings()
+        // From a version in which these keys were free.
+        settings.shortcuts = ["splitRight": "command+e"]
+        let (menu, shortcuts, controller) = make(settings)
+        shortcuts.apply()
+        #expect(try item("Split Right", in: menu).keyEquivalent == "e")
+        #expect(try item("Use Selection for Find", in: menu).keyEquivalent == "")
+        withExtendedLifetime(controller) {}
     }
 
     @Test func aShortcutHasOneOwner() throws {
@@ -99,6 +110,16 @@ struct TerminalSettingsTests {
         #expect(TerminalColors.all.allSatisfy { $0.palette.count == 16 })
         let colors = TerminalColors.all.flatMap { [$0.background, $0.foreground] + $0.palette }
         #expect(colors.allSatisfy { $0.count == 6 && Int($0, radix: 16) != nil })
+    }
+
+    @Test func selectedTextHasAColorOfItsOwn() {
+        for colors in [TerminalColors.light, .dark] {
+            #expect(colors.configuration.rendered.contains("selection-foreground = \(colors.foreground)"))
+        }
+        #expect(TerminalColors.all.allSatisfy { theme in
+            let text = theme.configuration.rendered
+            return !text.contains("selection-background") || text.contains("selection-foreground")
+        })
     }
 
     @Test func aThemeThatIsGoneFallsBackToOurs() {

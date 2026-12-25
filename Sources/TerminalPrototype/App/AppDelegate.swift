@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         NSApp.servicesProvider = openedItems
+        // Text goes from a terminal to the services of other apps, and back.
+        NSApp.registerServicesMenuSendTypes([.string], returnTypes: [.string])
         Task { await start() }
     }
 

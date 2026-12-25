@@ -19,6 +19,25 @@ extension MainWindowController {
         NSPasteboard.general.setString(output, forType: .string)
     }
 
+    /// Also of an earlier command. What it copies stays selected, so the user sees what it was.
+    @objc func copyOutputHere(_: Any?) {
+        guard let output = pane?.session.selectOutputAtMenu(), !output.isEmpty else { return NSSound.beep() }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(output, forType: .string)
+    }
+
+    /// Takes back what a program has left behind, such as strange characters or a hidden cursor. The new prompt is the
+    /// one that the shell draws for an empty line.
+    @objc func resetTerminal(_: Any?) {
+        guard let pane else { return }
+        pane.session.perform(.reset)
+        if pane.shell.isAtPrompt { pane.session.send("\u{0C}") }
+    }
+
+    @objc func useSelectionForFind(_: Any?) {
+        if let session = pane?.session, let selection = session.selection { session.search.use(selection) }
+    }
+
     @objc func saveOutput(_: Any?) {
         guard let window, let pane else { return }
         let panel = NSSavePanel()
@@ -44,7 +63,8 @@ extension MainWindowController {
         let groups: [[(String, Selector)]] = [
             [("Copy", #selector(NSText.copy(_:))), ("Paste", #selector(NSText.paste)),
              ("Select All", #selector(NSResponder.selectAll))],
-            [("Copy Last Output", #selector(copyLastOutput)), ("Save Output…", #selector(saveOutput)),
+            [("Copy Output of This Command", #selector(copyOutputHere)),
+             ("Copy Last Output", #selector(copyLastOutput)), ("Save Output…", #selector(saveOutput)),
              ("Find…", #selector(find)), ("Clear", #selector(clearTerminal))],
             [("Split Right", #selector(splitRight)), ("Split Down", #selector(splitDown)),
              ("Zoom Split", #selector(zoomSplit))],
@@ -137,8 +157,10 @@ extension MainWindowController {
         case #selector(fixLastCommand):
             return shell?.canFix == true
         case #selector(searchHistory), #selector(searchSnippets), #selector(previousCommand), #selector(nextCommand),
-             #selector(saveOutput), #selector(showFolder), #selector(copyFolderPath):
+             #selector(saveOutput), #selector(showFolder), #selector(copyFolderPath), #selector(resetTerminal):
             return pane != nil
+        case #selector(useSelectionForFind):
+            return pane?.session.selection?.isEmpty == false
         case #selector(copyLastOutput):
             return shell?.last?.record.command.isEmpty == false
         case #selector(toggleSecureKeyboard):

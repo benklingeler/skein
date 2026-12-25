@@ -1,3 +1,4 @@
+import CoreGraphics
 import GhosttyTerminal
 
 /// The Ghostty instance behind terminals. Only the Engine folder knows about the Ghostty package.
@@ -20,13 +21,16 @@ final class TerminalEngine {
         controller.setTerminalConfiguration(Self.configuration(for: settings))
     }
 
+    /// Around the text, in points.
+    static let padding = CGSize(width: 12, height: 10)
+
     /// What no setting changes.
     private static let fixed = TerminalConfiguration { config in
         // Ghostty's default shortcuts would swallow the app's own menu shortcuts.
         config.withCustom("keybind", "clear")
         for binding in lineEditing + scrolling + selecting { config.withCustom("keybind", binding) }
-        config.withWindowPaddingX(12)
-        config.withWindowPaddingY(10)
+        config.withWindowPaddingX(Int(padding.width))
+        config.withWindowPaddingY(Int(padding.height))
         config.withCustom("window-padding-balance", "true")
         // The cursor has the shape from the settings at the prompt too.
         config.withCustom("shell-integration-features", "no-cursor")

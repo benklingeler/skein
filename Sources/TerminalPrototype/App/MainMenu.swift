@@ -129,11 +129,17 @@ enum MainMenu {
             "Find Previous", #selector(MainWindowController.findPrevious), "g", [.command, .shift], target: controller
         ))
         menu.addItem(item(
+            "Use Selection for Find", #selector(MainWindowController.useSelectionForFind), "e", target: controller
+        ))
+        menu.addItem(item(
             "Find in All Terminals…", #selector(MainWindowController.searchOutput), "f", [.command, .shift],
             target: controller
         ))
         menu.addItem(.separator())
         menu.addItem(item("Clear", #selector(MainWindowController.clearTerminal), "k", target: controller))
+        menu.addItem(item(
+            "Reset Terminal", #selector(MainWindowController.resetTerminal), "r", [.command, .option], target: controller
+        ))
         return menu
     }
 

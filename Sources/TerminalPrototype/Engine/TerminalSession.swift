@@ -53,6 +53,9 @@ final class TerminalSession {
         terminal.delegate = self
         terminal.controller = engine.controller
         terminal.hasSelection = { [weak self] in self?.surface?.hasSelection() == true }
+        terminal.readSelection = { [weak self] in self?.selection }
+        terminal.readText = { [weak self] in self?.readableText ?? ReadableText("", fromCursorRow: "", column: 0) }
+        terminal.setAccessibilityLabel("Terminal")
         terminal.onMenu = { [weak self] in
             guard let self else { return nil }
             // As everywhere on the Mac, Shift gets the click past a program that uses the mouse.
@@ -72,6 +75,29 @@ final class TerminalSession {
 
     /// The scrollback and the screen as plain text.
     var text: String { surface?.readScreenText() ?? "" }
+
+    var selection: String? { surface?.hasSelection() == true ? surface?.readSelection() : nil }
+
+    /// The last rows with the place of the cursor.
+    private var readableText: ReadableText {
+        let first = max(0, display.scroll.total - ReadableText.rowLimit)
+        let text = surface?.readScreenText(fromRow: first) ?? ""
+        guard let frame = cursorFrame else { return ReadableText(text, fromCursorRow: "", column: 0) }
+        // The rows begin below the edge that the engine leaves free. The cursor is in the lowest ones, wherever the
+        // text is scrolled to.
+        let row = Int((terminal.bounds.height - frame.midY - TerminalEngine.padding.height) / frame.height)
+        let top = max(0, display.scroll.total - display.scroll.visible)
+        // The engine names the middle of the cell.
+        let column = Int((frame.minX - TerminalEngine.padding.width) / frame.width)
+        return ReadableText(text, fromCursorRow: surface?.readScreenText(fromRow: top + max(0, row)) ?? "", column: column)
+    }
+
+    /// Selects and returns what the command under the click of the menu has printed.
+    func selectOutputAtMenu() -> String? {
+        guard surface?.isMouseCaptured != true else { return nil }
+        terminal.selectOutput(at: terminal.menuPoint)
+        return selection
+    }
 
     /// The terminal device of the shell, such as "/dev/ttys004", once it runs.
     var device: String? { terminal.ttyName.flatMap { $0.isEmpty ? nil : $0 } }
@@ -125,6 +151,7 @@ final class TerminalSession {
         case decreaseFontSize = "decrease_font_size:1"
         case resetFontSize = "reset_font_size"
         case clear = "clear_screen"
+        case reset
         case previousPrompt = "jump_to_prompt:-1"
         case nextPrompt = "jump_to_prompt:1"
     }
@@ -175,6 +202,7 @@ extension TerminalSession: TerminalSurfaceFocusDelegate, TerminalSurfaceCloseDel
 extension TerminalSession: TerminalSurfaceCommandFinishedDelegate {
     func terminalDidFinishCommand(exitCode _: Int?, durationNanos _: UInt64) {
         display.progressed(to: nil)
+        terminal.textChanged()
         onCommandFinish?()
     }
 }

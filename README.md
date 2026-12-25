@@ -102,8 +102,10 @@ The Shortcuts page of the settings changes most of these.
 | Ctrl+Cmd+0 | Even out the splits. A double-click on a gap halves that one |
 | Cmd+F | Find in the terminal and its scrollback |
 | Cmd+G, Shift+Cmd+G | Next, previous match |
+| Cmd+E | Search for the selected text |
 | Cmd+O | Open a file in a new tab |
 | Cmd+K | Clear |
+| Opt+Cmd+R | Reset a terminal that a program left in a mess |
 | Ctrl+Cmd+S | Fold the sidebar into a narrow rail, or unfold it |
 | Cmd+Plus, Cmd+Minus, Cmd+0 | Font size |
 | Opt+Left, Opt+Right | Move by word |

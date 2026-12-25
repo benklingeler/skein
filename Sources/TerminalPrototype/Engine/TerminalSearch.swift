@@ -44,6 +44,12 @@ final class TerminalSearch {
         perform("search:\(text)")
     }
 
+    /// Takes the selected text for the next search, as ⌘E does everywhere on the Mac. A search stays in one line.
+    func use(_ selection: String) {
+        guard let line = selection.split(whereSeparator: \.isNewline).first.map(String.init) else { return }
+        if isOpen { change(to: line) } else { needle = line }
+    }
+
     /// Opens the bar with a text and goes to one of its matches, counted from the end.
     func show(_ text: String, match index: Int) {
         close()

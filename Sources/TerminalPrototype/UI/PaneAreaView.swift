@@ -49,12 +49,15 @@ final class PaneAreaView: NSView {
     private var isOnScreen: Bool { window?.isVisible == true }
 
     private func observe() {
+        // Not around the sync: what a new card reads, such as how far its terminal is scrolled, would start the next
+        // one, and that gives the keyboard to the terminal.
         withObservationTracking {
-            sync()
+            _ = (store.panes, store.active.selectedTab)
         } onChange: { [weak self] in
             MainActor.assumeIsolated { self?.isBehind = true }
             Task { @MainActor in self?.observe() }
         }
+        sync()
     }
 
     private func sync() {
@@ -107,11 +110,14 @@ final class PaneAreaView: NSView {
         let open = store.active
         let before = currentLayout
         if area.width > 0, area.height > 0 {
-            currentLayout = open.focusedPaneID.flatMap {
-                open.tree?.layout(in: area, gap: Self.gap, minimum: Self.minimumPane, focused: $0)
+            currentLayout = open.focusedPaneID.flatMap { focused in
+                open.selectedTab?.isZoomed == true
+                    ? SplitTree.pane(focused).layout(in: area, gap: Self.gap)
+                    : open.tree?.layout(in: area, gap: Self.gap, minimum: Self.minimumPane, focused: focused)
             } ?? SplitTree.Layout()
         }
         let isSplit = currentLayout.panes.count > 1
+        let typesInAll = open.selectedTab?.typesInAll == true
         let places = oldPlaces.mapValues { convert($0, from: nil) }
         oldPlaces = [:]
         let glides = isOnScreen && (glides || !places.isEmpty || !currentLayout.isArranged(like: before))
@@ -124,7 +130,7 @@ final class PaneAreaView: NSView {
                 if glides, let old { card.glide(from: old) }
             }
             card.show(currentLayout.panes[id] != nil, fades: isOnScreen)
-            card.isMarked = isSplit && open.focusedPaneID == id
+            card.isMarked = isSplit && (open.focusedPaneID == id || typesInAll)
         }
         arrangeDividers()
     }
@@ -146,8 +152,29 @@ final class PaneAreaView: NSView {
         }
     }
 
+    private static let dividerStep: CGFloat = 40
+
+    /// The divider that the keyboard moves: the closest one around the focused pane that can go in the direction.
+    private func divider(toward direction: SplitTree.Direction) -> SplitTree.Divider? {
+        let axis: SplitTree.Axis = direction == .left || direction == .right ? .sideBySide : .stacked
+        guard let pane = store.active.focusedPaneID.flatMap({ currentLayout.panes[$0] }) else { return nil }
+        return currentLayout.dividers.filter { $0.axis == axis && $0.area.contains(pane) }
+            .min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
+    }
+
+    func canMoveDivider(_ direction: SplitTree.Direction) -> Bool { divider(toward: direction) != nil }
+
+    func moveDivider(_ direction: SplitTree.Direction) {
+        guard let divider = divider(toward: direction) else { return }
+        let step = direction == .left || direction == .up ? -Self.dividerStep : Self.dividerStep
+        move(divider, to: CGPoint(x: divider.frame.midX + step, y: divider.frame.midY + step))
+    }
+
     private func drag(_ divider: SplitTree.Divider, to windowPoint: NSPoint) {
-        let point = convert(windowPoint, from: nil)
+        move(divider, to: convert(windowPoint, from: nil))
+    }
+
+    private func move(_ divider: SplitTree.Divider, to point: CGPoint) {
         let length: CGFloat
         let position: CGFloat
         switch divider.axis {
@@ -179,12 +206,19 @@ private final class PaneCardView: NSView {
     private let completionMenu: CompletionMenu
     private let completionPopup: CompletionPopup
 
+    private let progress: NSView
+    private let linkHint: NSView
+    private let scrollbar: PaneScrollbar
+
     private let settings: AppSettings
     private var background = NSColor.clear
 
     init(pane: Pane, settings: AppSettings) {
         self.settings = settings
         session = pane.session
+        progress = Self.overlay(ProgressLine(pane: pane))
+        linkHint = Self.overlay(LinkHint(display: pane.session.display))
+        scrollbar = PaneScrollbar(session: pane.session)
         completionMenu = pane.shell.menu
         completionPopup = CompletionPopup(session: pane.session, shell: pane.shell)
         super.init(frame: .zero)
@@ -192,10 +226,17 @@ private final class PaneCardView: NSView {
         layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        addSubview(session.view)
+        for view in [session.view, scrollbar, linkHint, progress] { addSubview(view) }
         session.setVisible(true)
         observeSearch()
         observeBackground()
+    }
+
+    private static func overlay(_ view: some View) -> NSView {
+        let hosting = OverlayHostingView(rootView: view)
+        hosting.sizingOptions = []
+        hosting.safeAreaRegions = []
+        return hosting
     }
 
     @available(*, unavailable)
@@ -293,6 +334,14 @@ private final class PaneCardView: NSView {
         // The word that they belong to moves with the size.
         if session.view.frame != bounds { closePopups() }
         session.view.frame = bounds
+        progress.frame = CGRect(x: 0, y: 0, width: bounds.width, height: ProgressLine.height)
+        scrollbar.frame = CGRect(
+            x: bounds.width - PaneScrollbar.width, y: 0, width: PaneScrollbar.width, height: bounds.height
+        )
+        linkHint.frame = CGRect(
+            x: Self.findBarMargin, y: bounds.height - Self.findBarMargin - LinkHint.height,
+            width: max(0, bounds.width - 2 * Self.findBarMargin), height: LinkHint.height
+        )
         let width = min(Self.findBarWidth, bounds.width - 2 * Self.findBarMargin)
         findBar?.frame = CGRect(
             x: bounds.width - Self.findBarMargin - width, y: Self.findBarMargin, width: width, height: FindBar.height

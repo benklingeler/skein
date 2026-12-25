@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import SkeinLink
 
@@ -18,6 +18,10 @@ final class WorkspaceStore {
     /// A program asks for a notice with the sk command.
     @ObservationIgnored var onNotify: ((Pane, _ text: String) -> Void)?
     @ObservationIgnored var onBell: (() -> Void)?
+    /// A command ended at the prompt of a pane.
+    @ObservationIgnored var onCommandEnd: ((Pane, CommandRecord) -> Void)?
+    /// The menu for a click with the right button into the focused terminal.
+    @ObservationIgnored var makeTerminalMenu: (() -> NSMenu)?
     /// What became of a workspace file that could not be read at the start.
     @ObservationIgnored private(set) var damage: Damage?
 
@@ -206,7 +210,9 @@ final class WorkspaceStore {
     }
 
     func received(_ message: ShellMessage, for paneID: UUID) {
-        workspace(of: paneID)?.pane(paneID)?.shell.received(message)
+        guard let pane = workspace(of: paneID)?.pane(paneID) else { return }
+        pane.shell.received(message)
+        if case let .finished(record) = message { onCommandEnd?(pane, record) }
     }
 
     /// Whether the user has the pane in front of them.
@@ -244,8 +250,22 @@ final class WorkspaceStore {
             if let pane { self?.onNotification?(pane, title, text) }
         }
         session.onBell = { [weak self] in self?.onBell?() }
-        session.onKey = { [weak pane] in pane?.shell.handle($0) ?? false }
+        session.onKey = { [weak self, weak pane] event in
+            guard let self, let pane else { return false }
+            for partner in partners(of: pane) where !partner.shell.handle(event) { partner.session.receive(event) }
+            return pane.shell.handle(event)
+        }
+        session.onPaste = { [weak self, weak pane] in
+            guard let self, let pane else { return false }
+            partners(of: pane).forEach { $0.session.pasteFromClipboard() }
+            return false
+        }
+        session.makeMenu = { [weak self] in self?.makeTerminalMenu?() ?? NSMenu() }
         session.onExit = { [weak self, id = pane.id] in self?.workspace(of: id)?.remove(id) }
+    }
+
+    private func partners(of pane: Pane) -> [Pane] {
+        workspace(of: pane.id)?.typingPartners(of: pane.id) ?? []
     }
 
     // MARK: - Saving

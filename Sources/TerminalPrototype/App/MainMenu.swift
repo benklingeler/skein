@@ -29,6 +29,9 @@ enum MainMenu {
         menu.addItem(item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.showSettings), ","))
+        menu.addItem(item(
+            "Secure Keyboard Entry", #selector(MainWindowController.toggleSecureKeyboard), target: controller
+        ))
         menu.addItem(item("Install sk and Agent Hooks", #selector(MainWindowController.installAgentHooks), target: controller))
         menu.addItem(.separator())
         let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
@@ -58,7 +61,23 @@ enum MainMenu {
             "Even Out Splits", #selector(MainWindowController.evenOutSplits), "0", [.command, .control],
             target: controller
         ))
+        menu.addItem(item(
+            "Zoom Split", #selector(MainWindowController.zoomSplit), "\r", [.command, .shift], target: controller
+        ))
+        menu.addItem(item(
+            "Type in All Splits", #selector(MainWindowController.typeInAllSplits), "i", [.command, .option],
+            target: controller
+        ))
+        for (title, action, key) in [
+            ("Move Divider Left", #selector(MainWindowController.moveDividerLeft), NSLeftArrowFunctionKey),
+            ("Move Divider Right", #selector(MainWindowController.moveDividerRight), NSRightArrowFunctionKey),
+            ("Move Divider Up", #selector(MainWindowController.moveDividerUp), NSUpArrowFunctionKey),
+            ("Move Divider Down", #selector(MainWindowController.moveDividerDown), NSDownArrowFunctionKey),
+        ] {
+            menu.addItem(item(title, action, character(key), [.command, .control], target: controller))
+        }
         menu.addItem(.separator())
+        menu.addItem(item("Save Output…", #selector(MainWindowController.saveOutput), "s", target: controller))
         menu.addItem(item("Close Terminal", #selector(MainWindowController.closePane), "w", target: controller))
         return menu
     }
@@ -105,6 +124,19 @@ enum MainMenu {
             "Fix Last Command", #selector(MainWindowController.fixLastCommand), "i", [.command, .shift],
             target: controller
         ))
+        menu.addItem(.separator())
+        menu.addItem(item(
+            "Previous Command", #selector(MainWindowController.previousCommand), character(NSUpArrowFunctionKey),
+            target: controller
+        ))
+        menu.addItem(item(
+            "Next Command", #selector(MainWindowController.nextCommand), character(NSDownArrowFunctionKey),
+            target: controller
+        ))
+        menu.addItem(item(
+            "Copy Last Output", #selector(MainWindowController.copyLastOutput), "c", [.command, .shift],
+            target: controller
+        ))
         return menu
     }
 
@@ -129,10 +161,9 @@ enum MainMenu {
             "Next Terminal", #selector(MainWindowController.nextPane), "\t", .control, target: controller
         ))
         // Shift turns Tab into a character of its own.
-        let backTab = UnicodeScalar(NSBackTabCharacter).map { String(Character($0)) } ?? ""
         menu.addItem(item(
-            "Previous Terminal", #selector(MainWindowController.previousPane), backTab, [.control, .shift],
-            target: controller
+            "Previous Terminal", #selector(MainWindowController.previousPane), character(NSBackTabCharacter),
+            [.control, .shift], target: controller
         ))
         menu.addItem(item(
             "Next Waiting Terminal", #selector(MainWindowController.nextWaitingPane), "u", [.command, .shift],
@@ -163,8 +194,7 @@ enum MainMenu {
             ("Focus Down", #selector(MainWindowController.focusDown), NSDownArrowFunctionKey),
         ]
         for (title, action, key) in arrows {
-            let character = UnicodeScalar(key).map { String(Character($0)) } ?? ""
-            menu.addItem(item(title, action, character, [.command, .option], target: controller))
+            menu.addItem(item(title, action, character(key), [.command, .option], target: controller))
         }
         return menu
     }
@@ -188,6 +218,10 @@ enum MainMenu {
             menu.addItem(entry)
         }
         return menu
+    }
+
+    private static func character(_ key: Int) -> String {
+        UnicodeScalar(key).map { String(Character($0)) } ?? ""
     }
 
     private static func item(

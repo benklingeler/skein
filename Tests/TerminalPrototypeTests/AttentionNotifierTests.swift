@@ -246,6 +246,31 @@ struct AttentionNotifierTests {
         #expect(presenter.shown.map(\.body) == ["It is live", "From the background"])
     }
 
+    @Test func aLongCommandTellsWhenItEnds() throws {
+        let (store, pane) = try makeStore()
+        let presenter = FakePresenter()
+        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        func end(_ command: String, after seconds: Double, with code: Int = 0) {
+            notifier.commandEnded(pane, CommandRecord(command: command, date: .now, exitCode: code, seconds: seconds))
+        }
+
+        end("ls", after: 2)
+        end("claude --continue", after: 600)
+        #expect(presenter.shown.isEmpty)
+
+        end("make all\necho done", after: 80)
+        end("make test", after: 20, with: 2)
+        #expect(presenter.shown.map(\.title) == ["make all", "make test"])
+        #expect(presenter.shown.map(\.body) == ["Finished after 1 min, 20 sec", "Failed with exit code 2 after 20 sec"])
+
+        store.isWindowActive = true
+        end("make all", after: 80)
+        store.isWindowActive = false
+        pane.settings.notifiesLongCommands = false
+        end("make all", after: 80)
+        #expect(presenter.shown.count == 2)
+    }
+
     @Test func theBellBouncesOnlyWithTheWindowInTheBack() throws {
         let (store, _) = try makeStore()
         let presenter = FakePresenter()

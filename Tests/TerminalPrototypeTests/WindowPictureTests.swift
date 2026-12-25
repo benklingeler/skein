@@ -106,6 +106,48 @@ struct WindowPictureTests {
     }
 
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func whatLiesOverATerminalIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let state = FileManager.default.temporaryDirectory.appending(path: "terminal-window-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: state) }
+        let store = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        let controller = MainWindowController(store: store)
+        let window = try #require(controller.window)
+        window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        store.open(store.workspaces[0])
+        window.setContentSize(NSSize(width: 1500, height: 500))
+        for _ in 0 ..< 3 { store.split(.sideBySide) }
+        store.active.evenOutSplits()
+        try await Task.sleep(for: .seconds(1))
+
+        let displays = store.active.panes.map(\.session.display)
+        displays[0].progressed(to: .init(state: .running, fraction: 0.6))
+        displays[1].progressed(to: .init(state: .running, fraction: nil))
+        displays[2].progressed(to: .init(state: .paused, fraction: 0.3))
+        displays[3].progressed(to: .init(state: .failed, fraction: 0.8))
+        for (index, display) in displays.enumerated() {
+            display.scrolled(to: .init(total: 200, offset: 20 + index * 40, visible: 50))
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        for (index, display) in displays.enumerated() {
+            display.scrolled(to: .init(total: 200, offset: 10 + index * 40, visible: 50))
+        }
+        displays[0].hovered(over: "https://example.com/docs")
+        displays[1].hovered(over: "https://example.com/a/very/long/path/that/does/not/fit/into/one/terminal/index.html")
+        store.active.toggleTypingInAll()
+        try await save(window, "overlays-\(theme)")
+
+        store.active.toggleZoom()
+        displays[3].hovered(over: "https://example.com/docs")
+        try await save(window, "zoomed-\(theme)")
+    }
+
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
     func theDetailPageIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         let settings = AppSettings()

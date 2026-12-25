@@ -16,6 +16,10 @@ struct TerminalPage: View {
                         + "On many keyboards, Option is also the way to type characters such as @, | and ~.")
                 }
                 Toggle("Copy text when it is selected", isOn: $settings.copiesOnSelect)
+                Toggle(isOn: $settings.securesKeyboard) {
+                    Explained("Secure keyboard entry", "Keeps other apps from reading what you type while Skein is in "
+                        + "front. Apps that expand text or have shortcuts of their own do not get your keys then.")
+                }
             }
             Section("Output") {
                 Picker(selection: $settings.scrollbackMegabytes) {
@@ -23,6 +27,12 @@ struct TerminalPage: View {
                 } label: {
                     Explained("Keep up to", "How much of its output each terminal keeps to scroll back to. "
                         + "Open terminals keep the size they started with.")
+                }
+            }
+            Section("Notifications") {
+                Toggle(isOn: $settings.notifiesLongCommands) {
+                    Explained("Tell me when a long command ends", "For commands that took longer than "
+                        + "\(AttentionNotifier.longCommand) seconds, if you are not looking at their terminal then.")
                 }
             }
             Section("Other computers") {

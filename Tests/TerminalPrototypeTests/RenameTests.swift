@@ -159,6 +159,19 @@ final class RenameTests {
         #expect(window.firstResponder === terminal)
     }
 
+    @Test func theOutputOfANewTerminalLeavesTheKeyboardWhereItIs() async throws {
+        store.addTab()
+        let pane = try #require(store.active.focusedPane)
+        let field = NSTextField(string: "")
+        window.contentView?.addSubview(field)
+        // Right after the terminal took the keyboard, before it reports anything.
+        while window.firstResponder !== pane.session.view { await Task.yield() }
+        window.makeFirstResponder(field)
+        pane.session.display.scrolled(to: .init(total: 900, offset: 100, visible: 50))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(editor != nil)
+    }
+
     @Test func theLastTitleButtonEndsWhereTheTerminalsEnd() throws {
         window.layoutIfNeeded()
         let buttons = try #require(window.titlebarAccessoryViewControllers.first?.view)

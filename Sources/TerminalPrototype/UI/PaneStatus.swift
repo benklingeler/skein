@@ -4,7 +4,7 @@ import SkeinLink
 extension Pane {
     /// One line about what goes on in the terminal, or nil when there is nothing to say.
     func statusText(at date: Date = .now) -> String? {
-        guard let agent else { return isPaused ? "Paused" : note }
+        guard let agent else { return isPaused ? "Paused" : note ?? session.display.progress?.label }
         if agent.phase == .working, let activity = note ?? agent.detail ?? tasks.label { return activity }
         return agent.label(at: date, namesTools: settings.shows(.toolNames))
     }

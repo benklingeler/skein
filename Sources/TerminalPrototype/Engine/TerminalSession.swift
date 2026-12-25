@@ -24,6 +24,17 @@ final class TerminalSession {
         set { terminal.onKey = newValue }
     }
 
+    /// Asked before text is pasted from the menu, and returns whether it was taken care of.
+    var onPaste: (() -> Bool)? {
+        get { terminal.onPaste }
+        set { terminal.onPaste = newValue }
+    }
+
+    /// The menu for a click with the right button, unless the program in the terminal wants the click.
+    var makeMenu: (() -> NSMenu)?
+
+    let display = TerminalDisplay()
+
     private let terminal: KeyedTerminalView
     private var cellSize = CGSize.zero
 
@@ -37,6 +48,13 @@ final class TerminalSession {
         )
         terminal.delegate = self
         terminal.controller = engine.controller
+        terminal.hasSelection = { [weak self] in self?.surface?.hasSelection() == true }
+        terminal.onMenu = { [weak self] in
+            guard let self else { return nil }
+            // As everywhere on the Mac, Shift gets the click past a program that uses the mouse.
+            let isForProgram = surface?.isMouseCaptured == true && !NSEvent.modifierFlags.contains(.shift)
+            return isForProgram ? nil : makeMenu?()
+        }
     }
 
     func focus() {
@@ -56,6 +74,21 @@ final class TerminalSession {
 
     func paste(_ text: String) {
         terminal.paste(text: text)
+    }
+
+    /// Pastes like ⌘V does, which asks first if the text could run commands.
+    func pasteFromClipboard() {
+        _ = surface?.performBindingAction("paste_from_clipboard")
+    }
+
+    /// Types a key that was pressed in another terminal.
+    func receive(_ event: NSEvent) {
+        terminal.receive(event)
+    }
+
+    /// Moves the text so that a row is the first visible one, counted from the start of the output.
+    func scroll(toRow row: Int) {
+        surface?.scrollToRow(UInt(max(0, row)))
     }
 
     /// Sends characters as they are, control characters too, as if they came from the keyboard.
@@ -88,6 +121,8 @@ final class TerminalSession {
         case decreaseFontSize = "decrease_font_size:1"
         case resetFontSize = "reset_font_size"
         case clear = "clear_screen"
+        case previousPrompt = "jump_to_prompt:-1"
+        case nextPrompt = "jump_to_prompt:1"
     }
 
     private(set) lazy var search = TerminalSearch { [weak self] in _ = self?.surface?.performBindingAction($0) }
@@ -135,7 +170,19 @@ extension TerminalSession: TerminalSurfaceFocusDelegate, TerminalSurfaceCloseDel
 
 extension TerminalSession: TerminalSurfaceCommandFinishedDelegate {
     func terminalDidFinishCommand(exitCode _: Int?, durationNanos _: UInt64) {
+        display.progressed(to: nil)
         onCommandFinish?()
+    }
+}
+
+extension TerminalSession: TerminalSurfaceMouseShapeDelegate {
+    func terminalDidChangeMouseShape(_ shape: TerminalMouseShape) {
+        terminal.cursor = switch shape {
+        case .pointer: .pointingHand
+        case .default, .other: .arrow
+        case .notAllowed: .operationNotAllowed
+        case .text: .iBeam
+        }
     }
 }
 

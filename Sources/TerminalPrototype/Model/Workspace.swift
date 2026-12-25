@@ -7,6 +7,17 @@ final class Workspace: Identifiable {
     struct Tab: Codable, Equatable {
         var tree: SplitTree
         var focusedPaneID: UUID
+        /// Whether the focused pane has the whole window for a while.
+        var isZoomed = false
+        /// Whether all panes get what is typed into one of them.
+        var typesInAll = false
+
+        /// The rest does not outlive the app.
+        private enum CodingKeys: CodingKey {
+            case tree, focusedPaneID
+        }
+
+        var isSplit: Bool { if case .split = tree { true } else { false } }
     }
 
     let id = UUID()
@@ -84,6 +95,7 @@ final class Workspace: Identifiable {
         guard var tab = selectedTab else { return addTab(with: pane) }
         tab.tree = tab.tree.splitting(tab.focusedPaneID, along: axis, adding: pane.id)
         tab.focusedPaneID = pane.id
+        tab.isZoomed = false
         tabs[selectedIndex] = tab
         panes.append(pane)
         sortPanes()
@@ -99,6 +111,7 @@ final class Workspace: Identifiable {
             if tabs[index].focusedPaneID == id, let position = siblings.firstIndex(of: id) {
                 tabs[index].focusedPaneID = tree.paneIDs[min(position, tree.paneIDs.count - 1)]
             }
+            if !tabs[index].isSplit { (tabs[index].isZoomed, tabs[index].typesInAll) = (false, false) }
         } else {
             tabs.remove(at: index)
             if index < selectedIndex || selectedIndex == tabs.count { selectedIndex = max(0, selectedIndex - 1) }
@@ -119,6 +132,22 @@ final class Workspace: Identifiable {
     func evenOutSplits() {
         guard let tree else { return }
         tabs[selectedIndex].tree = tree.evenedOut()
+    }
+
+    func toggleZoom() {
+        guard let selectedTab, selectedTab.isSplit else { return }
+        tabs[selectedIndex].isZoomed.toggle()
+    }
+
+    func toggleTypingInAll() {
+        guard let selectedTab, selectedTab.isSplit else { return }
+        tabs[selectedIndex].typesInAll.toggle()
+    }
+
+    /// The other panes that get what is typed into one.
+    func typingPartners(of pane: UUID) -> [Pane] {
+        guard let index = tabIndex(of: pane), tabs[index].typesInAll else { return [] }
+        return tabs[index].tree.paneIDs.filter { $0 != pane }.compactMap { self.pane($0) }
     }
 
     private func tabIndex(of pane: UUID) -> Int? {

@@ -147,6 +147,8 @@ struct QuickSearchTests {
     @Test func aFoundLineIsSelectedInItsTerminal() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }
+        // Typed before that, the line would be on the screen twice.
+        try await harness.wait { harness.isEditingLine }
         harness.type("print -l needle1 other needle2 needle1x")
         harness.press(.return)
         try await harness.wait { harness.finishedCommands == 1 }

@@ -24,7 +24,7 @@ final class TerminalEngine {
     private static let fixed = TerminalConfiguration { config in
         // Ghostty's default shortcuts would swallow the app's own menu shortcuts.
         config.withCustom("keybind", "clear")
-        for binding in lineEditing { config.withCustom("keybind", binding) }
+        for binding in lineEditing + scrolling + selecting { config.withCustom("keybind", binding) }
         config.withWindowPaddingX(12)
         config.withWindowPaddingY(10)
         config.withCustom("window-padding-balance", "true")
@@ -37,6 +37,17 @@ final class TerminalEngine {
         "alt+arrow_left=esc:b", "alt+arrow_right=esc:f",
         "super+arrow_left=text:\\x01", "super+arrow_right=text:\\x05", "super+backspace=text:\\x15",
     ]
+
+    private static let scrolling = [
+        "super+page_up=scroll_page_up", "super+page_down=scroll_page_down",
+        "super+home=scroll_to_top", "super+end=scroll_to_bottom",
+    ]
+
+    /// Without a selection, the keys are for the program in the terminal.
+    private static let selecting = [
+        ("arrow_left", "left"), ("arrow_right", "right"), ("arrow_up", "up"), ("arrow_down", "down"),
+        ("page_up", "page_up"), ("page_down", "page_down"), ("home", "home"), ("end", "end"),
+    ].map { "performable:shift+\($0)=adjust_selection:\($1)" }
 
     private static func configuration(for settings: AppSettings) -> TerminalConfiguration {
         TerminalConfiguration { config in

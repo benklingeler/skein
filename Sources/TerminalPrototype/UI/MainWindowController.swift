@@ -7,6 +7,7 @@ final class MainWindowController: NSWindowController {
     private let splitController: SidebarSplitController
     private let title = GlidingView()
     private let titleLeading: NSLayoutConstraint
+    private let titleTrailing: NSLayoutConstraint
     let quickSearch = QuickSearchPanel()
     var onActive: (() -> Void)?
 
@@ -20,7 +21,7 @@ final class MainWindowController: NSWindowController {
         let titleText = Self.hosting(TitleView(store: store))
         titleText.autoresizingMask = [.width, .height]
         title.addSubview(titleText)
-        titleLeading = Self.placeTitle(title, over: content.view)
+        (titleLeading, titleTrailing) = Self.placeTitle(title, over: content.view)
         splitController = SidebarSplitController(
             sidebar: Self.belowToolbar(Self.hosting(SidebarView(store: store))), content: content, defaults: defaults
         )
@@ -46,11 +47,14 @@ final class MainWindowController: NSWindowController {
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
-        window.addTitlebarAccessoryViewController(TitleButtons(
+        window.addTitlebarAccessoryViewController(TitleButtons(store: store, actions: .init(
             splitRight: { controller?.splitRight(nil) },
             splitDown: { controller?.splitDown(nil) },
-            newTab: { controller?.newTab(nil) }
-        ).accessory())
+            newTab: { controller?.newTab(nil) },
+            zoom: { controller?.zoomSplit(nil) },
+            typeInAll: { controller?.typeInAllSplits(nil) }
+        )).accessory())
+        store.makeTerminalMenu = { controller?.terminalMenu() ?? NSMenu() }
         splitController.willFold = { [paneArea, title] in
             paneArea.rememberPlaces()
             title.rememberPlace()
@@ -76,19 +80,20 @@ final class MainWindowController: NSWindowController {
         titleLeading.constant = splitController.isRail ? 72 : 4
     }
 
-    private static func placeTitle(_ title: NSView, over content: NSView) -> NSLayoutConstraint {
+    private static func placeTitle(
+        _ title: NSView, over content: NSView
+    ) -> (leading: NSLayoutConstraint, trailing: NSLayoutConstraint) {
         title.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(title)
         let leading = title.leadingAnchor.constraint(equalTo: content.leadingAnchor)
+        let trailing = title.trailingAnchor.constraint(equalTo: content.trailingAnchor)
         NSLayoutConstraint.activate([
             leading,
             title.topAnchor.constraint(equalTo: content.topAnchor),
             title.bottomAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor),
-            title.trailingAnchor.constraint(
-                equalTo: content.trailingAnchor, constant: -(TitleButtons.width + PaneAreaView.gap)
-            ),
+            trailing,
         ])
-        return leading
+        return (leading, trailing)
     }
 
     private static func hosting(_ view: some View) -> NSView {
@@ -116,6 +121,7 @@ final class MainWindowController: NSWindowController {
     private func observeTitle() {
         withObservationTracking {
             window?.title = store.title
+            titleTrailing.constant = -(TitleButtons.width(for: store.active.selectedTab) + PaneAreaView.gap)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeTitle() }
         }
@@ -156,6 +162,12 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc func evenOutSplits(_: Any?) { store.active.evenOutSplits() }
+    @objc func zoomSplit(_: Any?) { store.active.toggleZoom() }
+    @objc func typeInAllSplits(_: Any?) { store.active.toggleTypingInAll() }
+    @objc func moveDividerLeft(_: Any?) { paneArea.moveDivider(.left) }
+    @objc func moveDividerRight(_: Any?) { paneArea.moveDivider(.right) }
+    @objc func moveDividerUp(_: Any?) { paneArea.moveDivider(.up) }
+    @objc func moveDividerDown(_: Any?) { paneArea.moveDivider(.down) }
 
     @objc func installAgentHooks(_: Any?) { store.addTab(running: .install) }
 
@@ -224,7 +236,17 @@ extension MainWindowController: NSMenuItemValidation {
             return store.active.focusedPane != nil
         case #selector(focusLeft), #selector(focusRight), #selector(focusUp), #selector(focusDown),
              #selector(evenOutSplits):
-            return (store.active.tree?.paneIDs.count ?? 0) > 1
+            return store.active.selectedTab?.isSplit == true
+        case #selector(zoomSplit):
+            item.state = store.active.selectedTab?.isZoomed == true ? .on : .off
+            return store.active.selectedTab?.isSplit == true
+        case #selector(typeInAllSplits):
+            item.state = store.active.selectedTab?.typesInAll == true ? .on : .off
+            return store.active.selectedTab?.isSplit == true
+        case #selector(moveDividerLeft), #selector(moveDividerRight):
+            return paneArea.canMoveDivider(.left)
+        case #selector(moveDividerUp), #selector(moveDividerDown):
+            return paneArea.canMoveDivider(.up)
         default:
             return canPerformCommand(item) ?? true
         }

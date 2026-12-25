@@ -41,6 +41,8 @@ final class AppSettings {
     var copiesOnSelect: Bool { didSet { save(copiesOnSelect, "copiesOnSelect") } }
     var restoresOutput: Bool { didSet { save(restoresOutput, "restoresOutput") } }
     var notifiesLongCommands: Bool { didSet { save(notifiesLongCommands, "notifiesLongCommands") } }
+    /// Whether other apps are kept from reading the keyboard while this one is in front.
+    var securesKeyboard: Bool { didSet { save(securesKeyboard, "securesKeyboard") } }
     /// Whether ssh tells other computers a terminal type that all of them know.
     var adaptsSSH: Bool { didSet { save(adaptsSSH, "adaptsSSH") } }
 
@@ -92,6 +94,7 @@ final class AppSettings {
         copiesOnSelect = value("copiesOnSelect", false)
         restoresOutput = value("restoresOutput", true)
         notifiesLongCommands = value("notifiesLongCommands", true)
+        securesKeyboard = value("securesKeyboard", false)
         adaptsSSH = value("adaptsSSH", true)
         completesOnTab = value("completesOnTab", true)
         completesWhileTyping = value("completesWhileTyping", true)

@@ -8,6 +8,72 @@ extension MainWindowController {
     @objc func writeCommand(_: Any?) { shell?.startQuestion() }
     @objc func fixLastCommand(_: Any?) { shell?.fixLast() }
 
+    @objc func previousCommand(_: Any?) { pane?.session.perform(.previousPrompt) }
+    @objc func nextCommand(_: Any?) { pane?.session.perform(.nextPrompt) }
+
+    // MARK: - Output
+
+    @objc func copyLastOutput(_: Any?) {
+        guard let output = shell?.lastOutput, !output.isEmpty else { return NSSound.beep() }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(output, forType: .string)
+    }
+
+    @objc func saveOutput(_: Any?) {
+        guard let window, let pane else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = pane.displayTitle.replacing("/", with: "-") + ".txt"
+        panel.message = "Saves everything that this terminal still shows when you scroll up."
+        let text = pane.session.text
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try Data(text.utf8).write(to: url, options: .atomic)
+            } catch {
+                NSAlert(error: error).beginSheetModal(for: window)
+            }
+        }
+    }
+
+    // MARK: - The menu in a terminal
+
+    /// What is useful with the pointer in a terminal, without the shortcuts that the main menu shows.
+    func terminalMenu() -> NSMenu {
+        let menu = NSMenu()
+        let groups: [[(String, Selector)]] = [
+            [("Copy", #selector(NSText.copy(_:))), ("Paste", #selector(NSText.paste)),
+             ("Select All", #selector(NSResponder.selectAll))],
+            [("Copy Last Output", #selector(copyLastOutput)), ("Save Output…", #selector(saveOutput)),
+             ("Find…", #selector(find)), ("Clear", #selector(clearTerminal))],
+            [("Split Right", #selector(splitRight)), ("Split Down", #selector(splitDown)),
+             ("Zoom Split", #selector(zoomSplit))],
+            [("Show Folder in Finder", #selector(showFolder)), ("Copy Folder Path", #selector(copyFolderPath))],
+            [("Close Terminal", #selector(closePane))],
+        ]
+        for group in groups {
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            for (title, action) in group {
+                let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+                if responds(to: action) { item.target = self }
+                menu.addItem(item)
+            }
+        }
+        return menu
+    }
+
+    @objc func showFolder(_: Any?) {
+        if let pane { NSWorkspace.shared.open(URL(filePath: pane.directory, directoryHint: .isDirectory)) }
+    }
+
+    @objc func copyFolderPath(_: Any?) {
+        guard let pane else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(pane.directory, forType: .string)
+    }
+
+    @objc func toggleSecureKeyboard(_: Any?) { store.services.settings.securesKeyboard.toggle() }
+
     // MARK: - Search
 
     @objc func searchCommands(_: Any?) {
@@ -68,8 +134,14 @@ extension MainWindowController {
             return shell?.canAsk == true
         case #selector(fixLastCommand):
             return shell?.canFix == true
-        case #selector(searchHistory), #selector(searchSnippets):
+        case #selector(searchHistory), #selector(searchSnippets), #selector(previousCommand), #selector(nextCommand),
+             #selector(saveOutput), #selector(showFolder), #selector(copyFolderPath):
             return pane != nil
+        case #selector(copyLastOutput):
+            return shell?.last?.record.command.isEmpty == false
+        case #selector(toggleSecureKeyboard):
+            item.state = store.services.settings.securesKeyboard ? .on : .off
+            return true
         case #selector(saveAsSnippet):
             return snippetCommand != nil
         case #selector(searchOutput):

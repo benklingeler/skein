@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notifier: AttentionNotifier?
     private var shortcuts: MenuShortcuts?
     private var settingsController: SettingsWindowController?
+    private lazy var secureKeyboard = SecureKeyboard()
 
     func applicationDidFinishLaunching(_: Notification) {
         Task { await start() }
@@ -73,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = AppSettings(defaults: .standard)
         observe(settings) { NSApp.appearance = settings.appearance.appearance }
         observe(settings) { TerminalEngine.shared.apply(settings) }
+        observe(settings) { [secureKeyboard] in secureKeyboard.isWanted = settings.securesKeyboard }
         let integration = await startIntegration()
         self.integration = integration
         observe(settings) { integration?.apply(settings) }
@@ -125,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.notifier = notifier
         store.onNotification = { [weak notifier] in notifier?.programNotified($0, title: $1, body: $2) }
         store.onNotify = { [weak notifier] in notifier?.notified($0, text: $1) }
+        store.onCommandEnd = { [weak notifier] in notifier?.commandEnded($0, $1) }
         store.onBell = { [weak notifier] in notifier?.bellRang() }
         controller.onActive = { [weak notifier] in notifier?.windowBecameActive() }
     }

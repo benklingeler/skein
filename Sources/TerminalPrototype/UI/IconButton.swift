@@ -6,6 +6,8 @@ struct IconButton: View {
 
     let label: String
     let symbol: String
+    /// Whether what it turns off is on.
+    var isOn = false
     let action: () -> Void
     @State private var isHovered = false
 
@@ -13,9 +15,11 @@ struct IconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13))
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(isOn ? Color.brandText : .brandMuted)
                 .frame(width: Self.side, height: Self.side)
-                .background(Color.brandText.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 6))
+                .background(
+                    Color.brandText.opacity((isOn ? 0.08 : 0) + (isHovered ? 0.08 : 0)), in: .rect(cornerRadius: 6)
+                )
                 .contentShape(.rect)
                 .fades(with: isHovered)
         }

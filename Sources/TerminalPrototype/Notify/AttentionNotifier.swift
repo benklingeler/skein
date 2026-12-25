@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SkeinLink
 
 /// A message about one terminal for Notification Center.
 struct Notice: Equatable {
@@ -65,6 +66,32 @@ final class AttentionNotifier {
         programNotices.insert(pane.id)
         presenter.show(Notice(
             pane: pane.id, title: pane.displayTitle, subtitle: workspaceName(of: pane.id), body: text, playsSound: true
+        ))
+    }
+
+    /// In seconds.
+    static let longCommand = 15
+
+    /// A command ended while the user did something else. Agents tell about themselves.
+    func commandEnded(_ pane: Pane, _ record: CommandRecord) {
+        guard pane.settings.notifiesLongCommands, !store.isWatched(pane), let command = record.command.firstLine,
+              let seconds = record.seconds, seconds >= Double(Self.longCommand),
+              Agent(rawValue: String(command.prefix { $0 != " " })) == nil
+        else { return }
+        askForPermissionOnce()
+        requests.removeValue(forKey: pane.id)?.wait?.cancel()
+        programNotices.insert(pane.id)
+        let time = Duration.seconds(seconds).formatted(
+            .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)
+                .locale(Locale(identifier: "en_US"))
+        )
+        let result = switch record.exitCode {
+        case nil, 0: "Finished"
+        case let code?: "Failed with exit code \(code)"
+        }
+        presenter.show(Notice(
+            pane: pane.id, title: command, subtitle: workspaceName(of: pane.id), body: "\(result) after \(time)",
+            playsSound: false
         ))
     }
 

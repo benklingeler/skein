@@ -13,6 +13,11 @@ final class PaneAreaView: NSView {
     private var dividers: [PaneDividerView] = []
     private let emptyView: NSView
     private var isEmpty = true
+    /// Whether nothing shows through the terminals.
+    var isSolid = true {
+        didSet { for card in cards.values { card.isSolid = isSolid } }
+    }
+
     /// Whether the store changed since the last sync.
     private var isBehind = false
     private(set) var currentLayout = SplitTree.Layout()
@@ -76,6 +81,7 @@ final class PaneAreaView: NSView {
         }
         for pane in panes where cards[pane.id] == nil && openIDs.contains(pane.id) {
             let card = PaneCardView(pane: pane, settings: store.services.settings)
+            card.isSolid = isSolid
             cards[pane.id] = card
             addSubview(card)
         }
@@ -192,6 +198,11 @@ final class PaneAreaView: NSView {
 private final class PaneCardView: NSView {
     var isMarked = false {
         didSet { if isMarked != oldValue { needsDisplay = true } }
+    }
+
+    /// Else only the terminal draws a background, with the opacity from the settings.
+    var isSolid = true {
+        didSet { if isSolid != oldValue { needsDisplay = true } }
     }
 
     private(set) var isVisible = true
@@ -324,7 +335,7 @@ private final class PaneCardView: NSView {
             }
         }
         drawnMark = isMarked
-        layer.backgroundColor = background.cgColor
+        layer.backgroundColor = isSolid ? background.cgColor : nil
         layer.borderWidth = isMarked ? markWidth : 1
         layer.borderColor = (isMarked ? Palette.mutedText : Palette.line).cgColor
     }

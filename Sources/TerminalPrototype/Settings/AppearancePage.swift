@@ -14,6 +14,13 @@ struct AppearancePage: View {
                 }
                 ThemePicker(title: "Light theme", standard: .light, name: $settings.lightTheme)
                 ThemePicker(title: "Dark theme", standard: .dark, name: $settings.darkTheme)
+                LabeledContent("Opacity") {
+                    HStack(spacing: 10) {
+                        Slider(value: opacity, in: range) { Text("Opacity") }.labelsHidden().frame(width: 140)
+                        Text("\(settings.opacity)%")
+                            .monospacedDigit().foregroundStyle(.primary).frame(width: 40, alignment: .trailing)
+                    }
+                }
             }
             Section("Text") {
                 Picker("Font", selection: $settings.fontFamily) {
@@ -38,6 +45,17 @@ struct AppearancePage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var range: ClosedRange<Double> {
+        Double(AppSettings.opacities.lowerBound) ... Double(AppSettings.opacities.upperBound)
+    }
+
+    /// In steps of five percent, without the marks that a slider draws for steps.
+    private var opacity: Binding<Double> {
+        Binding(
+            get: { Double(settings.opacity) }, set: { settings.opacity = Int(($0 / 5).rounded()) * 5 }
+        )
     }
 
     /// The fonts of this Mac whose characters all have the same width. A chosen one that is gone stays in the list.

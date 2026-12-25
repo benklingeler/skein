@@ -31,6 +31,8 @@ final class AppSettings {
     /// The name of a theme, nil for the one of Skein.
     var lightTheme: String? { didSet { save(lightTheme, "lightTheme") } }
     var darkTheme: String? { didSet { save(darkTheme, "darkTheme") } }
+    /// Of the background of the terminals, in percent. The text always stays solid.
+    var opacity: Int { didSet { save(opacity, "opacity") } }
     var cursorShape: CursorShape { didSet { save(cursorShape.rawValue, "cursorShape") } }
     var cursorBlinks: Bool { didSet { save(cursorBlinks, "cursorBlinks") } }
 
@@ -74,6 +76,12 @@ final class AppSettings {
     @ObservationIgnored private let defaults: UserDefaults?
 
     static let fontSizes = 8 ... 32
+    /// With less, text in gray is hard to read over a bright desktop.
+    static let opacities = 60 ... 100
+
+    /// Of the frame and of a terminal, from 0 to 1. The terminal lies on the frame, and together they have the
+    /// opacity from the settings.
+    var layerOpacity: Double { 1 - (1 - Double(opacity) / 100).squareRoot() }
 
     /// Without defaults, nothing is read or kept.
     init(defaults: UserDefaults? = nil) {
@@ -89,6 +97,7 @@ final class AppSettings {
         fontSize = min(max(value("fontSize", 13), Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
         lightTheme = value("lightTheme", nil)
         darkTheme = value("darkTheme", nil)
+        opacity = min(max(value("opacity", 100), Self.opacities.lowerBound), Self.opacities.upperBound)
         cursorShape = choice("cursorShape", .bar)
         cursorBlinks = value("cursorBlinks", false)
         scrollbackMegabytes = value("scrollbackMegabytes", 10)

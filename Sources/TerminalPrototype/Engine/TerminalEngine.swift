@@ -53,6 +53,7 @@ final class TerminalEngine {
         TerminalConfiguration { config in
             if let family = settings.fontFamily { config.withFontFamily(family) }
             config.withFontSize(Float(settings.fontSize))
+            config.withBackgroundOpacity(settings.layerOpacity)
             config.withCursorStyle(settings.cursorShape.style)
             config.withCursorStyleBlink(settings.cursorBlinks)
             config.withCustom("scrollback-limit", "\(settings.scrollbackMegabytes * 1_000_000)")

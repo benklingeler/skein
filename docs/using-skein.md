@@ -120,7 +120,7 @@ Secure Keyboard Entry in the Skein menu keeps other apps from reading what you t
 
 ## Look and keys
 
-The Appearance page of the settings has themes for light and dark, the font, its size and the cursor. On the Shortcuts page, click the keys of a command and type others. Delete takes them away.
+The Appearance page of the settings has themes for light and dark, the opacity, the font, its size and the cursor. With an opacity below 100%, the blurred desktop shows through the window. Text stays solid, and so does the whole window in full screen. On the Shortcuts page, click the keys of a command and type others. Delete takes them away.
 
 ## Closing
 

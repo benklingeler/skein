@@ -5,6 +5,7 @@ final class MainWindowController: NSWindowController {
     let store: WorkspaceStore
     private let paneArea: PaneAreaView
     private let splitController: SidebarSplitController
+    private let backdrop: BackdropController
     private let title = GlidingView()
     private let titleLeading: NSLayoutConstraint
     private let titleTrailing: NSLayoutConstraint
@@ -33,6 +34,7 @@ final class MainWindowController: NSWindowController {
         splitController = SidebarSplitController(
             sidebar: Self.belowToolbar(Self.hosting(SidebarView(store: store))), content: content, defaults: defaults
         )
+        backdrop = BackdropController(content: splitController)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -42,10 +44,9 @@ final class MainWindowController: NSWindowController {
         super.init(window: window)
         controller = self
 
-        window.contentViewController = splitController
+        window.contentViewController = backdrop
         window.setContentSize(NSSize(width: 1180, height: 760))
         window.contentMinSize = NSSize(width: 380, height: 280)
-        window.backgroundColor = Palette.frame
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.toolbarStyle = .unifiedCompact
@@ -76,6 +77,7 @@ final class MainWindowController: NSWindowController {
         window.center()
         window.setFrameAutosaveName(name)
         observeTitle()
+        observeOpacity()
     }
 
     @available(*, unavailable)
@@ -137,6 +139,28 @@ final class MainWindowController: NSWindowController {
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeTitle() }
         }
+    }
+
+    private func observeOpacity() {
+        withObservationTracking {
+            showOpacity()
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeOpacity() }
+        }
+    }
+
+    /// In full screen there is only black behind the window, so it is solid there.
+    private func showOpacity() {
+        let settings = store.services.settings
+        let isSolid = settings.opacity == 100 || isFullScreen
+        window?.isOpaque = isSolid
+        window?.backgroundColor = isSolid ? Palette.frame : .clear
+        backdrop.frameOpacity = isSolid ? nil : settings.layerOpacity
+        paneArea.isSolid = isSolid
+    }
+
+    private var isFullScreen = false {
+        didSet { showOpacity() }
     }
 
     // MARK: - Actions
@@ -335,6 +359,11 @@ extension MainWindowController: NSWindowDelegate {
     }
 
     func windowDidResignKey(_: Notification) { store.isWindowActive = false }
+
+    func windowWillEnterFullScreen(_: Notification) { isFullScreen = true }
+    func windowDidFailToEnterFullScreen(_: NSWindow) { isFullScreen = false }
+    func windowWillExitFullScreen(_: Notification) { isFullScreen = false }
+    func windowDidFailToExitFullScreen(_: NSWindow) { isFullScreen = true }
 
     func windowShouldClose(_: NSWindow) -> Bool {
         if let windows { return windows.shouldClose(self) }

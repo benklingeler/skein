@@ -45,6 +45,8 @@ The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. 
 | narrower | rail with project icons, symbols and numbers | halves below 220 points go on top of each other |
 | too small for all halves | rail | only the focused half |
 
+**Opacity:** 100% unless the user lowers it, down to 60%. Then the desktop shows through the frame and the terminals, always blurred. The frame lets more of it through than the terminals. Text, selections and everything that lies above the window stay solid.
+
 **Over a terminal:** a line of 3 points at the upper edge for progress, in Text at 70%, in Muted while it is paused and in Coral once it failed. A scrollbar that shows while the terminal scrolls or the pointer is on it. The address of a link under the pointer at the lower left. In the sidebar, a line of 2 points shows where a dragged tab or workspace goes.
 
 **Motion:** only when something changed, and short. What changes in its place fades in 0.12 seconds: colors, cards, the terminal of another tab. What changes its place moves there in 0.2 seconds: halves, rows, the title. What follows the pointer or changes while you type or a program runs does so at once: the size of the window, a dragged divider, titles and numbers. The hand waves once when a session starts to wait. Besides the system's spinner and the line of a program that does not know how far it is, nothing in the window moves all the time. The website shows more, but there too every movement means something: the coral line goes to the session that needs you. Reduced motion shows the last state at once.

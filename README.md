@@ -41,6 +41,9 @@ Tabs open in the current workspace.
 | Cmd+W | Close the terminal |
 | Cmd+D, Shift+Cmd+D | Split right, split down |
 | Opt+Cmd+arrows | Move between the halves of a split |
+| Opt+Left, Opt+Right | Move by word |
+| Cmd+Left, Cmd+Right | Start, end of the line |
+| Opt+Backspace, Cmd+Backspace | Delete the word, the line up to the cursor |
 | Cmd+K | Clear |
 | Cmd+Plus, Cmd+Minus, Cmd+0 | Font size |
 | Ctrl+Cmd+S | Fold the sidebar into a narrow rail, or unfold it |

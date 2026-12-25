@@ -7,7 +7,7 @@ import IOSurface
 /// One pane of a real workspace store in its own off-screen window, driven with key events.
 final class PaneHarness {
     enum Key {
-        case `return`, endOfInput, escape
+        case `return`, endOfInput, escape, backspace, left, right
     }
 
     struct Timeout: Error, CustomStringConvertible {
@@ -87,6 +87,16 @@ final class PaneHarness {
 
     var hasExited: Bool { store.active.panes.isEmpty }
 
+    /// Until the shell reads single keys, the terminal itself edits the line and knows only a few of them.
+    var isEditingLine: Bool {
+        guard let device = pane.session.device else { return false }
+        let file = open(device, O_RDONLY | O_NOCTTY | O_NONBLOCK)
+        guard file >= 0 else { return false }
+        defer { Darwin.close(file) }
+        var settings = termios()
+        return tcgetattr(file, &settings) == 0 && settings.c_lflag & tcflag_t(ICANON) == 0
+    }
+
     func forgetTitles() {
         titles = []
     }
@@ -148,11 +158,15 @@ final class PaneHarness {
         }
     }
 
-    func press(_ key: Key) {
+    func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags = []) {
+        let arrow = modifiers.union([.function, .numericPad])
         switch key {
-        case .return: send("\r", plain: "\r", keyCode: 36, modifiers: [])
+        case .return: send("\r", plain: "\r", keyCode: 36, modifiers: modifiers)
         case .endOfInput: send("\u{4}", plain: "d", keyCode: 2, modifiers: .control)
-        case .escape: send("\u{1B}", plain: "\u{1B}", keyCode: 53, modifiers: [])
+        case .escape: send("\u{1B}", plain: "\u{1B}", keyCode: 53, modifiers: modifiers)
+        case .backspace: send("\u{7F}", plain: "\u{7F}", keyCode: 51, modifiers: modifiers)
+        case .left: send("\u{F702}", plain: "\u{F702}", keyCode: 123, modifiers: arrow)
+        case .right: send("\u{F703}", plain: "\u{F703}", keyCode: 124, modifiers: arrow)
         }
     }
 

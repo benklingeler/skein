@@ -77,6 +77,31 @@ struct TerminalSessionTests {
         #expect(try await harness.output(of: "print -r -- '@[]{}|\\~€üöäßÜzy'") == "@[]{}|\\~€üöäßÜzy")
     }
 
+    /// Builds a command out of order, which only works when every key moves or deletes as on the rest of the Mac.
+    @Test func theMacKeysMoveByWordAndLine() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        try await harness.wait { harness.isEditingLine }
+        harness.type("not this")
+        harness.press(.backspace, .command)
+        harness.type("two > out")
+        harness.press(.left, .command)
+        harness.type("print -r -- one ")
+        harness.press(.right, .command)
+        harness.type("; touch done")
+        harness.press(.left, .option)
+        harness.type("un")
+        harness.press(.right, .option)
+        harness.type("2 wrong")
+        harness.press(.backspace, .option)
+        harness.press(.return)
+        try await harness.wait { harness.finishedCommands == 1 }
+        let files = try FileManager.default.contentsOfDirectory(atPath: harness.folder.path)
+        #expect(files.contains("undone2"), "\(files)")
+        #expect(!files.contains("wrong"))
+        #expect(try String(contentsOf: harness.folder.appending(path: "out"), encoding: .utf8) == "one two\n")
+    }
+
     @Test func pastedTextArrivesUnchanged() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

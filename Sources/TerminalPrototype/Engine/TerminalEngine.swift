@@ -6,6 +6,7 @@ enum TerminalEngine {
         configuration: TerminalConfiguration { config in
             // Ghostty's default shortcuts would swallow the app's own menu shortcuts.
             config.withCustom("keybind", "clear")
+            for binding in lineEditing { config.withCustom("keybind", binding) }
             config.withFontSize(13)
             config.withCursorStyle(.block)
             config.withCursorStyleBlink(false)
@@ -16,6 +17,12 @@ enum TerminalEngine {
         },
         theme: TerminalTheme(light: light, dark: dark)
     )
+
+    /// The Mac's keys for moving by word and line, as Ghostty has them. Shells know only the characters they send.
+    private static let lineEditing = [
+        "alt+arrow_left=esc:b", "alt+arrow_right=esc:f",
+        "super+arrow_left=text:\\x01", "super+arrow_right=text:\\x05", "super+backspace=text:\\x15",
+    ]
 
     private static let light = theme(
         background: Palette.lightBackground, foreground: "1B1F22", cursor: "1B1F22", selection: "D3DAE0",

@@ -141,6 +141,34 @@
     </div>
   </section>
 
+  <section class="typing page">
+    <div class="typed">
+      <div class="sheet">
+        <p><code><i>❯</i> git ch<span class="cursor"></span></code></p>
+        <picture>
+          <source srcset="images/completions-narrow-dark.png" media="(max-width: 760px) and (prefers-color-scheme: dark)">
+          <source srcset="images/completions-narrow-light.png" media="(max-width: 760px)">
+          <source srcset="images/completions-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="images/completions-light.png" width="441" height="130" loading="lazy"
+            alt="A menu under the line lists checkout, cherry, cherry-pick, check-attr and check-ignore, each with what it does">
+        </picture>
+      </div>
+      <div class="sheet">
+        <p><code><i>❯</i> du -ah | sort -rh | head -5<span class="cursor"></span></code></p>
+        <picture>
+          <source srcset="images/answer-dark.png" media="(prefers-color-scheme: dark)">
+          <img class="answer" src="images/answer-light.png" width="350" height="30" loading="lazy"
+            alt="A hint under the command says: Lists the five largest files and folders, the largest first.">
+        </picture>
+      </div>
+    </div>
+    <div class="text">
+      <h2>Your shell knows more than you type.</h2>
+      <p>Tab shows what your own zsh can complete, with the meaning of each option. Earlier commands show in gray while you type.</p>
+      <p>If you do not know the command, type <code class="path"># what takes the most space here</code> and press Tab. An agent on your Mac, such as Claude, writes it. You read it, and Return runs it.</p>
+    </div>
+  </section>
+
   <section class="sizes page">
     <div class="text">
       <h2>Small windows keep the overview.</h2>
@@ -184,7 +212,9 @@
         <tr><th scope="row"><kbd>⌘N</kbd></th><td>New workspace</td></tr>
         <tr><th scope="row"><kbd>⌘D</kbd></th><td>Split right</td></tr>
         <tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>Split down</td></tr>
-        <tr><th scope="row"><kbd>⌘F</kbd></th><td>Find in the terminal</td></tr>
+        <tr><th scope="row"><kbd>⇧⌘P</kbd></th><td>Search commands and terminals</td></tr>
+        <tr><th scope="row"><kbd>⇧⌘H</kbd></th><td>Search the history</td></tr>
+        <tr><th scope="row"><kbd>⇧⌘F</kbd></th><td>Find in all terminals</td></tr>
         <tr><th scope="row"><kbd>⌃⌘S</kbd></th><td>Fold the sidebar</td></tr>
       </table>
     </div>
@@ -203,7 +233,11 @@
       </div>
       <div>
         <dt>What survives a restart?</dt>
-        <dd>Tabs, splits, folders and Claude sessions. A session continues with <code>claude --resume</code> once you open its tab. Other programs and the scrollback are gone.</dd>
+        <dd>Tabs, splits, folders, Claude sessions and the last 2,000 lines of output. A session continues with <code>claude --resume</code> once you open its tab. Other programs are not started again.</dd>
+      </div>
+      <div>
+        <dt>What leaves my Mac?</dt>
+        <dd>Skein itself sends nothing. Completions come from your shell. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
       </div>
       <div>
         <dt>Can I close something by accident?</dt>

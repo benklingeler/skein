@@ -27,6 +27,7 @@
   --coral-text: #c4341d;
   --edge: #c9ced2;
   --sheet: #ffffff;
+  --terminal: #ffffff;
   --shot: url("images/window-light.avif");
   /* The sidebar and its selected row in the pictures of the window */
   --sidebar: #edeff1;
@@ -49,6 +50,7 @@
     --coral-text: #ff6a52;
     --edge: #3a424a;
     --sheet: #2e343a;
+    --terminal: #14171a;
     --shot: url("images/window-dark.avif");
     --sidebar: #202327;
     --selected: #2f3439;
@@ -318,7 +320,7 @@ h1 span { display: block; white-space: nowrap; }
   height: auto;
   border-radius: 14px;
   outline: 1px solid var(--edge);
-  /* The one thing in Skein that lies above the window, so the one thing with a shadow. */
+  /* In Skein, only what lies above the window has a shadow. */
   box-shadow: 0 10px 34px rgb(0 0 0 / 0.2);
 }
 /* On the row of pnpm dev */
@@ -336,6 +338,46 @@ h1 span { display: block; white-space: nowrap; }
 .hover:not(.before) .card { transition: opacity 0.18s 1.35s; }
 .hover.before .pointer { translate: 110px 190px; }
 .hover.before .card { opacity: 0; }
+
+/* The line of the shell. The pictures and the text around them have the size of the app, times --pt. */
+.typing {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(40px, 7vw, 120px);
+  padding-top: var(--between);
+}
+.typed { container-type: inline-size; }
+.sheet {
+  --pt: min(1.4px, 100cqw / 498);
+  /* The hint begins left of the line, so there is more room on that side. */
+  padding: calc(16 * var(--pt)) calc(16 * var(--pt)) calc(16 * var(--pt)) calc(28 * var(--pt));
+  border-radius: 12px;
+  outline: 1px solid var(--edge);
+  background: var(--terminal);
+}
+.sheet + .sheet { margin-top: 16px; }
+.sheet p { font-size: calc(13 * var(--pt)); line-height: 1.3; }
+.sheet code { font-size: inherit; }
+.sheet i { color: var(--muted); font-style: normal; }
+.cursor {
+  display: inline-block;
+  width: 1px;
+  height: 1.3em;
+  margin-left: 1px;
+  background: currentColor;
+  vertical-align: bottom;
+}
+/* The words in the menu stand right under the one that is typed, 35 points from the edge of the menu. */
+.sheet img {
+  width: calc(441 * var(--pt));
+  height: auto;
+  margin: calc(4 * var(--pt)) 0 0 calc((6 * 7.8 - 35) * var(--pt));
+  border-radius: calc(8 * var(--pt));
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
+/* The hint stands under the start of the line, 33 points from its edge. */
+.sheet img.answer { width: calc(350 * var(--pt)); margin-left: calc((2 * 7.8 - 33) * var(--pt)); }
 
 /* Window sizes */
 .sizes { padding-top: var(--between); }
@@ -459,8 +501,12 @@ footer a { white-space: nowrap; }
   .states li > div { padding-right: var(--gutter); }
   .trace { grid-column: 1 / -1; width: calc(100% + var(--gutter)); margin-left: calc(-1 * var(--gutter)); height: 64px; }
   [data-trace="waiting"] .trace { margin-top: 10px; }
-  .away, .usage, .commands, .details, .install .page { grid-template-columns: minmax(0, 1fr); }
-  .away .text { order: -1; }
+  .away, .usage, .typing, .commands, .details, .install .page { grid-template-columns: minmax(0, 1fr); }
+  .away .text, .typing .text { order: -1; }
+  /* The menu needs the whole width to be readable. */
+  .typed { margin-inline: calc(8px - var(--gutter)); }
+  .sheet { --pt: min(1.4px, 100cqw / 386); }
+  .sheet img:not(.answer) { width: calc(330 * var(--pt)); }
   .sizes .text { display: block; }
   .sizes p { margin-top: 1.25rem; }
   .hover { justify-self: stretch; }

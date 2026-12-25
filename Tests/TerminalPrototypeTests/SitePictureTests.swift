@@ -52,6 +52,27 @@ struct SitePictureTests {
         }
     }
 
+    /// What Skein shows under the line for "git ch", with the words of zsh, and for a command that an agent wrote.
+    @Test(.enabled(if: folder != nil), arguments: themes)
+    func theHelpUnderTheLineIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        let completions = [
+            ("checkout", "checkout branch or paths to working tree"), ("cherry", "find commits not merged upstream"),
+            ("cherry-pick", "apply changes introduced by some existing commits"),
+            ("check-attr", "display gitattributes information"), ("check-ignore", "debug gitignore / exclude files"),
+        ].map { Completion(text: $0.0, label: $0.0, note: $0.1, kind: .command, end: " ", before: 2, after: 0) }
+        // The narrow one is for phones.
+        for (name, width) in [("completions", CompletionList.width(for: completions)), ("completions-narrow", 330)] {
+            let list = CompletionList(completions: completions, selected: 0, width: width, accept: { _ in })
+            try await saveCard(
+                list.frame(width: list.size.width, height: list.size.height), in: appearance, "\(name)-\(theme).png"
+            )
+        }
+        let hint = QuestionHint(state: .answered("Lists the five largest files and folders, the largest first."))
+        try await saveCard(hint, in: appearance, "answer-\(theme).png")
+    }
+
     /// What happens in the sidebar after the first picture. One session needs you in each.
     private static let scenes: [([Pane]) -> Void] = [
         { panes in

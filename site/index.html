@@ -26,7 +26,7 @@
 
 <!-- Status icons: Solar Bold by 480 Design, CC BY 4.0. The same paths as in Sources/TerminalPrototype/Brand/SolarIcon.swift. -->
 <svg width="0" height="0" hidden>
-  <symbol id="working" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v4"/><path d="M18.36 5.64l-2.83 2.83" opacity=".88"/><path d="M21 12h-4" opacity=".76"/><path d="M18.36 18.36l-2.83-2.83" opacity=".64"/><path d="M12 21v-4" opacity=".52"/><path d="M5.64 18.36l2.83-2.83" opacity=".42"/><path d="M3 12h4" opacity=".32"/><path d="M5.64 5.64l2.83 2.83" opacity=".24"/></g></symbol>
+  <symbol id="working" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v4"/><path d="M5.64 5.64l2.83 2.83" opacity=".88"/><path d="M3 12h4" opacity=".76"/><path d="M5.64 18.36l2.83-2.83" opacity=".64"/><path d="M12 21v-4" opacity=".52"/><path d="M18.36 18.36l-2.83-2.83" opacity=".42"/><path d="M21 12h-4" opacity=".32"/><path d="M18.36 5.64l-2.83 2.83" opacity=".24"/></g></symbol>
   <symbol id="hand" viewBox="0 0 24 24"><path d="M13.9454 2.71873C14.672 2.71573 15.0865 3.21056 15.085 3.62791L15.0528 11.1494C15.0515 11.5631 15.3851 11.9003 15.7989 11.9023C16.2127 11.9039 16.5507 11.5691 16.5528 11.1553L16.5674 7.81248C16.5696 7.38766 16.998 6.88307 17.7276 6.87987C18.4545 6.87686 18.869 7.37257 18.8672 7.79002L18.835 15.3105C18.8208 18.504 15.8296 21.2649 11.9522 21.2822C8.07713 21.2992 5.12045 18.57 5.13383 15.3838L5.15532 10.3701C5.15716 9.94517 5.5866 9.44069 6.31645 9.43748C7.04324 9.43458 7.4579 9.92925 7.4561 10.3467L7.44145 13.6894C7.44007 14.1033 7.77456 14.4406 8.18852 14.4424C8.60218 14.4437 8.93942 14.109 8.94145 13.6953L8.97758 5.33983C8.97943 4.91497 9.40812 4.40961 10.1377 4.40623C10.8647 4.40323 11.2792 4.89894 11.2774 5.31639L11.2559 10.3301C11.2544 10.744 11.5889 11.0812 12.003 11.083C12.4166 11.0844 12.7537 10.7505 12.7559 10.3369L12.7852 3.65135C12.7872 3.2265 13.2157 2.72202 13.9454 2.71873Z"/></symbol>
   <symbol id="danger" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5.31171 10.7615C8.23007 5.58716 9.68925 3 12 3C14.3107 3 15.7699 5.58716 18.6883 10.7615L19.0519 11.4063C21.4771 15.7061 22.6897 17.856 21.5937 19.428C20.4978 21 17.7864 21 12.3637 21H11.6363C6.21356 21 3.50217 21 2.40626 19.428C1.31034 17.856 2.52291 15.7061 4.94805 11.4063L5.31171 10.7615ZM12 7.25C12.4142 7.25 12.75 7.58579 12.75 8V13C12.75 13.4142 12.4142 13.75 12 13.75C11.5858 13.75 11.25 13.4142 11.25 13V8C11.25 7.58579 11.5858 7.25 12 7.25ZM12 17C12.5523 17 13 16.5523 13 16C13 15.4477 12.5523 15 12 15C11.4477 15 11 15.4477 11 16C11 16.5523 11.4477 17 12 17Z"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z"/></symbol>
@@ -58,12 +58,16 @@
     </div>
     <div class="field" id="field">
       <svg class="lines" aria-hidden="true"></svg>
-      <picture>
-        <source srcset="images/window-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="window" src="images/window-light.png" width="1180" height="690" fetchpriority="high"
-          alt="The Skein window. The sidebar lists eleven terminals in three workspaces. One of them, Remove old flags, is marked in coral and asks: Allow Bash?">
-      </picture>
+      <div class="frame">
+        <picture>
+          <source srcset="images/window-dark.avif" type="image/avif" media="(prefers-color-scheme: dark)">
+          <source srcset="images/window-light.avif" type="image/avif">
+          <img class="window" src="images/window-light.png" width="1180" height="690" fetchpriority="high"
+            alt="The Skein window. The sidebar lists eleven terminals in three workspaces. One of them, Remove old flags, is marked in coral and asks: Allow Bash?">
+        </picture>
+      </div>
     </div>
+    <div class="page"><button class="motion" type="button" id="motion" hidden>Pause motion</button></div>
   </section>
 
   <section class="states" id="states">
@@ -127,12 +131,13 @@
       <p>Rest it on a workspace for the sum of everything in it. Skein reads the numbers only while the card is open.</p>
     </div>
     <div class="hover">
-      <div class="crop" role="img" aria-label="The top of the sidebar with the workspace Storefront"></div>
+      <div class="crop" role="img" aria-label="The top of the sidebar with the workspace Storefront, and the pointer on the terminal pnpm dev"></div>
       <picture>
         <source srcset="images/card-dark.png" media="(prefers-color-scheme: dark)">
         <img class="card" src="images/card-light.png" width="300" height="204"
           alt="A card for the terminal pnpm dev: less than 1% CPU, 31 MB of memory, the programs vite, esbuild and zsh, and the open port localhost:5173">
       </picture>
+      <svg class="pointer" viewBox="0 0 17 25" aria-hidden="true"><path d="M1.5 1.5v18.2l4.3-4.1 2.8 6.6 3.3-1.4-2.8-6.4h6z"/></svg>
     </div>
   </section>
 
@@ -141,22 +146,23 @@
       <h2>Small windows keep the overview.</h2>
       <p>Below 820 points the sidebar folds into symbols and numbers. When the halves of a split get too narrow, they go on top of each other.</p>
     </div>
-    <div class="windows">
-      <picture>
-        <source srcset="images/rail-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="window" src="images/rail-light.png" width="816" height="660" loading="lazy" alt="A medium window: the sidebar is a narrow rail and the split is side by side">
-      </picture>
-      <picture>
-        <source srcset="images/stacked-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="window" src="images/stacked-light.png" width="480" height="660" loading="lazy" alt="A narrow window: the halves of the split are on top of each other">
-      </picture>
+    <div class="stage" id="stage">
+      <div class="frame">
+        <picture>
+          <source srcset="images/width-780-dark.avif" media="(prefers-color-scheme: dark)">
+          <img src="images/width-780-light.avif" width="780" height="600" loading="lazy"
+            alt="The Skein window at different widths. Below 820 points the sidebar is a narrow rail. In a narrow window the halves of the split are on top of each other.">
+        </picture>
+      </div>
+      <div class="grip" role="slider" tabindex="0" aria-label="Width of the window" hidden></div>
     </div>
+    <p class="width" id="width" hidden><output></output> Drag the right edge of the window.</p>
   </section>
 
   <section class="commands page" id="commands">
     <div>
       <h2>Open it from anywhere.</h2>
-      <p>Run <code class="path">build/Skein.app/<wbr>Contents/<wbr>MacOS/sk install</code> once, and <code>sk</code> works in every terminal on your Mac. It starts Skein if it has to.</p>
+      <p>Choose Install sk and Agent Hooks in the Skein menu once, and <code>sk</code> works in every terminal on your Mac. It starts Skein if it has to.</p>
       <table>
         <caption class="hidden">The sk command</caption>
         <tr><th scope="row"><code>sk</code></th><td>New tab in this folder</td></tr>
@@ -178,6 +184,7 @@
         <tr><th scope="row"><kbd>⌘N</kbd></th><td>New workspace</td></tr>
         <tr><th scope="row"><kbd>⌘D</kbd></th><td>Split right</td></tr>
         <tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>Split down</td></tr>
+        <tr><th scope="row"><kbd>⌘F</kbd></th><td>Find in the terminal</td></tr>
         <tr><th scope="row"><kbd>⌃⌘S</kbd></th><td>Fold the sidebar</td></tr>
       </table>
     </div>
@@ -188,7 +195,7 @@
     <dl>
       <div>
         <dt>Does it change my Claude settings?</dt>
-        <dd>Only if you run <code>sk install</code>, which adds a plugin, and <code>sk uninstall</code> takes it out again. Without it, Skein hands its hooks to <code>claude</code> when you start it in a pane. Your own hooks still run.</dd>
+        <dd>Only if you install the hooks, from the menu or with <code>sk install</code>. That adds a plugin, and <code>sk uninstall</code> takes it out again. Without it, Skein hands its hooks to <code>claude</code> when you start it in a pane. Your own hooks still run.</dd>
       </div>
       <div>
         <dt>Where do the hooks report to?</dt>

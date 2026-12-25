@@ -3,6 +3,7 @@ import CoreImage
 import IOSurface
 import SwiftUI
 import Testing
+import UniformTypeIdentifiers
 @testable import TerminalPrototype
 
 /// Draws the pictures of the website from the real window, in light and dark:
@@ -13,7 +14,9 @@ struct SitePictureTests {
     private nonisolated static let folder = ProcessInfo.processInfo.environment["SITE_PICTURES"]
     private static let session = "6F0B3C1E-6E0D-4B7A-9C55-3D1B5F0A7E11"
 
-    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    private nonisolated static let themes = ProcessInfo.processInfo.environment["SITE_THEME"].map { [$0] } ?? ["light", "dark"]
+
+    @Test(.enabled(if: folder != nil), arguments: themes)
     func windowIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         unsetenv("NO_COLOR")
@@ -34,13 +37,42 @@ struct SitePictureTests {
         try await Task.sleep(for: .seconds(3))
         Self.stage(store.panes)
 
-        try await save(window, "window-\(theme)")
-        try await saveCard(TerminalCard(pane: store.panes[1]), in: window.appearance, "card-\(theme)")
-        for (name, width, height) in [("rail", 816, 660), ("stacked", 480, 660)] {
-            window.setContentSize(NSSize(width: width, height: height))
+        try await save(window, "window-\(theme).png")
+        try await save(window, "window-\(theme).avif")
+        try await saveCard(TerminalCard(pane: store.panes[1]), in: window.appearance, "card-\(theme).png")
+        for (index, scene) in Self.scenes.enumerated() {
+            scene(store.panes)
             try await Task.sleep(for: .seconds(1))
-            try await save(window, "\(name)-\(theme)")
+            try await save(window, "scene-\(index + 2)-\(theme).avif", width: 232)
         }
+        Self.stage(store.panes)
+        for width in stride(from: 380, through: 1180, by: 50) {
+            window.setContentSize(NSSize(width: width, height: 600))
+            try await save(window, "width-\(width)-\(theme).avif", quality: 0.5)
+        }
+    }
+
+    /// What happens in the sidebar after the first picture. One session needs you in each.
+    private static let scenes: [([Pane]) -> Void] = [
+        { panes in
+            send("PostToolUse", to: panes[5]) { $0.toolName = "Bash" }
+            panes[4].noteChanged(to: "Migrating invoices, 6 of 12")
+            send("PreToolUse", to: panes[8]) { $0.toolName = "AskUserQuestion" }
+        },
+        { panes in
+            send("PostToolUse", to: panes[8]) { $0.toolName = "AskUserQuestion" }
+            panes[4].noteChanged(to: "Migrating invoices, 9 of 12")
+            send("Stop", to: panes[5])
+            send("StopFailure", to: panes[3]) { $0.error = "rate_limit" }
+        },
+    ]
+
+    private static func send(
+        _ name: String, to pane: Pane, minutes: Double = 0, _ change: (inout HookEvent) -> Void = { _ in }
+    ) {
+        var event = HookEvent(name: name, sessionID: "s")
+        change(&event)
+        pane.received(event, isWatched: false, now: .now.addingTimeInterval(-60 * minutes - 5))
     }
 
     // MARK: - The made-up projects
@@ -104,9 +136,7 @@ struct SitePictureTests {
     /// Eleven terminals like the eleven lines of the icon, and the one in the middle needs you.
     private static func stage(_ panes: [Pane]) {
         func send(_ name: String, to index: Int, minutes: Double = 0, _ change: (inout HookEvent) -> Void = { _ in }) {
-            var event = HookEvent(name: name, sessionID: "s")
-            change(&event)
-            panes[index].received(event, isWatched: false, now: .now.addingTimeInterval(-60 * minutes - 5))
+            Self.send(name, to: panes[index], minutes: minutes, change)
         }
         func title(_ index: Int, _ text: String) { panes[index].titleChanged(to: text) }
 
@@ -217,15 +247,23 @@ struct SitePictureTests {
         window.close()
     }
 
-    private func save(_ window: NSWindow, _ name: String) async throws {
+    /// The end of the name says the format. A width, in points, cuts the picture off on the right.
+    private func save(_ window: NSWindow, _ name: String, width: CGFloat? = nil, quality: Double = 0.7) async throws {
         try await Task.sleep(for: .milliseconds(500))
         let view = try #require(window.contentView?.superview)
         let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: picture)
         drawTerminals(of: view, onto: picture)
-        let folder = try #require(Self.folder)
-        try picture.representation(using: .png, properties: [:])?
-            .write(to: URL(filePath: folder).appending(path: "\(name).png"))
+        let file = URL(filePath: try #require(Self.folder)).appending(path: name)
+        var image = try #require(picture.cgImage)
+        if let width {
+            let pixels = width * CGFloat(image.width) / view.bounds.width
+            image = try #require(image.cropping(to: CGRect(x: 0, y: 0, width: pixels, height: CGFloat(image.height))))
+        }
+        let type = try #require(UTType(filenameExtension: file.pathExtension)).identifier as CFString
+        let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, type, 1, nil))
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
     }
 
     /// Ghostty draws with the GPU, which the picture of the window leaves out.

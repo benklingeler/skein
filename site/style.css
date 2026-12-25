@@ -27,7 +27,10 @@
   --coral-text: #c4341d;
   --edge: #c9ced2;
   --sheet: #ffffff;
-  --shot: url("images/window-light.png");
+  --shot: url("images/window-light.avif");
+  /* The sidebar and its selected row in the pictures of the window */
+  --sidebar: #edeff1;
+  --selected: #ffffff;
 
   --gutter: clamp(20px, 4.5vw, 72px);
   --between: clamp(96px, 13vw, 200px);
@@ -46,11 +49,14 @@
     --coral-text: #ff6a52;
     --edge: #3a424a;
     --sheet: #2e343a;
-    --shot: url("images/window-dark.png");
+    --shot: url("images/window-dark.avif");
+    --sidebar: #202327;
+    --selected: #2f3439;
   }
 }
 
 * { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
 
 html {
   scroll-behavior: smooth;
@@ -159,19 +165,56 @@ h1 span { display: block; white-space: nowrap; }
   overflow: clip;
 }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lines path { fill: var(--ink); }
+.lines path { fill: var(--ink); transition: fill 0.5s; }
 .lines path.needed { fill: var(--coral); }
-.window {
-  height: auto;
+.frame {
+  position: relative;
+  overflow: clip;
   border-radius: 12px;
   outline: 1px solid var(--edge);
 }
-.field .window {
-  position: relative;
+.field .frame {
   width: min(1180px, 71vw);
   margin-left: auto;
   margin-right: max(var(--gutter), calc((100vw - 1480px) / 2 + var(--gutter)));
 }
+.window { width: 100%; height: auto; }
+
+/* The later states of the sidebar, which is 232 of the 1180 points of the window. */
+.scenes img {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% * 232 / 1180);
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.scenes .shown { opacity: 1; }
+/* Covers the spinner of the picture. */
+.spinner {
+  position: absolute;
+  width: calc(100% * 14 / 1180);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: var(--sidebar);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.spinner.selected { background: var(--selected); }
+.spinner svg { width: 100%; height: 100%; opacity: 0.4; }
+.spinner svg, [data-trace="working"] .glyph { animation: turn 0.9s steps(8) infinite; }
+@keyframes turn { to { rotate: 360deg; } }
+
+.motion, .motion:hover {
+  display: block;
+  margin: 16px 0 0 auto;
+  padding: 6px 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 1rem;
+}
+.motion:hover { color: var(--ink); text-decoration: underline; }
 
 /* States */
 .states { padding-top: var(--between); }
@@ -240,6 +283,8 @@ h1 span { display: block; white-space: nowrap; }
   background: var(--sheet);
   font: 400 0.875rem/1.35 system-ui, sans-serif;
 }
+.dock:not(.before) .notice { transition: translate 0.55s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.25s; transition-delay: 0.3s; }
+.dock.before .notice { translate: 45% 0; opacity: 0; }
 .notice figcaption { min-width: 0; }
 .notice strong, .notice span { display: block; }
 .notice strong { font-weight: 600; }
@@ -275,6 +320,21 @@ h1 span { display: block; white-space: nowrap; }
   /* The one thing in Skein that lies above the window, so the one thing with a shadow. */
   box-shadow: 0 10px 34px rgb(0 0 0 / 0.2);
 }
+/* On the row of pnpm dev */
+.pointer {
+  position: absolute;
+  left: 27%;
+  top: 60.5%;
+  width: 17px;
+  height: 25px;
+  fill: #000;
+  stroke: #fff;
+  stroke-width: 1.4;
+}
+.hover:not(.before) .pointer { transition: translate 1s cubic-bezier(0.3, 0, 0.15, 1); }
+.hover:not(.before) .card { transition: opacity 0.18s 1.35s; }
+.hover.before .pointer { translate: 110px 190px; }
+.hover.before .card { opacity: 0; }
 
 /* Window sizes */
 .sizes { padding-top: var(--between); }
@@ -287,14 +347,38 @@ h1 span { display: block; white-space: nowrap; }
 }
 .sizes h2 { max-width: 12em; }
 .sizes p { flex: 0 1 29rem; margin-top: 0; }
-.windows {
-  display: grid;
-  grid-template-columns: 816fr 480fr;
-  align-items: end;
-  gap: clamp(16px, 2.4vw, 36px);
+/* As wide as the widest window, with room for the grip. */
+.stage {
+  --widest: 1180;
+  position: relative;
+  width: min(1180px, 100% - 28px);
+  aspect-ratio: var(--widest) / 600;
   margin-top: clamp(36px, 4.5vw, 64px);
 }
-.windows .window { width: 100%; }
+.stage .frame { width: calc(100% * 780 / var(--widest)); height: 100%; }
+.stage img { width: 100%; height: 100%; }
+.stage.resizable picture + picture img { position: absolute; inset: 0; opacity: 0; }
+.stage.resizable img.shown { opacity: 1; }
+.grip {
+  position: absolute;
+  top: 0;
+  width: 28px;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.grip::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 26px);
+  left: 11px;
+  width: 6px;
+  height: 52px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.sizes .width { margin-top: 16px; color: var(--muted); }
+.width output { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* Commands and keys */
 .commands {
@@ -361,7 +445,7 @@ footer a { white-space: nowrap; }
   h1 { font-size: 14.2vw; }
   h1 span { white-space: normal; }
   /* The sidebar at a readable size; the rest of the window runs off the page. */
-  .field .window { width: 940px; max-width: none; margin-left: 27vw; margin-right: 0; }
+  .field .frame { width: 940px; margin-left: 27vw; margin-right: 0; }
   .states ul { padding-left: var(--gutter); }
   .states li {
     grid-template-columns: 30px minmax(0, 1fr);
@@ -379,8 +463,7 @@ footer a { white-space: nowrap; }
   .sizes .text { display: block; }
   .sizes p { margin-top: 1.25rem; }
   .hover { justify-self: stretch; }
-  .windows { grid-template-columns: minmax(0, 1fr); }
-  .windows picture:first-child .window { display: none; }
+  .stage { --widest: 880; }
   .badge { min-width: 48px; height: 48px; font-size: 1.6rem; line-height: 48px; }
   th, td { display: block; width: auto; }
   td { border-top: 0; padding-top: 0; color: var(--muted); }
@@ -391,6 +474,11 @@ footer a { white-space: nowrap; }
   .keys tr:last-child > th { border-bottom: 1px solid var(--rule); }
 }
 
+/* Set by the script for "Pause motion" and for reduced motion. */
+.still *, .still *::before { animation: none !important; transition: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .spinner { display: none; }
+  .glyph { animation: none !important; }
 }

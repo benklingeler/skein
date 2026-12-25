@@ -126,17 +126,17 @@ struct WorkspaceStoreTests {
         store.open(store.workspaces[1])
         store.focus(store.panes[0])
         let panes = store.panes
-        #expect(store.nextWaitingPane == nil)
+        #expect(store.nextWaiting()?.pane == nil)
         for index in [0, 1, 2] {
             panes[index].received(HookEvent(name: "PermissionRequest", sessionID: "s", toolName: "Bash"), isWatched: false)
         }
-        #expect(store.nextWaitingPane === panes[1])
+        #expect(store.nextWaiting()?.pane === panes[1])
         store.focus(panes[1])
-        #expect(store.nextWaitingPane === panes[2])
+        #expect(store.nextWaiting()?.pane === panes[2])
         store.focus(panes[2])
-        #expect(store.nextWaitingPane === panes[0])
+        #expect(store.nextWaiting()?.pane === panes[0])
         panes[0].received(HookEvent(name: "Stop", sessionID: "s"), isWatched: true)
-        #expect(store.nextWaitingPane === panes[1])
+        #expect(store.nextWaiting()?.pane === panes[1])
     }
 
     @Test func onlySessionsWithAPromptAreContinued() throws {

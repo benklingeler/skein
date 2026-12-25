@@ -9,10 +9,18 @@ final class MainWindowController: NSWindowController {
     private let titleLeading: NSLayoutConstraint
     private let titleTrailing: NSLayoutConstraint
     let quickSearch = QuickSearchPanel()
+    /// Under which macOS keeps the place of the window.
+    let name: String
+    /// All windows of the app, or nil for one that stands alone.
+    private(set) weak var windows: AppWindows?
     var onActive: (() -> Void)?
 
-    init(store: WorkspaceStore, defaults: UserDefaults = .standard) {
+    init(
+        store: WorkspaceStore, name: String = "main", windows: AppWindows? = nil, defaults: UserDefaults = .standard
+    ) {
         self.store = store
+        self.name = name
+        self.windows = windows
         weak var controller: MainWindowController?
         paneArea = PaneAreaView(
             store: store, onNewPane: { controller?.newTab(nil) }, onOpenFile: { controller?.openFile(nil) }
@@ -42,6 +50,8 @@ final class MainWindowController: NSWindowController {
         window.titleVisibility = .hidden
         window.toolbarStyle = .unifiedCompact
         window.titlebarSeparatorStyle = .none
+        // The sidebar has the tabs. Those of macOS would cover the title.
+        window.tabbingMode = .disallowed
         window.delegate = self
         let toolbar = NSToolbar(identifier: "main")
         toolbar.delegate = self
@@ -55,6 +65,8 @@ final class MainWindowController: NSWindowController {
             typeInAll: { controller?.typeInAllSplits(nil) }
         )).accessory())
         store.makeTerminalMenu = { controller?.terminalMenu() ?? NSMenu() }
+        store.bringForward = { controller?.bringForward() }
+        store.moveToNewWindow = { controller?.moveToNewWindow($0) }
         splitController.willFold = { [paneArea, title] in
             paneArea.rememberPlaces()
             title.rememberPlace()
@@ -62,7 +74,7 @@ final class MainWindowController: NSWindowController {
         splitController.onFold = { [weak self] in self?.alignTitle() }
         alignTitle()
         window.center()
-        window.setFrameAutosaveName("main")
+        window.setFrameAutosaveName(name)
         observeTitle()
     }
 
@@ -136,8 +148,24 @@ final class MainWindowController: NSWindowController {
     @objc func nextPane(_: Any?) { store.focusPane(offset: 1) }
     @objc func previousPane(_: Any?) { store.focusPane(offset: -1) }
 
+    @objc func newWindow(_: Any?) { windows?.open(folder: store.active.focusedPane?.directory ?? store.active.folder) }
+    @objc func moveWorkspaceToNewWindow(_: Any?) { moveToNewWindow(store.active) }
+
+    private func moveToNewWindow(_ workspace: Workspace) { windows?.move(workspace, from: store) }
+
+    /// A window that was never shown stays where it is.
+    private func bringForward() {
+        guard let window, window.isVisible || window.isMiniaturized, !window.isKeyWindow else { return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private var nextWaiting: (store: WorkspaceStore, pane: Pane)? {
+        windows?.nextWaiting(from: store) ?? store.nextWaiting()
+    }
+
     @objc func nextWaitingPane(_: Any?) {
-        if let pane = store.nextWaitingPane { store.focus(pane) }
+        if let next = nextWaiting { next.store.show(next.pane) }
     }
 
     @objc func openPane(_ sender: NSMenuItem) {
@@ -157,7 +185,13 @@ final class MainWindowController: NSWindowController {
         }
     }
 
+    /// Another window in front, such as the settings, which the keys for closing mean then.
+    private var otherWindow: NSWindow? {
+        NSApp.keyWindow.flatMap { $0 !== window && $0.styleMask.contains(.closable) ? $0 : nil }
+    }
+
     @objc func closePane(_: Any?) {
+        if let otherWindow { return otherWindow.performClose(nil) }
         if let pane = store.active.focusedPane { store.close(pane, askingIn: window) }
     }
 
@@ -253,7 +287,11 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(nextPane), #selector(previousPane):
             return store.panes.count > 1
         case #selector(nextWaitingPane):
-            return store.nextWaitingPane != nil
+            return nextWaiting != nil
+        case #selector(newWindow):
+            return windows != nil
+        case #selector(moveWorkspaceToNewWindow):
+            return windows != nil && store.workspaces.count > 1
         case #selector(findNext), #selector(findPrevious):
             return store.active.focusedPane?.session.search.needle.isEmpty == false
         case #selector(reopenClosed):
@@ -265,7 +303,9 @@ extension MainWindowController: NSMenuItemValidation {
             return store.canMoveTab(-1)
         case #selector(moveTabDown):
             return store.canMoveTab(1)
-        case #selector(closePane), #selector(clearTerminal), #selector(find), #selector(renameTerminal),
+        case #selector(closePane):
+            return otherWindow != nil || store.active.focusedPane != nil
+        case #selector(clearTerminal), #selector(find), #selector(renameTerminal),
              #selector(increaseFontSize), #selector(decreaseFontSize), #selector(resetFontSize):
             return store.active.focusedPane != nil
         case #selector(focusLeft), #selector(focusRight), #selector(focusUp), #selector(focusDown),
@@ -290,14 +330,21 @@ extension MainWindowController: NSMenuItemValidation {
 extension MainWindowController: NSWindowDelegate {
     func windowDidBecomeKey(_: Notification) {
         store.isWindowActive = true
+        windows?.makeCurrent(self)
         onActive?()
     }
 
     func windowDidResignKey(_: Notification) { store.isWindowActive = false }
 
     func windowShouldClose(_: NSWindow) -> Bool {
+        if let windows { return windows.shouldClose(self) }
         NSApp.terminate(nil)
         return false
+    }
+
+    func windowWillClose(_: Notification) {
+        quickSearch.close()
+        windows?.closed(self)
     }
 }
 

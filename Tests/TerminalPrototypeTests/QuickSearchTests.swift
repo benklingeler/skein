@@ -152,7 +152,7 @@ struct QuickSearchTests {
         harness.type("print -l needle1 other needle2 needle1x")
         harness.press(.return)
         try await harness.wait { harness.finishedCommands == 1 }
-        let search = QuickSearch.output(of: harness.store)
+        let search = QuickSearch.output(of: [harness.store])
         #expect(search.results.isEmpty)
         search.text = "needle1"
         // The newest first: "needle1x", "needle1" and the line with the command, which has two.

@@ -59,7 +59,7 @@ struct AttentionNotifierTests {
     @Test func aWaitingPaneGivesOneNoticeAndABadge() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
         pane.titleChanged(to: "Fix the build")
 
@@ -79,7 +79,7 @@ struct AttentionNotifierTests {
         store.isWindowActive = true
         store.addTab()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
 
         // The first pane is behind the new tab, so it does not count as seen.
@@ -93,7 +93,7 @@ struct AttentionNotifierTests {
     @Test func aRequestAnsweredAtOnceGivesNoNotice() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: .milliseconds(300))
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: .milliseconds(300))
         defer { withExtendedLifetime(notifier) {} }
 
         send(.permissionRequest, to: pane, in: store, tool: "Bash")
@@ -109,7 +109,7 @@ struct AttentionNotifierTests {
     @Test func anAnswerWithdrawsTheNoticeAndTheNextRequestGivesANewOne() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
 
         send(.permissionRequest, to: pane, in: store, tool: "Bash")
@@ -129,7 +129,7 @@ struct AttentionNotifierTests {
     func onlyAStuckSessionPlaysASound(name: HookEvent.Name, body: String, playsSound: Bool) async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
 
         send(name, to: pane, in: store, error: "server_error")
@@ -143,7 +143,7 @@ struct AttentionNotifierTests {
         let (store, pane) = try makeStore()
         store.addTab()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
 
         send(.permissionRequest, to: pane, in: store, tool: "Bash")
@@ -159,7 +159,7 @@ struct AttentionNotifierTests {
         store.addTab()
         let second = try #require(store.active.focusedPane)
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
         #expect(presenter.permissionRequests == 0)
 
@@ -174,7 +174,7 @@ struct AttentionNotifierTests {
     @Test func aProgramNoticeStaysUntilTheWindowComesBack() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
 
         notifier.programNotified(pane, title: "", body: "Build done")
         pane.titleChanged(to: "make")
@@ -195,7 +195,7 @@ struct AttentionNotifierTests {
     @Test func aProgramNoticeIsIgnoredWithASessionOrTheWindowInFront() throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
 
         store.isWindowActive = true
         notifier.programNotified(pane, title: "make", body: "Build done")
@@ -209,7 +209,7 @@ struct AttentionNotifierTests {
     @Test func theNoticeSaysWhatItIsAbout() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         defer { withExtendedLifetime(notifier) {} }
 
         var request = HookEvent(name: HookEvent.Name.permissionRequest.rawValue, sessionID: "s")
@@ -227,7 +227,7 @@ struct AttentionNotifierTests {
     @Test func skNotifiesWhileClaudeWorksUnlessThePaneIsInFront() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         store.onNotify = { notifier.notified($0, text: $1) }
 
         send(.userPromptSubmit, to: pane, in: store)
@@ -249,7 +249,7 @@ struct AttentionNotifierTests {
     @Test func aLongCommandTellsWhenItEnds() throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
         func end(_ command: String, after seconds: Double, with code: Int = 0) {
             notifier.commandEnded(pane, CommandRecord(command: command, date: .now, exitCode: code, seconds: seconds))
         }
@@ -274,7 +274,7 @@ struct AttentionNotifierTests {
     @Test func theBellBouncesOnlyWithTheWindowInTheBack() throws {
         let (store, _) = try makeStore()
         let presenter = FakePresenter()
-        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        let notifier = AttentionNotifier(stores: { [store] },presenter: presenter, delay: delay)
 
         notifier.bellRang()
         store.isWindowActive = true

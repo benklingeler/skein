@@ -31,7 +31,8 @@ final class AttentionNotifier {
         func matches(_ agent: AgentStatus) -> Bool { agent.phase == phase && agent.since == since }
     }
 
-    private let store: WorkspaceStore
+    /// One for each window.
+    private let stores: () -> [WorkspaceStore]
     private let presenter: any NoticePresenter
     private let delay: Duration
     private var requests: [UUID: Request] = [:]
@@ -40,16 +41,27 @@ final class AttentionNotifier {
     private var badge = 0
     private var hasAskedForPermission = false
 
-    init(store: WorkspaceStore, presenter: any NoticePresenter, delay: Duration = .seconds(1)) {
-        self.store = store
+    init(
+        stores: @escaping () -> [WorkspaceStore], presenter: any NoticePresenter, delay: Duration = .seconds(1)
+    ) {
+        self.stores = stores
         self.presenter = presenter
         self.delay = delay
         observe()
     }
 
+    private func store(of pane: UUID) -> WorkspaceStore? {
+        stores().first { store in store.panes.contains { $0.id == pane } }
+    }
+
+    /// Whether the window with the pane is in front. The sidebar there already shows what a notice would say.
+    private func isInFront(_ pane: UUID) -> Bool { store(of: pane)?.isWindowActive == true }
+
+    private func isWatched(_ pane: Pane) -> Bool { store(of: pane.id)?.isWatched(pane) == true }
+
     /// A program other than Claude asks for a notice. Claude sends its own, which would double ours.
     func programNotified(_ pane: Pane, title: String, body: String) {
-        guard pane.agent == nil, !store.isWindowActive else { return }
+        guard pane.agent == nil, !isInFront(pane.id) else { return }
         // The new notice replaces one of an ended session, which must not be withdrawn afterwards.
         requests.removeValue(forKey: pane.id)?.wait?.cancel()
         programNotices.insert(pane.id)
@@ -61,7 +73,7 @@ final class AttentionNotifier {
 
     /// Somebody used the sk command for this, so it also comes while Claude works and from a tab in the background.
     func notified(_ pane: Pane, text: String) {
-        guard !store.isWatched(pane) else { return }
+        guard !isWatched(pane) else { return }
         askForPermissionOnce()
         programNotices.insert(pane.id)
         presenter.show(Notice(
@@ -74,7 +86,7 @@ final class AttentionNotifier {
 
     /// A command ended while the user did something else. Agents tell about themselves.
     func commandEnded(_ pane: Pane, _ record: CommandRecord) {
-        guard pane.settings.notifiesLongCommands, !store.isWatched(pane), let command = record.command.firstLine,
+        guard pane.settings.notifiesLongCommands, !isWatched(pane), let command = record.command.firstLine,
               let seconds = record.seconds, seconds >= Double(Self.longCommand),
               Agent(rawValue: String(command.prefix { $0 != " " })) == nil
         else { return }
@@ -96,12 +108,14 @@ final class AttentionNotifier {
     }
 
     func bellRang() {
-        if !store.isWindowActive { presenter.bounce() }
+        if !stores().contains(where: \.isWindowActive) { presenter.bounce() }
     }
 
+    /// Notices of the terminals in that window, or of closed ones, have done their job.
     func windowBecameActive() {
-        programNotices.forEach(presenter.withdraw)
-        programNotices = []
+        let seen = programNotices.filter { store(of: $0)?.isWindowActive != false }
+        seen.forEach(presenter.withdraw)
+        programNotices.subtract(seen)
     }
 
     private func askForPermissionOnce() {
@@ -121,7 +135,7 @@ final class AttentionNotifier {
     private func update() {
         var waiting: [UUID: AgentStatus] = [:]
         var hasAgent = false
-        for pane in store.panes {
+        for pane in stores().flatMap(\.panes) {
             guard let agent = pane.agent else { continue }
             hasAgent = true
             if agent.needsAttention { waiting[pane.id] = agent }
@@ -152,8 +166,7 @@ final class AttentionNotifier {
     }
 
     private func show(_ id: UUID) {
-        // With the window in front the sidebar already shows it.
-        guard !store.isWindowActive, let request = requests[id],
+        guard let store = store(of: id), !store.isWindowActive, let request = requests[id],
               let pane = store.panes.first(where: { $0.id == id }),
               let agent = pane.agent, agent.needsAttention, request.matches(agent)
         else { return }
@@ -167,6 +180,6 @@ final class AttentionNotifier {
     }
 
     private func workspaceName(of pane: UUID) -> String {
-        store.workspaces.first { $0.pane(pane) != nil }?.name ?? ""
+        store(of: pane)?.workspaces.first { $0.pane(pane) != nil }?.name ?? ""
     }
 }

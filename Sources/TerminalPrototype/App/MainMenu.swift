@@ -24,6 +24,13 @@ enum MainMenu {
         return menu
     }
 
+    /// Lets the commands work in another window.
+    static func retarget(_ menu: NSMenu, to controller: MainWindowController) {
+        for item in menu.items.compactMap(\.submenu).flatMap(\.items) where item.target is MainWindowController {
+            item.target = controller
+        }
+    }
+
     private static func appMenu(_ name: String, _ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: name)
         menu.addItem(item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
@@ -51,6 +58,9 @@ enum MainMenu {
         let menu = NSMenu(title: "Shell")
         menu.addItem(item("New Tab", #selector(MainWindowController.newTab), "t", target: controller))
         menu.addItem(item("New Workspace", #selector(MainWindowController.newWorkspace), "n", target: controller))
+        menu.addItem(item(
+            "New Window", #selector(MainWindowController.newWindow), "n", [.command, .shift], target: controller
+        ))
         menu.addItem(item("Open File…", #selector(MainWindowController.openFile), "o", target: controller))
         menu.addItem(.separator())
         menu.addItem(item("Split Right", #selector(MainWindowController.splitRight), "d", target: controller))
@@ -91,8 +101,14 @@ enum MainMenu {
             "Move Tab Down", #selector(MainWindowController.moveTabDown), character(NSDownArrowFunctionKey),
             [.command, .shift], target: controller
         ))
+        menu.addItem(item(
+            "Move Workspace to New Window", #selector(MainWindowController.moveWorkspaceToNewWindow),
+            target: controller
+        ))
         menu.addItem(.separator())
         menu.addItem(item("Close Terminal", #selector(MainWindowController.closePane), "w", target: controller))
+        // Without a target it also closes the settings.
+        menu.addItem(item("Close Window", #selector(NSWindow.performClose), "w", [.command, .shift]))
         menu.addItem(item(
             "Reopen Closed Terminal", #selector(MainWindowController.reopenClosed), "t", [.command, .shift],
             target: controller

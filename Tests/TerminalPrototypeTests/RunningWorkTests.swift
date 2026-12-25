@@ -112,12 +112,12 @@ struct RunningWorkTests {
         ),
         (
             [.claude, .claude, .claude], [],
-            "Claude is still working in it and will be stopped.",
+            "3 Claude sessions are still working in it and will be stopped.",
             "3 Claude sessions are still working. You can continue them after the next start."
         ),
         (
             [.gemini, .claude], [],
-            "Gemini is still working in it and will be stopped.",
+            "2 agent sessions are still working in it and will be stopped.",
             "2 agent sessions are still working. You can continue them after the next start."
         ),
         (

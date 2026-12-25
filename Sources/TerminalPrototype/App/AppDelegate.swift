@@ -3,13 +3,12 @@ import SkeinLink
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var integration: AgentIntegration?
-    private var store: WorkspaceStore?
-    private var windowController: MainWindowController?
+    private var windows: AppWindows?
     private var notifier: AttentionNotifier?
     private var shortcuts: MenuShortcuts?
     private var settingsController: SettingsWindowController?
     private lazy var secureKeyboard = SecureKeyboard()
-    private lazy var hotkey = GlobalHotkey { [weak self] in self?.windowController?.toggleApp() }
+    private lazy var hotkey = GlobalHotkey { [weak self] in self?.windows?.current?.toggleApp() }
     private let openedItems = OpenedItems()
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -22,18 +21,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        let work = RunningWork(in: store?.panes ?? [])
-        guard !work.isEmpty else { return .terminateNow }
+        guard mayQuit() else { return .terminateCancel }
+        windows?.willQuit()
+        return .terminateNow
+    }
+
+    private func mayQuit() -> Bool {
+        let work = RunningWork(in: windows?.panes ?? [])
+        guard !work.isEmpty else { return true }
         let alert = NSAlert()
         alert.messageText = "Quit Skein?"
         alert.informativeText = work.quitText
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func applicationWillTerminate(_: Notification) {
-        store?.saveForQuit()
+        windows?.saveForQuit()
         integration?.stop()
     }
 
@@ -42,10 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showSettings(_: Any?) {
-        guard let store, let shortcuts else { return }
-        let controller = settingsController ?? SettingsWindowController(services: store.services, shortcuts: shortcuts)
+        guard let services = windows?.services, let shortcuts else { return }
+        let controller = settingsController ?? SettingsWindowController(services: services, shortcuts: shortcuts)
         settingsController = controller
-        if store.services.snippets.draft != nil { controller.showSnippets() }
+        if services.snippets.draft != nil { controller.showSnippets() }
         controller.showWindow(nil)
     }
 
@@ -79,8 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func start() async {
         guard takeOverEarlierData() else { return NSApp.terminate(nil) }
         let settings = AppSettings(defaults: .standard)
-        let workspaces = Self.folder.appending(path: "workspaces.json")
-        settings.appStarted(isNew: !FileManager.default.fileExists(atPath: workspaces.path(percentEncoded: false)))
+        settings.appStarted(isNew: !AppWindows.areSaved(in: Self.folder))
         observe(settings) { NSApp.appearance = settings.appearance.appearance }
         observe(settings) { TerminalEngine.shared.apply(settings) }
         observe(settings) { [secureKeyboard] in secureKeyboard.isWanted = settings.securesKeyboard }
@@ -92,34 +96,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")),
         output: SavedOutput(in: Self.folder))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
-        let store = WorkspaceStore(file: workspaces, services: services) { pane, directory, start in
+        let windows = AppWindows(folder: Self.folder, services: services) { pane, directory, start in
             TerminalSession(
                 directory: directory, environment: integration?.environment(for: pane, start: start) ?? [:],
                 command: integration?.command
             )
         }
-        self.store = store
-        let controller = MainWindowController(store: store)
-        windowController = controller
+        self.windows = windows
+        windows.onOpen = { [weak self] in self?.connectNotifier(to: $0) }
+        windows.restore()
+        guard let controller = windows.current else { return }
         let menu = MainMenu.make(appName: "Skein", controller: controller)
         NSApp.mainMenu = menu
         let shortcuts = MenuShortcuts(menu: menu, settings: settings)
         self.shortcuts = shortcuts
         observe(settings) { shortcuts.apply() }
         observe(settings) { [hotkey] in hotkey.keys = settings.hotkey.flatMap { Hotkey($0) } }
-        store.open(store.active)
-        startNotifier(store: store, controller: controller)
-        controller.showWindow(nil)
+        windows.onChange = { [openedItems] controller in
+            MainMenu.retarget(menu, to: controller)
+            openedItems.store = controller.store
+        }
+        startNotifier(for: windows)
+        windows.show()
         NSApp.activate()
-        openedItems.store = store
+        openedItems.store = controller.store
         do {
             try integration?.acceptCommands()
         } catch {
             NSLog("The sk command cannot reach the app: %@", error.localizedDescription)
         }
-        guard let window = controller.window else { return }
-        if let damage = store.damage { show(damage, in: window) }
-        LevelQuestion.ask(settings, in: window)
+        for controller in windows.controllers {
+            if let damage = controller.store.damage, let window = controller.window { show(damage, in: window) }
+        }
+        if let window = controller.window { LevelQuestion.ask(settings, in: window) }
     }
 
     /// Applies settings now and again whenever one that it read changes.
@@ -130,21 +139,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Without a bundle, as with "swift run", macOS has no notifications for the app.
-    private func startNotifier(store: WorkspaceStore, controller: MainWindowController) {
+    private func startNotifier(for windows: AppWindows) {
         guard Bundle.main.bundleIdentifier != nil else { return }
-        let notices = SystemNotices { [weak store, weak controller] id in
-            guard let store, let pane = store.panes.first(where: { $0.id == id }) else { return }
-            store.focus(pane)
-            controller?.window?.makeKeyAndOrderFront(nil)
+        let notices = SystemNotices { [weak windows] id in
+            for store in windows?.stores ?? [] {
+                if let pane = store.panes.first(where: { $0.id == id }) { store.show(pane) }
+            }
             NSApp.activate()
         }
-        let notifier = AttentionNotifier(store: store, presenter: notices)
-        self.notifier = notifier
-        store.onNotification = { [weak notifier] in notifier?.programNotified($0, title: $1, body: $2) }
-        store.onNotify = { [weak notifier] in notifier?.notified($0, text: $1) }
-        store.onCommandEnd = { [weak notifier] in notifier?.commandEnded($0, $1) }
-        store.onBell = { [weak notifier] in notifier?.bellRang() }
-        controller.onActive = { [weak notifier] in notifier?.windowBecameActive() }
+        notifier = AttentionNotifier(stores: { [weak windows] in windows?.stores ?? [] }, presenter: notices)
+    }
+
+    private func connectNotifier(to controller: MainWindowController) {
+        let store = controller.store
+        store.onNotification = { [weak self] in self?.notifier?.programNotified($0, title: $1, body: $2) }
+        store.onNotify = { [weak self] in self?.notifier?.notified($0, text: $1) }
+        store.onCommandEnd = { [weak self] in self?.notifier?.commandEnded($0, $1) }
+        store.onBell = { [weak self] in self?.notifier?.bellRang() }
+        controller.onActive = { [weak self] in self?.notifier?.windowBecameActive() }
     }
 
     private func show(_ damage: WorkspaceStore.Damage, in window: NSWindow) {
@@ -184,13 +196,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateInstallation()
         do {
             let integration = try AgentIntegration(folder: Self.folder) { [weak self] request in
-                self?.store?.open(request)
+                self?.windows?.current?.store.open(request)
             } message: { [weak self] pane, message in
-                self?.store?.received(message, for: pane)
+                self?.windows?.stores.forEach { $0.received(message, for: pane) }
             } shell: { [weak self] pane, message in
-                self?.store?.received(message, for: pane)
+                self?.windows?.stores.forEach { $0.received(message, for: pane) }
             } handler: { [weak self] pane, event in
-                self?.store?.received(event, for: pane)
+                self?.windows?.stores.forEach { $0.received(event, for: pane) }
             }
             try await integration.start()
             return integration

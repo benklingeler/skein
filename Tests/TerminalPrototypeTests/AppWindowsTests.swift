@@ -1,0 +1,150 @@
+import AppKit
+import Testing
+@testable import TerminalPrototype
+
+/// Several windows with workspaces of their own. None of them is ever on screen here.
+@Suite(.serialized)
+final class AppWindowsTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-windows-\(UUID().uuidString)")
+    private let suite = "windows-\(UUID().uuidString)"
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+        UserDefaults().removePersistentDomain(forName: suite)
+    }
+
+    private func makeWindows() throws -> AppWindows {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let windows = AppWindows(
+            folder: folder, services: ShellServices(output: SavedOutput(in: folder)),
+            defaults: try #require(UserDefaults(suiteName: suite))
+        ) { _, directory, _ in TerminalSession(directory: directory, environment: [:]) }
+        windows.restore()
+        return windows
+    }
+
+    /// The windows of a test that is over, without asking for a quit.
+    private func close(_ windows: AppWindows) {
+        for window in windows.controllers.compactMap(\.window) {
+            window.delegate = nil
+            window.close()
+        }
+    }
+
+    @Test func aNewWindowHasAWorkspaceInTheSameFolder() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        first.store.addWorkspace(folder: "/usr/bin")
+
+        first.newWindow(nil)
+        let second = try #require(windows.current)
+        #expect(second !== first)
+        #expect(windows.controllers.count == 2)
+        #expect(second.store.workspaces.map(\.folder) == ["/usr/bin"])
+        #expect(second.store.workspaces[0].name == "Bin")
+        #expect(second.store.panes.count == 1)
+        #expect(second.store.services === first.store.services)
+    }
+
+    @Test func windowsComeBackAfterARestart() throws {
+        let windows = try makeWindows()
+        let first = try #require(windows.current)
+        first.newWindow(nil)
+        first.newWindow(nil)
+        windows.makeCurrent(windows.controllers[1])
+        let panes = windows.stores.map { $0.panes.map(\.id) }
+        #expect(Set(panes.joined()).count == 3)
+        windows.saveForQuit()
+        // As macOS does while the app quits.
+        windows.controllers.forEach { $0.window?.close() }
+
+        #expect(AppWindows.areSaved(in: folder))
+        let again = try makeWindows()
+        defer { close(again) }
+        #expect(again.stores.map { $0.panes.map(\.id) } == panes)
+        #expect(again.current === again.controllers[1])
+    }
+
+    @Test func aWorkspaceMovesWithItsRunningTerminals() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        let workspace = first.store.workspaces[1]
+        first.store.open(workspace)
+        let pane = try #require(workspace.panes.first)
+
+        first.moveWorkspaceToNewWindow(nil)
+        let second = try #require(windows.current)
+        #expect(first.store.workspaces.count == 1)
+        #expect(second.store.workspaces.first === workspace)
+        #expect(second.store.panes.first === pane)
+        // What the terminal reports arrives in the new window.
+        second.store.addTab()
+        pane.session.onFocus?()
+        #expect(second.store.active.focusedPaneID == pane.id)
+        #expect(first.store.closed.last == nil)
+
+        // The last workspace stays in its window.
+        first.moveWorkspaceToNewWindow(nil)
+        #expect(windows.controllers.count == 2)
+    }
+
+    @Test func aClosedWindowEndsItsTerminalsAndItsWorkspacesCanComeBack() async throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        first.newWindow(nil)
+        weak var closing = windows.current
+        weak var pane = closing?.store.panes.first
+        let id = try #require(pane?.id)
+        #expect(pane != nil)
+
+        autoreleasepool { closing?.window?.close() }
+        #expect(windows.controllers.count == 1)
+        #expect(windows.current === first)
+        let end = ContinuousClock.now + .seconds(5)
+        while pane != nil || closing != nil, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(pane == nil, "The shell would go on without a window.")
+        #expect(closing == nil)
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "windows").path)
+        #expect(files.isEmpty)
+
+        first.store.reopen()
+        #expect(first.store.workspaces.count == 3)
+        #expect(first.store.active.panes.map(\.id) == [id])
+    }
+
+    @Test func theMenusWorkInTheWindowInFront() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        let menu = MainMenu.make(appName: "Skein", controller: first)
+        windows.onChange = { MainMenu.retarget(menu, to: $0) }
+        let split = try #require(menu.items.compactMap(\.submenu).flatMap(\.items).first { $0.title == "Split Right" })
+        #expect(split.target === first)
+
+        first.newWindow(nil)
+        #expect(split.target === windows.current)
+        #expect(split.target !== first)
+        windows.current?.window?.close()
+        #expect(split.target === first)
+    }
+
+    @Test func theNextWaitingTerminalCanBeInAnotherWindow() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        first.newWindow(nil)
+        let second = try #require(windows.current)
+        first.store.addTab()
+        let (own, foreign) = (first.store.panes[0], second.store.panes[0])
+        #expect(windows.nextWaiting(from: first.store) == nil)
+
+        for pane in [own, foreign] {
+            pane.received(HookEvent(name: "PermissionRequest", sessionID: "s", toolName: "Bash"), isWatched: false)
+        }
+        #expect(windows.nextWaiting(from: first.store)?.pane === foreign)
+        #expect(windows.nextWaiting(from: second.store)?.pane === own)
+    }
+}

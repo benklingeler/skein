@@ -296,7 +296,7 @@ struct WindowPictureTests {
             ("history", .history(store.services.history, insert: { _ in }), ""),
             ("snippets", snippets, ""),
             ("blank", blank, "web1"),
-            ("output-empty", .output(of: store), ""),
+            ("output-empty", .output(of: [store]), ""),
             ("nothing", .history(store.services.history, insert: { _ in }), "zzz"),
         ]
         for (name, search, text) in searches {

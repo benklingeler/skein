@@ -18,6 +18,14 @@ Right-click a terminal in the sidebar to rename it, show its folder in the Finde
 
 In a window narrower than 820 points the sidebar folds by itself into a rail with the project icons, and with the state and number of each terminal. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. Even Out Splits in the Shell menu gives every terminal in a row or column the same share. A double-click on the gap between two halves makes just these two equal, and Ctrl+Cmd with an arrow moves it. Shift+Cmd+Return shows the focused half alone until you press it again. Opt+Cmd+I sends what you type to all halves, for example to work on several servers. While that is on, all of them have the outline of the focused one, and a keyboard stands in the title bar.
 
+## Windows
+
+Shift+Cmd+N opens another window with a workspace for the folder you are in. Each window has its own workspaces. To give one a window of its own, choose Move Workspace to New Window in the Shell menu or Move to New Window with a right-click on it. What runs in it goes on.
+
+The search for commands, terminals and output covers all windows, and Shift+Cmd+U also goes to a waiting agent in another one. The history, snippets and settings are the same everywhere.
+
+Shift+Cmd+W closes a window with its workspaces, and Shift+Cmd+T in another window opens them again. Closing the last window quits Skein. When you quit, all windows come back at the next start.
+
 ## Completions
 
 Tab opens a menu under the line with everything zsh can complete there: subcommands and options with their meaning, files, branches, hosts. It also opens by itself while you type. Tab and the arrows go through it, Return takes the selected entry, and Escape closes it. If nothing starts like the word, letters in the right order are enough, so `cko` finds `checkout`.
@@ -116,11 +124,11 @@ The Appearance page of the settings has themes for light and dark, the font, its
 
 ## Closing
 
-Closing a terminal or quitting asks first while an agent is busy, a program runs in the foreground, or a program in the background listens on a port. Other background jobs end without a question.
+Closing a terminal, a workspace or a window, or quitting, asks first while an agent is busy, a program runs in the foreground, or a program in the background listens on a port. Other background jobs end without a question.
 
 ## After a restart
 
-Tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs are not started again.
+Windows, tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs are not started again.
 
 The last 2,000 lines of output come back above the new prompt, in terminals with zsh or bash. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
 

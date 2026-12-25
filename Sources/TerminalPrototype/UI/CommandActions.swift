@@ -78,7 +78,7 @@ extension MainWindowController {
 
     @objc func searchCommands(_: Any?) {
         guard let window, let menu = NSApp.mainMenu else { return }
-        quickSearch.show(.commands(of: menu, store: store, perform: { item in
+        quickSearch.show(.commands(of: menu, store: store, others: otherStores, perform: { item in
             guard let action = item.action else { return }
             NSApp.sendAction(action, to: item.target, from: item)
         }, insert: insert), over: window)
@@ -98,8 +98,10 @@ extension MainWindowController {
 
     @objc func searchOutput(_: Any?) {
         guard let window else { return }
-        quickSearch.show(.output(of: store), over: window)
+        quickSearch.show(.output(of: [store] + otherStores), over: window)
     }
+
+    private var otherStores: [WorkspaceStore] { windows?.others(than: store) ?? [] }
 
     /// Keeps the line at the prompt, or the last command if there is none.
     @objc func saveAsSnippet(_: Any?) {

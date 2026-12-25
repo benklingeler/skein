@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import SkeinLink
 
-/// The workspaces, which one is open, and the panes in them. Keeps them in a file for the next start.
+/// The workspaces of a window, which one is open, and the panes in them. Keeps them in a file for the next start.
 @Observable
 final class WorkspaceStore {
     typealias SessionFactory = (_ pane: UUID, _ directory: String, _ start: StartCommand?) -> TerminalSession
@@ -22,6 +22,10 @@ final class WorkspaceStore {
     @ObservationIgnored var onCommandEnd: ((Pane, CommandRecord) -> Void)?
     /// The menu for a click with the right button into the focused terminal.
     @ObservationIgnored var makeTerminalMenu: (() -> NSMenu)?
+    /// Brings the window in front of the others.
+    @ObservationIgnored var bringForward: (() -> Void)?
+    /// Gives a workspace a window of its own.
+    @ObservationIgnored var moveToNewWindow: ((Workspace) -> Void)?
     /// What became of a workspace file that could not be read at the start.
     @ObservationIgnored private(set) var damage: Damage?
 
@@ -41,10 +45,22 @@ final class WorkspaceStore {
     /// What the terminals share about commands.
     @ObservationIgnored let services: ShellServices
 
-    init(file: URL, services: ShellServices = ShellServices(), makeSession: @escaping SessionFactory) {
+    /// Starts with what the file holds, or with one workspace that may come from another window.
+    init(
+        file: URL, services: ShellServices = ShellServices(), first: Workspace? = nil,
+        makeSession: @escaping SessionFactory
+    ) {
         self.file = file
         self.services = services
         self.makeSession = makeSession
+        if let first {
+            active = first
+            workspaces = [first]
+            first.panes.forEach(connect)
+            if first.name.isEmpty { takeProposedName(first) }
+            saveOnChange()
+            return
+        }
         let saved: Saved
         do {
             saved = try Self.load(from: file)
@@ -132,12 +148,35 @@ final class WorkspaceStore {
     /// Ends all terminals of a workspace. One workspace always stays.
     func close(_ workspace: Workspace) {
         guard workspaces.count > 1, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
-        let outputs = workspace.panes.compactMap { pane in output(of: pane).map { (pane.id, $0) } }
-        closed.add(.workspace(.init(
-            entry: Saved.Entry(workspace), outputs: Dictionary(outputs) { $1 }, index: index
-        )))
+        closed.add(place(of: workspace, at: index))
+        release(workspace)
+    }
+
+    /// Takes a workspace out for another window, without ending its terminals.
+    func release(_ workspace: Workspace) {
+        guard workspaces.count > 1, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
         workspaces.remove(at: index)
         if active === workspace { open(workspaces[min(index, workspaces.count - 1)]) }
+    }
+
+    /// Ends all terminals and forgets the file, because the window closes. Another window can open them again.
+    func end() -> [ClosedPlaces.Place] {
+        let places = workspaces.enumerated().map { place(of: $1, at: $0) }
+        (isSaving, hasQuit) = (false, true)
+        workspaces = []
+        active = Workspace(name: "", folder: "")
+        try? FileManager.default.removeItem(at: file)
+        return places
+    }
+
+    /// Lets "Reopen" bring back what another window had.
+    func remember(_ places: [ClosedPlaces.Place]) {
+        places.forEach { closed.add($0) }
+    }
+
+    private func place(of workspace: Workspace, at index: Int) -> ClosedPlaces.Place {
+        let outputs = workspace.panes.compactMap { pane in output(of: pane).map { (pane.id, $0) } }
+        return .workspace(.init(entry: Saved.Entry(workspace), outputs: Dictionary(outputs) { $1 }, index: index))
     }
 
     /// Without a name, the workspace is called after its folder again.
@@ -241,12 +280,12 @@ final class WorkspaceStore {
         services.settings.restoresOutput ? pane.savableOutput : nil
     }
 
-    private func saveOutput() {
+    private func saveOutput(besides others: [Pane]) {
         guard let saved = services.output else { return }
         guard services.settings.restoresOutput else { return saved.keepOnly([]) }
         // One that did not start since the last restart still has its file.
         for pane in panes where pane.hasStarted { saved.save(output(of: pane) ?? "", for: pane.id) }
-        saved.keepOnly(panes.map(\.id))
+        saved.keepOnly((panes + others).map(\.id))
     }
 
     // MARK: - Panes
@@ -272,12 +311,20 @@ final class WorkspaceStore {
         focus(panes[(current + offset + panes.count) % panes.count])
     }
 
-    /// The next pane after the focused one, in the order of the sidebar, where Claude waits or has news.
-    var nextWaitingPane: Pane? {
-        let panes = panes
+    /// Opens a pane and brings its window to the front.
+    func show(_ pane: Pane) {
+        focus(pane)
+        bringForward?()
+    }
+
+    /// The next pane after the focused one, in the order of the sidebar, where Claude waits or has news. After the
+    /// last one of this window come those of the others.
+    func nextWaiting(besides others: [WorkspaceStore] = []) -> (store: WorkspaceStore, pane: Pane)? {
         let current = panes.firstIndex { $0.id == active.focusedPaneID }
-        let start = current.map { $0 + 1 } ?? 0
-        return (panes[start...] + panes[..<(current ?? 0)]).first { $0.agent?.needsAttention == true }
+        let own = panes.map { (store: self, pane: $0) }
+        let foreign = others.flatMap { store in store.panes.map { (store: store, pane: $0) } }
+        return (own[(current.map { $0 + 1 } ?? 0)...] + foreign + own[..<(current ?? 0)])
+            .first { $0.pane.agent?.needsAttention == true }
     }
 
     /// Opens a file that a program in a pane named, for example "src/main.swift:12".
@@ -442,9 +489,10 @@ final class WorkspaceStore {
     }
 
     /// Saves a last time. The Claude sessions end after this and must not disappear from the file.
-    func saveForQuit() {
+    /// The output of the panes in other windows stays too.
+    func saveForQuit(besides others: [Pane] = []) {
         save()
-        saveOutput()
+        saveOutput(besides: others)
         isSaving = false
         hasQuit = true
     }

@@ -25,22 +25,27 @@ struct RunningWork: Equatable {
 
     var isEmpty: Bool { busyAgents.isEmpty && programs.isEmpty }
 
+    /// For a terminal or a window.
     var closeText: String {
-        text(
-            agents: busyAgents.first.map { "\($0.name) is still working in it and will be stopped." },
-            place: " in it"
-        )
+        let agents: String? = switch busyAgents.count {
+        case 0: nil
+        case 1: "\(agentName) is still working in it and will be stopped."
+        default: "\(busyAgents.count) \(agentName) sessions are still working in it and will be stopped."
+        }
+        return text(agents: agents, place: " in it")
     }
 
     var quitText: String {
-        let name = Set(busyAgents).count == 1 ? busyAgents[0].name : "agent"
         let agents: String? = switch busyAgents.count {
         case 0: nil
-        case 1: "1 \(name) session is still working. You can continue it after the next start."
-        default: "\(busyAgents.count) \(name) sessions are still working. You can continue them after the next start."
+        case 1: "1 \(agentName) session is still working. You can continue it after the next start."
+        default:
+            "\(busyAgents.count) \(agentName) sessions are still working. You can continue them after the next start."
         }
         return text(agents: agents, place: "")
     }
+
+    private var agentName: String { Set(busyAgents).count == 1 ? busyAgents[0].name : "agent" }
 
     private func text(agents: String?, place: String) -> String {
         let running: String? = programList.map {

@@ -6,10 +6,11 @@ extension QuickSearch {
 
     /// Every command of the menus that works now, every other terminal and workspace, and the snippets.
     static func commands(
-        of menu: NSMenu, store: WorkspaceStore, perform: @escaping (NSMenuItem) -> Void,
-        insert: @escaping (String) -> Void
+        of menu: NSMenu, store: WorkspaceStore, others: [WorkspaceStore] = [],
+        perform: @escaping (NSMenuItem) -> Void, insert: @escaping (String) -> Void
     ) -> QuickSearch {
         let all = menuResults(of: menu, perform: perform) + placeResults(in: store)
+            + others.flatMap { placeResults(in: $0, isOther: true) }
             + store.services.snippets.snippets.map { snippetResult($0, insert: insert) }
         return QuickSearch(
             prompt: "Search commands and terminals", hint: "Return runs a command or opens a terminal."
@@ -42,21 +43,27 @@ extension QuickSearch {
         #selector(MainWindowController.openWorkspace),
     ]
 
-    private static func placeResults(in store: WorkspaceStore) -> [SearchResult] {
+    /// Not the terminal and the workspace that the user is in.
+    private static func placeResults(in store: WorkspaceStore, isOther: Bool = false) -> [SearchResult] {
         let terminals = store.workspaces.flatMap { workspace in
-            workspace.panes.filter { $0.id != store.active.focusedPaneID }.map { pane in
+            workspace.panes.filter { isOther || $0.id != store.active.focusedPaneID }.map { pane in
                 SearchResult(
                     id: "terminal \(pane.id)", title: pane.displayTitle,
                     note: [workspace.name, pane.statusText()].compactMap(\.self).joined(separator: ", "),
                     symbol: "terminal"
-                ) { .finish { store.focus(pane) } }
+                ) { .finish { store.show(pane) } }
             }
         }
-        let workspaces = store.workspaces.filter { $0 !== store.active }.map { workspace in
+        let workspaces = store.workspaces.filter { isOther || $0 !== store.active }.map { workspace in
             SearchResult(
                 id: "workspace \(workspace.id)", title: workspace.name, note: workspace.folder.abbreviatingHome,
                 symbol: "folder"
-            ) { .finish { store.open(workspace) } }
+            ) {
+                .finish {
+                    store.open(workspace)
+                    store.bringForward?()
+                }
+            }
         }
         return terminals + workspaces
     }
@@ -150,23 +157,25 @@ extension QuickSearch {
     // MARK: - Output
 
     /// Lines in all terminals. Terminals from before a restart have none until they are opened.
-    static func output(of store: WorkspaceStore) -> QuickSearch {
+    static func output(of stores: [WorkspaceStore]) -> QuickSearch {
         // Read with the first key, as a long scrollback takes a moment.
-        lazy var terminals = store.panes.map { ($0, OutputSearch($0.session.text)) }
+        lazy var terminals = stores.flatMap { store in
+            store.panes.map { (store, $0, OutputSearch($0.session.text)) }
+        }
         return QuickSearch(
             prompt: "Find in all terminals", hint: "Return shows the line in its terminal.",
             empty: { $0.isEmpty ? "Type what you are looking for" : "Nothing found" }
         ) { text in
             guard !text.isEmpty else { return [] }
             let limit = max(10, limit / max(terminals.count, 1))
-            return terminals.flatMap { pane, output in
+            return terminals.flatMap { store, pane, output in
                 output.matches(text, limit: limit).map { match in
                     SearchResult(
                         id: "\(pane.id) \(match.later)", title: String(match.line.prefix(300)),
                         note: pane.displayTitle, symbol: "text.magnifyingglass", isCode: true
                     ) {
                         .finish {
-                            store.focus(pane)
+                            store.show(pane)
                             pane.session.search.show(text, match: match.later)
                         }
                     }

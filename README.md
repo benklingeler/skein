@@ -90,6 +90,7 @@ The Shortcuts page of the settings changes most of these.
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous terminal |
 | Cmd+T | New tab, in the folder of the current terminal |
 | Cmd+N | New workspace for the folder of the current terminal |
+| Shift+Cmd+N, Shift+Cmd+W | New window for that folder, close the window |
 | Cmd+W, Shift+Cmd+T | Close the terminal, open the last closed one again |
 | Shift+Cmd+R | Name the terminal |
 | Shift+Cmd+Up, Shift+Cmd+Down | Move the tab |

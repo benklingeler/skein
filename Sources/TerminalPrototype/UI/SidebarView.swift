@@ -222,6 +222,7 @@ private struct WorkspaceSection: View {
             if !isRail { Button("Rename") { isRenaming = true } }
             Button("Choose Folder…", action: chooseFolder)
             if store.workspaces.count > 1 {
+                Button("Move to New Window") { store.moveToNewWindow?(workspace) }
                 Divider()
                 Button("Close Workspace", action: close)
             }

@@ -101,13 +101,16 @@ final class PaneHarness {
     }
 
     /// Gives the shells an empty history of their own. macOS sets HISTFILE in /etc/zshrc, over the environment,
-    /// so this has to happen after the startup files: right before the first prompt.
+    /// so this has to happen after the startup files: right before the first prompt. Until then they read the
+    /// user's file. With a lock file that a killed shell left behind zsh would wait 10 s for it, so they use the
+    /// other kind of lock.
     private static func keepHistory(in folder: URL) throws {
         let startup = try FileHandle(forWritingTo: folder.appending(path: "zsh/.zshenv"))
         defer { try? startup.close() }
         try startup.seekToEnd()
         try startup.write(contentsOf: Data("""
 
+        setopt hist_fcntl_lock
         _test_history() {
             fc -p '\(folder.appending(path: "history").path)'
             precmd_functions=(${precmd_functions:#_test_history})

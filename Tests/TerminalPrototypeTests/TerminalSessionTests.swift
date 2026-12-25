@@ -30,13 +30,15 @@ struct TerminalSessionTests {
         let server = "import socket,time; s=socket.create_server((\"127.0.0.1\",0)); time.sleep(60)"
         harness.type("python3 -c '\(server)'")
         harness.press(.return)
-        try await harness.wait { monitor.usage[harness.pane.id]?.ports.isEmpty == false }
+        // The first reading has no share of the CPU, whenever it happens.
+        try await harness.wait {
+            monitor.usage[harness.pane.id]?.ports.isEmpty == false && monitor.usage[harness.pane.id]?.cpu != nil
+        }
 
         let usage = try #require(monitor.usage[harness.pane.id])
         #expect(usage.programs.contains { $0.name == "zsh" })
         #expect(usage.ports.count == 1)
         #expect(usage.memory > 1_000_000)
-        #expect(usage.cpu != nil)
     }
 
     /// Draws full rows of one color and looks at the middle of the frame.

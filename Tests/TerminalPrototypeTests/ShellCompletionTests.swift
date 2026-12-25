@@ -59,8 +59,10 @@ struct ShellCompletionTests {
         defer { harness.close() }
         harness.type("sleep 0.3; false")
         harness.press(.return)
-        try await harness.wait { harness.pane.shell.running?.command == "sleep 0.3; false" }
-        try await harness.wait { harness.pane.shell.running == nil && harness.pane.shell.isAtPrompt }
+        try await harness.wait {
+            harness.pane.shell.last?.record.command == "sleep 0.3; false" && harness.pane.shell.isAtPrompt
+        }
+        #expect(harness.pane.shell.running == nil)
         let record = try #require(harness.pane.shell.last?.record)
         #expect(record.exitCode == 1)
         #expect(try #require(record.seconds) >= 0.3)

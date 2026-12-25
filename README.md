@@ -17,7 +17,7 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 - **One line per session.** A row shows the current step of the task list, the question or the error. Coral only ever means that you are needed.
 - **Notifications that lead back.** They show the command an agent wants to run, its question or the first line of its answer. A click opens that terminal, and Shift+Cmd+U goes from one to the next.
 - **What runs in there.** Rest the pointer on a terminal for its CPU share, memory, programs, open ports and Git branch.
-- **Completions from your own shell.** A menu under the line shows what zsh knows: options with their meaning, files, branches. Earlier commands show in gray while you type.
+- **Completions from your own shell.** A menu under the line shows what your zsh, fish or bash 5 knows: options with their meaning, files, branches. Earlier commands show in gray while you type.
 - **Commands from your own agent.** Type `# find large files` and press Tab. Claude, Codex, Gemini or Ollama on your Mac writes the command, and you decide whether to run it.
 - **One search for everything.** Shift+Cmd+P finds commands and terminals, and there is one each for the history, your snippets and the output of all terminals.
 - **Sessions survive a restart.** Windows, tabs, splits, folders, agent sessions and the last output come back. A session continues when you open its tab.

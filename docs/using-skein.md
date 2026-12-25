@@ -28,15 +28,22 @@ Shift+Cmd+W closes a window with its workspaces, and Shift+Cmd+T in another wind
 
 ## Completions
 
-Tab opens a menu under the line with everything zsh can complete there: subcommands and options with their meaning, files, branches, hosts. It also opens by itself while you type. Tab and the arrows go through it, Return takes the selected entry, and Escape closes it. If nothing starts like the word, letters in the right order are enough, so `cko` finds `checkout`.
+Tab opens a menu under the line with everything your shell can complete there: subcommands and options with their meaning, files, branches, hosts. It also opens by itself while you type. Tab and the arrows go through it, Return takes the selected entry, and Escape closes it. If nothing starts like the word, letters in the right order are enough, so `cko` finds `checkout`.
 
-Skein asks your own zsh for all of this, with your completions, functions and folder. Nothing leaves your Mac. For a program without completions the menu shows words that you used with it before. Once you have run its help yourself, such as `tool --help`, it also lists the subcommands and options from there.
+Skein asks your own shell for all of this, with your completions, functions and folder. Nothing leaves your Mac. For a program without completions the menu shows words that you used with it before. Once you have run its help yourself, such as `tool --help`, it also lists the subcommands and options from there.
 
-In gray stands the rest of the last command in the history of your zsh that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge.
+In gray stands the rest of the last command in the history of your shell that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge, and in fish its own suggestions do.
 
-All of this needs zsh, the shell that macOS starts with. So do questions.
+## Shells
 
-If bash is the login shell of your account, the history, snippets, the return of the output after a restart, and tabs that start with a command work too, such as a file, an ssh link or an agent session. This is tested with the bash 3.2 of macOS, not with a newer one. fish has none of these additions. The rest of the terminal does not depend on the shell.
+New terminals start the login shell of your account. The Terminal page of the settings has a choice of the others that are installed: zsh, bash and fish.
+
+| | zsh | fish | bash 5 | bash of macOS (3.2) |
+|---|---|---|---|---|
+| Menu of completions and questions with `#` | yes | yes | yes | no |
+| History, snippets, output after a restart, tabs that start with a command | yes | yes | yes | yes |
+
+bash itself knows few completions and no meanings for them. The package `bash-completion` of Homebrew adds many. Skein is tested with fish 4.10 and bash 5.3. The rest of the terminal does not depend on the shell.
 
 ## Questions
 
@@ -130,6 +137,6 @@ Closing a terminal, a workspace or a window, or quitting, asks first while an ag
 
 Windows, tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs are not started again.
 
-The last 2,000 lines of output come back above the new prompt, in terminals with zsh or bash. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
+The last 2,000 lines of output come back above the new prompt, in terminals with zsh, bash or fish. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
 
 If the file with the saved workspaces cannot be read, Skein says so, keeps it under a new name and starts with new workspaces.

@@ -1,10 +1,12 @@
 # Brand
 
+<img src="docs/icon.png" width="96" alt="The Skein icon">
+
 **Name:** Skein, a flock flying in a V: many sessions, one direction. The storage keeps the first name (bundle ID `dev.local.terminal-prototype`, data folder, Swift module), so saved workspaces carry over.
 
 **Mark:** Slipstream, lines of terminal output lifted by a wing you do not see. The middle line is coral: the session that needs you. Lines swell and thin with the space between them and never touch. The mark is the app icon and never appears in the window, where it would read as one more status symbol.
 
-[Mark.swift](scripts/icon/Mark.swift) is its only source, and [scripts/icon.sh](scripts/icon.sh) draws the app icon from it. The lines run from edge to edge of a light tile. Small icons get fewer lines, not a scaled copy:
+[Mark.swift](scripts/icon/Mark.swift) is its source, and [scripts/icon.sh](scripts/icon.sh) draws the app icon from it. The website and the [banner](scripts/banner.mjs) of the README stretch the same lines to the width of a page. The lines run from edge to edge of a light tile. Small icons get fewer lines, not a scaled copy:
 
 | Icon | Lines |
 |---|---|
@@ -29,7 +31,7 @@ The versions for 16 and 32 points show on Retina displays. Other displays scale 
 
 The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Text has a contrast of at least 4.5 to 1.
 
-**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the arrow at a port and the arrow and plus at a workspace are the system's own (SF Symbols).
+**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port and the arrow and plus at a workspace are the system's own (SF Symbols).
 
 **Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
 
@@ -40,5 +42,7 @@ The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. 
 | 820 points or wider | list, or rail if you fold it | as you made them |
 | narrower | rail with symbol and number | halves below 220 points go on top of each other |
 | too small for all halves | rail | only the focused half |
+
+**Motion:** only when something changed, and short: 0.12 to 0.25 seconds. The hand waves once when a session starts to wait. Besides the system's spinner, nothing in the window moves all the time. The website shows more, but there too every movement means something: the coral line goes to the session that needs you. Reduced motion shows the last state at once.
 
 **Voice:** short and literal. Say what a session needs ("Allow Bash?", "Has a question"), without exclamation marks or cheer.

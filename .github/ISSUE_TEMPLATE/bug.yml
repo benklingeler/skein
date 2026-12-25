@@ -1,0 +1,29 @@
+name: Bug
+description: Something in Skein does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: With the steps to see it again, if you know them. Remove private paths and names from screenshots.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: 15.5, MacBook Air M2
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Skein commit
+      description: The output of git rev-parse --short HEAD in the folder you built from.
+      placeholder: 8ad4bd2
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and its version, if one is involved
+      placeholder: Claude Code 2.1.358

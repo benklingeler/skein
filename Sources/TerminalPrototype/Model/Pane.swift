@@ -9,6 +9,11 @@ final class Pane: Identifiable {
     private(set) var title = ""
     private(set) var directory: String
     private(set) var agent: AgentStatus?
+    private(set) var tasks = TaskList()
+    /// What a program says it is doing, with "sk status".
+    private(set) var note: String?
+    /// The session that the status is about.
+    @ObservationIgnored private var agentSession: String?
     /// The Claude session to continue after a restart. A session without a prompt cannot be continued.
     private(set) var claudeSession: UUID?
     private var hasStarted = false
@@ -62,11 +67,36 @@ final class Pane: Identifiable {
     }
 
     func received(_ event: HookEvent, isWatched: Bool, now: Date = .now) {
+        guard !isFromNestedSession(event) else { return }
         let next = AgentStatus.next(after: agent, event: event, now: now)
         if next != agent { agent = next }
+        agentSession = next == nil ? nil : event.sessionID
         if isWatched { markSeen() }
+        var tasks = tasks
+        tasks.received(event)
+        if tasks != self.tasks { self.tasks = tasks }
+        if Self.endsNote(event) { noteChanged(to: "") }
         let session = Self.resumableSession(after: event)
         if session != claudeSession { claudeSession = session }
+    }
+
+    /// Claude can start another `claude`, for example in a script. It has the same pane but is not what the user sees.
+    private func isFromNestedSession(_ event: HookEvent) -> Bool {
+        guard agent != nil, let agentSession, agentSession != event.sessionID else { return false }
+        return event.name != HookEvent.Name.sessionStart.rawValue || event.source == "startup"
+    }
+
+    /// What Claude said about its work holds for one turn.
+    private static func endsNote(_ event: HookEvent) -> Bool {
+        switch HookEvent.Name(rawValue: event.name) {
+        case .userPromptSubmit, .stop, .stopFailure, .interrupt, .sessionEnd: true
+        default: false
+        }
+    }
+
+    func noteChanged(to text: String) {
+        let note = text.isEmpty ? nil : text
+        if note != self.note { self.note = note }
     }
 
     private static func resumableSession(after event: HookEvent) -> UUID? {
@@ -84,8 +114,11 @@ final class Pane: Identifiable {
 
     /// Claude Code reports no end when it is killed; the shell prompt coming back shows it.
     func commandFinished() {
+        noteChanged(to: "")
         guard agent != nil else { return }
         agent = nil
+        agentSession = nil
+        tasks = TaskList()
         claudeSession = nil
     }
 }

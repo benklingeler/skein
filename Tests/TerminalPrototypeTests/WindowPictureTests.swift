@@ -40,10 +40,24 @@ struct WindowPictureTests {
         let first = store.workspaces[0].panes
         let second = store.workspaces[1].panes
         show(.init(.userPromptSubmit), "Fix the login page", in: first[0], since: 60 * 7)
-        show(.init(.permissionRequest, tool: "Bash"), "Update the packages", in: first[1])
+        for (id, subject) in [("1", "Find the cause"), ("2", "Fix the redirect after signing in"), ("3", "Write tests")] {
+            first[0].received(.task(id, subject), isWatched: false)
+        }
+        for (id, status) in [("1", "completed"), ("2", "in_progress")] {
+            var update = HookEvent(.postToolUse, tool: "TaskUpdate")
+            update.toolInput = .init(taskID: id, status: status)
+            first[0].received(update, isWatched: false)
+        }
+        var request = HookEvent(.permissionRequest, tool: "Bash")
+        request.toolInput = .init(command: "pnpm update --recursive --latest && pnpm install --frozen-lockfile=false")
+        show(request, "Update the packages", in: first[1])
         show(.init(.preToolUse, tool: "AskUserQuestion"), "Plan the release", in: first[2], since: 60 * 130)
-        show(.init(.sessionStart), "Claude Code", in: second[0])
-        show(.init(.stop), "Write tests for the import of very large files", in: second[1], since: 60 * 3)
+        show(.init(.userPromptSubmit), "Move the customers", in: second[0])
+        second[0].noteChanged(to: "Migrating customers, 3 of 12")
+        var stop = HookEvent(.stop)
+        stop.lastAnswer = "The import now reads files **line by line**, so a 4 GB file needs 60 MB of memory. "
+            + "I added tests for empty files, files without a last line break and files that are not UTF-8."
+        show(stop, "Write tests for the import of very large files", in: second[1], since: 60 * 3)
         show(.init(.stopFailure, error: "rate_limit"), "Clean up the styles", in: second[2])
         show(.init(.permissionRequest, tool: "mcp__calendar__list_events"), "Check dates", in: second[3])
         try await save(window, "states-\(theme)")
@@ -64,7 +78,8 @@ struct WindowPictureTests {
         try await Task.sleep(for: .seconds(1))
         try await saveCard(TerminalCard(pane: first[1]), in: window.appearance, "card-terminal-\(theme)")
         try await saveCard(TerminalCard(pane: first[0]), in: window.appearance, "card-idle-\(theme)")
-        try await saveCard(WorkspaceCard(workspace: store.workspaces[0]), in: window.appearance, "card-workspace-\(theme)")
+        try await saveCard(TerminalCard(pane: second[1]), in: window.appearance, "card-finished-\(theme)")
+        try await saveCard(WorkspaceCard(workspace: store.workspaces[0]),in: window.appearance, "card-workspace-\(theme)")
         try await saveCard(WorkspaceCard(workspace: store.workspaces[1]), in: window.appearance, "card-long-\(theme)")
 
         store.saveForQuit()
@@ -123,6 +138,13 @@ struct WindowPictureTests {
 
 private extension HookEvent {
     init(_ name: Name, tool: String? = nil, error: String? = nil) {
-        self.init(name: name.rawValue, sessionID: UUID().uuidString, toolName: tool, error: error)
+        self.init(name: name.rawValue, sessionID: "s", toolName: tool, error: error)
+    }
+
+    static func task(_ id: String, _ subject: String) -> HookEvent {
+        var event = HookEvent(.taskCreated)
+        event.taskID = id
+        event.taskSubject = subject
+        return event
     }
 }

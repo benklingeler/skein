@@ -65,6 +65,30 @@ struct AgentStatusTests {
         #expect(phase(after: event(.userPromptSubmit), event(.sessionEnd)) == nil)
     }
 
+    @Test func aTurnThatWaitsForItsAgentsIsNotFinished() {
+        var stop = event(.stop)
+        stop.backgroundTasks = [
+            .init(type: "subagent", status: "running"), .init(type: "subagent", status: "completed"),
+            .init(type: "shell", status: "running"),
+        ]
+        let status = AgentStatus.next(after: nil, event: stop, now: start)
+        #expect(status == AgentStatus(phase: .working, since: start, detail: "Waiting for 1 agent"))
+
+        stop.backgroundTasks = [.init(type: "shell", status: "running")]
+        stop.lastAnswer = "The server runs."
+        let next = AgentStatus.next(after: status, event: stop, now: start)
+        #expect(next == AgentStatus(phase: .finished, since: start, detail: "The server runs."))
+    }
+
+    @Test func answersAreCutToTheirFirstLine() {
+        #expect("\n# Done\n\n- Fixed the [login](https://a.b) in `main.swift`\n- More".excerpt == "Fixed the login in main.swift")
+        #expect("# Only a heading".excerpt == "Only a heading")
+        #expect("2 * 3 * 4 is 24".excerpt == "2 * 3 * 4 is 24")
+        #expect(" \n".excerpt == nil)
+        #expect(String(repeating: "a", count: 300).excerpt?.count == 200)
+        #expect("rm *.log\necho".firstLine == "rm *.log")
+    }
+
     @Test func unknownEventsChangeNothing() {
         let working = AgentStatus(phase: .working, since: start)
         let unknown = HookEvent(name: "SomethingNew", sessionID: "s")

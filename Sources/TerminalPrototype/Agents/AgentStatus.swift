@@ -19,6 +19,8 @@ struct AgentStatus: Equatable {
 
     var phase: Phase
     var since: Date
+    /// What the approval or question is about, what Claude answered last, or what it still waits for.
+    var detail: String?
     var isSeen = false
 
     var needsAttention: Bool {
@@ -49,15 +51,17 @@ extension AgentStatus {
         case .userPromptSubmit:
             return current.moved(to: .working, now: now)
         case .permissionRequest:
-            return current.moved(to: .waiting(request(for: event.toolName)), now: now)
+            return afterRequest(current, event: event, now: now)
         case .preToolUse:
             return afterToolStart(current, event: event, now: now)
         case .postToolUse, .postToolUseFailure:
             return afterToolEnd(current, event: event, now: now)
         case .notification:
             return afterNotification(current, event: event, now: now)
+        case .taskCreated, .taskCompleted:
+            return current
         case .stop:
-            return current.moved(to: .finished, now: now)
+            return afterTurn(current, event: event, now: now)
         case .stopFailure:
             return current.moved(to: .failed(failureText(event.error)), now: now)
         case .interrupt:
@@ -73,10 +77,26 @@ extension AgentStatus {
         return Optional(self).moved(to: .working, now: now)
     }
 
+    private static func afterRequest(_ current: AgentStatus?, event: HookEvent, now: Date) -> AgentStatus {
+        current.moved(
+            to: .waiting(request(for: event.toolName)), detail: event.toolInput?.summary?.firstLine, now: now
+        )
+    }
+
+    /// Claude ends its turn while its agents go on, and starts the next one by itself when they are done.
+    private static func afterTurn(_ current: AgentStatus?, event: HookEvent, now: Date) -> AgentStatus {
+        let agents = event.backgroundTasks?.count(where: \.isRunningAgent) ?? 0
+        guard agents == 0 else {
+            let detail = "Waiting for \(agents) agent\(agents == 1 ? "" : "s")"
+            return current.moved(to: .working, detail: detail, now: now)
+        }
+        return current.moved(to: .finished, detail: event.lastAnswer?.excerpt, now: now)
+    }
+
     private static func afterToolStart(_ current: AgentStatus?, event: HookEvent, now: Date) -> AgentStatus? {
         switch request(for: event.toolName) {
         case .question, .plan:
-            return current.moved(to: .waiting(request(for: event.toolName)), now: now)
+            return afterRequest(current, event: event, now: now)
         case .permission, .input:
             // A parallel tool can start while another one still waits for an answer.
             if case .waiting = current?.phase { return current }
@@ -95,7 +115,7 @@ extension AgentStatus {
     private static func afterNotification(_ current: AgentStatus?, event: HookEvent, now: Date) -> AgentStatus? {
         switch event.notificationType {
         case "elicitation_dialog", "elicitation_url_dialog":
-            return current.moved(to: .waiting(.input), now: now)
+            return current.moved(to: .waiting(.input), detail: event.message?.firstLine, now: now)
         case "elicitation_complete", "elicitation_response":
             return current.moved(to: .working, now: now)
         default:
@@ -126,8 +146,11 @@ extension AgentStatus {
 }
 
 private extension AgentStatus? {
-    func moved(to phase: AgentStatus.Phase, now: Date) -> AgentStatus {
-        guard let self, self.phase == phase else { return AgentStatus(phase: phase, since: now) }
-        return self
+    func moved(to phase: AgentStatus.Phase, detail: String? = nil, now: Date) -> AgentStatus {
+        guard var next = self, next.phase == phase else {
+            return AgentStatus(phase: phase, since: now, detail: detail)
+        }
+        next.detail = detail
+        return next
     }
 }

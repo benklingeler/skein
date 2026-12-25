@@ -15,6 +15,8 @@ final class WorkspaceStore {
     }
 
     @ObservationIgnored var onNotification: ((Pane, _ title: String, _ text: String) -> Void)?
+    /// A program asks for a notice with the sk command.
+    @ObservationIgnored var onNotify: ((Pane, _ text: String) -> Void)?
     @ObservationIgnored var onBell: (() -> Void)?
     /// What became of a workspace file that could not be read at the start.
     @ObservationIgnored private(set) var damage: Damage?
@@ -135,10 +137,20 @@ final class WorkspaceStore {
     }
 
     func received(_ event: HookEvent, for paneID: UUID) {
-        guard let workspace = workspace(of: paneID), let pane = workspace.pane(paneID) else { return }
-        let isWatched = isWindowActive && workspace === active && workspace.focusedPaneID == paneID
-        pane.received(event, isWatched: isWatched)
+        guard let pane = workspace(of: paneID)?.pane(paneID) else { return }
+        pane.received(event, isWatched: isWatched(pane))
     }
+
+    func received(_ message: PaneMessage, for paneID: UUID) {
+        guard let pane = workspace(of: paneID)?.pane(paneID) else { return }
+        switch message {
+        case let .status(text): pane.noteChanged(to: text)
+        case let .notify(text): onNotify?(pane, text)
+        }
+    }
+
+    /// Whether the user has the pane in front of them.
+    func isWatched(_ pane: Pane) -> Bool { isWindowActive && active.focusedPaneID == pane.id }
 
     private func workspace(of pane: UUID) -> Workspace? {
         workspaces.first { $0.pane(pane) != nil }

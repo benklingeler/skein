@@ -24,6 +24,11 @@ do {
     switch command {
     case .help: print(Command.usage)
     case let .open(request): try await request.send(openApp: openApp)
+    case let .tell(message):
+        guard let link = PaneLink() else { throw Command.Failure(description: "this is not a Skein terminal") }
+        try await link.send(message)
+    case .hook:
+        await PaneLink()?.forward(hook: FileHandle.standardInput.readDataToEndOfFile())
     }
 } catch {
     FileHandle.standardError.write(Data("sk: \(error)\n".utf8))

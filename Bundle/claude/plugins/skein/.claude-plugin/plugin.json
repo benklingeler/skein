@@ -1,0 +1,6 @@
+{
+  "name": "skein",
+  "version": "1.0.0",
+  "description": "Shows in the tabs of the Skein terminal what Claude is doing, and lets Claude report progress and send notifications.",
+  "author": { "name": "Skein" }
+}

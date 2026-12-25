@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 import Testing
 @testable import TerminalPrototype
 
@@ -202,6 +203,46 @@ struct AttentionNotifierTests {
         notifier.programNotified(pane, title: "Claude Code", body: "Waiting for you")
 
         #expect(presenter.shown.isEmpty)
+    }
+
+    @Test func theNoticeSaysWhatItIsAbout() async throws {
+        let (store, pane) = try makeStore()
+        let presenter = FakePresenter()
+        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        defer { withExtendedLifetime(notifier) {} }
+
+        var request = HookEvent(name: HookEvent.Name.permissionRequest.rawValue, sessionID: "s")
+        request.toolName = "Bash"
+        request.toolInput = .init(command: "git push\necho done")
+        store.received(request, for: pane.id)
+        try await wait { presenter.shown.map(\.body) == ["Allow Bash?\ngit push"] }
+
+        var stop = HookEvent(name: HookEvent.Name.stop.rawValue, sessionID: "s")
+        stop.lastAnswer = "## Result\n\nThe **login** works again."
+        store.received(stop, for: pane.id)
+        try await wait { presenter.shown.last?.body == "Finished\nThe login works again." }
+    }
+
+    @Test func skNotifiesWhileClaudeWorksUnlessThePaneIsInFront() async throws {
+        let (store, pane) = try makeStore()
+        let presenter = FakePresenter()
+        let notifier = AttentionNotifier(store: store, presenter: presenter, delay: delay)
+        store.onNotify = { notifier.notified($0, text: $1) }
+
+        send(.userPromptSubmit, to: pane, in: store)
+        store.received(.notify("It is live"), for: pane.id)
+        #expect(presenter.permissionRequests == 1)
+        #expect(presenter.shown.map(\.body) == ["It is live"])
+
+        store.isWindowActive = true
+        notifier.windowBecameActive()
+        #expect(presenter.withdrawn == [pane.id])
+        store.received(.notify("Nobody has to hear this"), for: pane.id)
+        #expect(presenter.shown.count == 1)
+
+        store.addTab()
+        store.received(.notify("From the background"), for: pane.id)
+        #expect(presenter.shown.map(\.body) == ["It is live", "From the background"])
     }
 
     @Test func theBellBouncesOnlyWithTheWindowInTheBack() throws {

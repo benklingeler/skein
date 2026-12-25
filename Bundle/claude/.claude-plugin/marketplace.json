@@ -1,0 +1,12 @@
+{
+  "name": "skein",
+  "description": "The Claude Code plugin of the Skein terminal.",
+  "owner": { "name": "Skein" },
+  "plugins": [
+    {
+      "name": "skein",
+      "source": "./plugins/skein",
+      "description": "Shows in the tabs of the Skein terminal what Claude is doing, and lets Claude report progress and send notifications."
+    }
+  ]
+}

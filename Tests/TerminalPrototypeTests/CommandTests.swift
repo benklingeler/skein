@@ -33,9 +33,20 @@ struct CommandTests {
         #expect(try Command(["--help"], in: directory) == .help)
     }
 
+    @Test func messagesForThePaneAreUnderstood() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appending(path: "status"), withIntermediateDirectories: true)
+        #expect(try Command(["status", "Tests,", "2 of 3\n"], in: directory) == .tell(.status("Tests, 2 of 3")))
+        #expect(try Command(["status", "--clear"], in: directory) == .tell(.status("")))
+        #expect(try Command(["notify", "Done"], in: directory) == .tell(.notify("Done")))
+        #expect(try Command(["notify", "--help"], in: directory) == .help)
+        #expect(try Command(["hook"], in: directory) == .hook)
+        #expect(try opened("./status") == OpenRequest(path: "\(directory)/status"))
+    }
+
     @Test(arguments: [
         ["missing"], ["my site:3"], ["-w", "notes.md"], ["-n", "Site"], ["-w", "-n"], ["-x"], ["notes.md", "my site"],
-        ["--", "-w"],
+        ["--", "-w"], ["status"], ["notify", " "],
     ])
     func mistakesAreReported(arguments: [String]) {
         defer { try? FileManager.default.removeItem(at: folder) }

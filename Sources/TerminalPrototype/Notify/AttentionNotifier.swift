@@ -58,16 +58,29 @@ final class AttentionNotifier {
         ))
     }
 
+    /// Somebody used the sk command for this, so it also comes while Claude works and from a tab in the background.
+    func notified(_ pane: Pane, text: String) {
+        guard !store.isWatched(pane) else { return }
+        askForPermissionOnce()
+        programNotices.insert(pane.id)
+        presenter.show(Notice(
+            pane: pane.id, title: pane.displayTitle, subtitle: workspaceName(of: pane.id), body: text, playsSound: true
+        ))
+    }
+
     func bellRang() {
         if !store.isWindowActive { presenter.bounce() }
     }
 
     func windowBecameActive() {
-        let panes = store.panes
-        for id in programNotices where panes.first(where: { $0.id == id })?.agent == nil {
-            presenter.withdraw(id)
-            programNotices.remove(id)
-        }
+        programNotices.forEach(presenter.withdraw)
+        programNotices = []
+    }
+
+    private func askForPermissionOnce() {
+        guard !hasAskedForPermission else { return }
+        hasAskedForPermission = true
+        presenter.askForPermission()
     }
 
     private func observe() {
@@ -88,10 +101,7 @@ final class AttentionNotifier {
         }
 
         // The user is at the Mac when the first session starts.
-        if hasAgent, !hasAskedForPermission {
-            hasAskedForPermission = true
-            presenter.askForPermission()
-        }
+        if hasAgent { askForPermissionOnce() }
         if waiting.count != badge {
             badge = waiting.count
             presenter.setBadge(badge)
@@ -123,8 +133,8 @@ final class AttentionNotifier {
         requests[id]?.isShown = true
         programNotices.remove(id)
         presenter.show(Notice(
-            pane: id, title: pane.displayTitle, subtitle: workspaceName(of: id), body: agent.label,
-            playsSound: agent.isStuck
+            pane: id, title: pane.displayTitle, subtitle: workspaceName(of: id),
+            body: [agent.label, agent.detail].compactMap(\.self).joined(separator: "\n"), playsSound: agent.isStuck
         ))
     }
 

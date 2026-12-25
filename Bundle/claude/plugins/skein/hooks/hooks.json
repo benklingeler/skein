@@ -1,0 +1,18 @@
+{
+  "description": "Reports each step of a session to the Skein terminal it runs in. Does nothing in other terminals.",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "TaskCreated": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "TaskCompleted": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "StopFailure": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "Interrupt": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook", "timeout": 2 }] }]
+  }
+}

@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 import Testing
 @testable import TerminalPrototype
 
@@ -46,22 +47,113 @@ struct AgentIntegrationTests {
         #expect(received.map(\.1.name) == ["Stop"])
     }
 
-    @Test func claudeSettingsHoldAHookForEveryEvent() throws {
-        let data = try AgentIntegration.claudeSettings(port: 4242)
-        let settings = try #require(JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
-        let hooks = try #require(settings["hooks"])
+    private struct Hooks: Decodable {
+        struct Group: Decodable { let hooks: [Hook] }
+        struct Hook: Decodable { let command: String }
+
+        let hooks: [String: [Group]]
+    }
+
+    private func pluginHooks() throws -> [String: [Hooks.Group]] {
+        let file = PaneHarness.plugin.appending(path: "hooks/hooks.json")
+        return try JSONDecoder().decode(Hooks.self, from: Data(contentsOf: file)).hooks
+    }
+
+    @Test func thePluginHasAHookForEveryEvent() throws {
+        let hooks = try pluginHooks()
         #expect(Set(hooks.keys) == Set(HookEvent.Name.allCases.map(\.rawValue)))
-        let text = String(decoding: data, as: UTF8.self)
-        #expect(text.contains("http://127.0.0.1:4242/hook"))
-        #expect(!text.contains("Bearer"))
+        #expect(Set(hooks.values.flatMap { $0 }.flatMap(\.hooks).map(\.command)).count == 1)
+    }
+
+    /// Runs a command line in a shell with only these variables.
+    private nonisolated func run(
+        _ command: String, environment: [String: String], input: String = ""
+    ) async throws -> (status: Int32, errors: String) {
+        try await Task.detached {
+            let process = Process()
+            process.executableURL = URL(filePath: "/bin/sh")
+            process.arguments = ["-c", command]
+            process.environment = environment
+            let stdin = Pipe(), errors = Pipe()
+            process.standardInput = stdin
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = errors
+            try process.run()
+            try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+            try stdin.fileHandleForWriting.close()
+            let text = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            return (process.terminationStatus, text)
+        }.value
+    }
+
+    @Test func thePluginAndSkReachThePane() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (events, eventSink) = AsyncStream.makeStream(of: (UUID, HookEvent).self)
+        let (messages, messageSink) = AsyncStream.makeStream(of: (UUID, PaneMessage).self)
+        let integration = try AgentIntegration(
+            folder: folder, plugin: PaneHarness.plugin, sk: PaneHarness.command,
+            message: { messageSink.yield(($0, $1)) }, handler: { eventSink.yield(($0, $1)) }
+        )
+        try await integration.start()
+        defer { integration.stop() }
+        let pane = UUID()
+        let environment = integration.environment(for: pane)
+        let hook = try #require(try pluginHooks()["Stop"]?.first?.hooks.first?.command)
+        let sk = "'\(PaneHarness.plugin.path)/bin/sk'"
+
+        let payload = #"{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"Done"}"#
+        #expect(try await run(hook, environment: environment, input: payload) == (0, ""))
+        #expect(try await run("\(sk) status 'Deploying,  2 of 3'", environment: environment) == (0, ""))
+        #expect(try await run("\(sk) status --clear", environment: environment) == (0, ""))
+        #expect(try await run("\(sk) notify It is live", environment: environment) == (0, ""))
+        eventSink.finish()
+        messageSink.finish()
+
+        var received: [(UUID, HookEvent)] = []
+        for await event in events { received.append(event) }
+        #expect(received.map(\.0) == [pane])
+        #expect(received.map(\.1.lastAnswer) == ["Done"])
+        var told: [(UUID, PaneMessage)] = []
+        for await message in messages { told.append(message) }
+        #expect(told.allSatisfy { $0.0 == pane })
+        #expect(told.map(\.1) == [.status("Deploying, 2 of 3"), .status(""), .notify("It is live")])
+    }
+
+    @Test func withoutTheAppHooksStaySilentAndSkSaysWhy() async throws {
+        let hook = try #require(try pluginHooks()["Stop"]?.first?.hooks.first?.command)
+        let sk = "'\(PaneHarness.command.path)'"
+        #expect(try await run(hook, environment: [:], input: "{}") == (0, ""))
+        #expect(try await run("\(sk) status Working", environment: [:]) == (1, "sk: this is not a Skein terminal\n"))
+
+        let gone = [
+            "TERMINAL_SK": PaneHarness.command.path, "TERMINAL_PANE": UUID().uuidString,
+            "TERMINAL_HOOK_TOKEN": "t", "TERMINAL_HOOK_URL": "http://127.0.0.1:9",
+        ]
+        #expect(try await run(hook, environment: gone, input: "{}") == (0, ""))
+        #expect(try await run("\(sk) notify Done", environment: gone) == (1, "sk: Skein does not answer\n"))
+    }
+
+    @Test func toolInputsOfAnyShapeAreRead() throws {
+        func input(_ json: String) throws -> HookEvent.ToolInput? {
+            let payload = #"{"hook_event_name":"PreToolUse","session_id":"s","tool_input":\#(json)}"#
+            return try JSONDecoder().decode(HookEvent.self, from: Data(payload.utf8)).toolInput
+        }
+        #expect(try input(#"{"command":"git push","description":"Push"}"#)?.summary == "git push")
+        #expect(try input(#"{"questions":[{"question":"Tea or coffee?","options":[]}]}"#)?.summary == "Tea or coffee?")
+        #expect(try input(#"{"file_path":"/tmp/a.txt","content":"x"}"#)?.summary == "/tmp/a.txt")
+        #expect(try input(#"{"taskId":"1","status":"in_progress"}"#)?.taskID == "1")
+        #expect(try input(#"{"command":{"name":"x"},"url":3}"#)?.summary == nil)
+        #expect(try input("[1]")?.summary == nil)
     }
 
     /// Runs a real interactive zsh with a stand-in `claude` that prints its arguments.
     @Test(arguments: [
-        ("claude --model haiku", "--settings SETTINGS --model haiku"),
-        ("claude --settings mine.json", "--settings mine.json"),
+        ("claude --model haiku", "--plugin-dir PLUGIN --model haiku"),
+        ("claude --settings mine.json", "--plugin-dir PLUGIN --settings mine.json"),
     ])
-    func zshPassesTheSettingsToClaude(command: String, expected: String) throws {
+    func zshPassesThePluginToClaude(command: String, expected: String) throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let home = folder.appending(path: "home")
@@ -70,8 +162,6 @@ struct AgentIntegrationTests {
         for directory in [home, bin, startup] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
-        let settings = folder.appending(path: "settings.json")
-        try Data("{}".utf8).write(to: settings)
         try Data(AgentIntegration.zshStartup.utf8).write(to: startup.appending(path: ".zshenv"))
         try Data("USER_FILE=loaded\n".utf8).write(to: home.appending(path: ".zshrc"))
         let claude = bin.appending(path: "claude")
@@ -85,7 +175,7 @@ struct AgentIntegrationTests {
             "HOME": home.path,
             "PATH": "\(bin.path):/usr/bin:/bin",
             "ZDOTDIR": startup.path,
-            "TERMINAL_CLAUDE_SETTINGS": settings.path,
+            "TERMINAL_CLAUDE_PLUGIN": PaneHarness.plugin.path,
         ]
         let input = Pipe(), output = Pipe()
         process.standardInput = input
@@ -97,7 +187,7 @@ struct AgentIntegrationTests {
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
 
-        #expect(text.contains("args: " + expected.replacingOccurrences(of: "SETTINGS", with: settings.path)))
+        #expect(text.contains("args: " + expected.replacingOccurrences(of: "PLUGIN", with: PaneHarness.plugin.path)))
         #expect(text.contains("user file: loaded"))
     }
 }

@@ -2,12 +2,11 @@ import Foundation
 import SkeinLink
 
 /// Connects the Claude Code sessions in the panes to the app, without touching the user's Claude settings:
-/// a `claude` function in each pane's zsh passes a settings file with extra hooks for that session.
+/// a `claude` function in each pane's zsh passes the Skein plugin, whose hooks and skill talk to the app through sk.
 final class AgentIntegration {
     private enum Variable {
-        static let pane = "TERMINAL_PANE"
-        static let token = "TERMINAL_HOOK_TOKEN"
-        static let settings = "TERMINAL_CLAUDE_SETTINGS"
+        static let plugin = "TERMINAL_CLAUDE_PLUGIN"
+        static let sk = "TERMINAL_SK"
         static let userZdotdir = "TERMINAL_USER_ZDOTDIR"
         static let resume = "TERMINAL_RESUME"
         static let file = "TERMINAL_FILE"
@@ -16,14 +15,31 @@ final class AgentIntegration {
 
     private let server: HookServer
     private let folder: URL
+    private let plugin: URL?
+    private let sk: URL?
 
     private var port: UInt16 = 0
 
     init(
-        folder: URL, open: @escaping HookServer.OpenHandler = { _ in }, handler: @escaping HookServer.Handler
+        folder: URL, plugin: URL? = bundledPlugin, sk: URL? = bundledCommand,
+        open: @escaping HookServer.OpenHandler = { _ in },
+        message: @escaping HookServer.MessageHandler = { _, _ in }, handler: @escaping HookServer.Handler
     ) throws {
         self.folder = folder
-        server = try HookServer(open: open, handler: handler)
+        self.plugin = plugin
+        self.sk = sk
+        server = try HookServer(open: open, message: message, handler: handler)
+    }
+
+    /// In the app, or in the repository after "swift run" there.
+    private static var bundledPlugin: URL? {
+        [Bundle.main.resourceURL, URL(filePath: "Bundle")]
+            .compactMap { $0?.appending(path: "claude/plugins/skein") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    private static var bundledCommand: URL? {
+        Bundle.main.executableURL?.deletingLastPathComponent().appending(path: "sk")
     }
 
     /// Lets the sk command reach the app, once there is a window to open something in.
@@ -31,13 +47,11 @@ final class AgentIntegration {
         try Connection(port: port, token: server.token).write(to: folder)
     }
 
-    private var settingsFile: URL { folder.appending(path: "claude-settings.json") }
     private var zshFolder: URL { folder.appending(path: "zsh") }
 
     func start() async throws {
         port = try await server.start()
         try FileManager.default.createDirectory(at: zshFolder, withIntermediateDirectories: true)
-        try Self.claudeSettings(port: port).write(to: settingsFile, options: .atomic)
         try Data(Self.zshStartup.utf8).write(to: zshFolder.appending(path: ".zshenv"), options: .atomic)
     }
 
@@ -48,11 +62,13 @@ final class AgentIntegration {
 
     func environment(for pane: UUID, start: StartCommand? = nil) -> [String: String] {
         var environment = [
-            Variable.pane: pane.uuidString,
-            Variable.token: server.token,
-            Variable.settings: settingsFile.path,
+            PaneLink.Variable.pane: pane.uuidString,
+            PaneLink.Variable.token: server.token,
+            PaneLink.Variable.address: "http://127.0.0.1:\(port)",
             "ZDOTDIR": zshFolder.path,
         ]
+        environment[Variable.plugin] = plugin?.path
+        environment[Variable.sk] = sk?.path
         environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
         switch start {
         case let .resume(session):
@@ -64,34 +80,6 @@ final class AgentIntegration {
             break
         }
         return environment
-    }
-
-    static func claudeSettings(port: UInt16) throws -> Data {
-        let url = "http://127.0.0.1:\(port)/hook"
-        let http: [String: Any] = [
-            "type": "http",
-            "url": url,
-            "timeout": 2,
-            "headers": [
-                HookRequest.paneHeader: "$\(Variable.pane)",
-                HookRequest.tokenHeader: "$\(Variable.token)",
-            ],
-            "allowedEnvVars": [Variable.pane, Variable.token],
-        ]
-        // Claude Code runs no HTTP hooks for SessionStart.
-        let command: [String: Any] = [
-            "type": "command",
-            "timeout": 2,
-            "command": "curl -s --max-time 1 -H \"\(HookRequest.paneHeader): $\(Variable.pane)\" "
-                + "-H \"\(HookRequest.tokenHeader): $\(Variable.token)\" --data-binary @- \(url) || true",
-        ]
-        let hooks = Dictionary(uniqueKeysWithValues: HookEvent.Name.allCases.map { name in
-            (name.rawValue, [["hooks": [name == .sessionStart ? command : http]]])
-        })
-        return try JSONSerialization.data(
-            withJSONObject: ["hooks": hooks],
-            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        )
     }
 
     /// Runs Ghostty's startup file, which runs the user's own files, and defines the function after them.
@@ -115,8 +103,8 @@ final class AgentIntegration {
             precmd_functions=(${precmd_functions:#_terminal_define_claude})
             builtin unfunction _terminal_define_claude
             function claude {
-                if [[ -r "$\(Variable.settings)" && -z "${(M)@:#--settings*}" ]]; then
-                    command claude --settings "$\(Variable.settings)" "$@"
+                if [[ -d "$\(Variable.plugin)" ]]; then
+                    command claude --plugin-dir "$\(Variable.plugin)" "$@"
                 else
                     command claude "$@"
                 fi

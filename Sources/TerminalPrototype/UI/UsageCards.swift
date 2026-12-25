@@ -16,10 +16,16 @@ struct TerminalCard: View {
         let usage = monitor.usage[pane.id]
         CardLayout {
             CardHeader(title: pane.displayTitle, place: place)
-            if let agent = pane.agent {
-                Text(agent.label(at: .now))
-                    .font(.system(size: 11, weight: agent.isStuck ? .medium : .regular))
-                    .foregroundStyle(agent.isStuck ? Color.brandCoral : .brandMuted)
+            if !pane.isPaused, let status = pane.statusText() {
+                Text(status)
+                    .font(.system(size: 11, weight: pane.isStuck ? .medium : .regular))
+                    .foregroundStyle(pane.isStuck ? Color.brandCoral : .brandMuted)
+                if let detail = pane.agent?.detail, detail != status {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .lineLimit(4)
+                        .padding(.top, 6)
+                }
             }
         } details: {
             if pane.session.device == nil {

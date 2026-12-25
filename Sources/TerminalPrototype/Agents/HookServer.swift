@@ -6,16 +6,22 @@ import SkeinLink
 nonisolated final class HookServer: Sendable {
     typealias Handler = @MainActor @Sendable (UUID, HookEvent) -> Void
     typealias OpenHandler = @MainActor @Sendable (OpenRequest) -> Void
+    typealias MessageHandler = @MainActor @Sendable (UUID, PaneMessage) -> Void
 
     let token = UUID().uuidString
     private let listener: NWListener
     private let queue = DispatchQueue(label: "hook-server", qos: .utility)
     private let handler: Handler
     private let open: OpenHandler
+    private let message: MessageHandler
     private static let maximumRequestSize = 64 * 1024 * 1024
 
-    init(open: @escaping OpenHandler = { _ in }, handler: @escaping Handler) throws {
+    init(
+        open: @escaping OpenHandler = { _ in }, message: @escaping MessageHandler = { _, _ in },
+        handler: @escaping Handler
+    ) throws {
         self.open = open
+        self.message = message
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
@@ -77,9 +83,13 @@ nonisolated final class HookServer: Sendable {
             Task { @MainActor [open] in open(wanted) }
             return true
         }
-        guard let pane = request.pane,
-              let event = try? JSONDecoder().decode(HookEvent.self, from: request.body)
-        else { return false }
+        guard let pane = request.pane else { return false }
+        if request.path == PaneLink.messagePath {
+            guard let text = try? JSONDecoder().decode(PaneMessage.self, from: request.body) else { return false }
+            Task { @MainActor [message] in message(pane, text) }
+            return true
+        }
+        guard let event = try? JSONDecoder().decode(HookEvent.self, from: request.body) else { return false }
         Task { @MainActor [handler] in handler(pane, event) }
         return true
     }

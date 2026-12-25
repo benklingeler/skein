@@ -63,11 +63,6 @@ public struct Connection: Codable, Sendable {
         guard let url = URL(string: "http://127.0.0.1:\(port)\(Self.path)"),
               let body = try? JSONEncoder().encode(request)
         else { return false }
-        var post = URLRequest(url: url, timeoutInterval: 2)
-        post.httpMethod = "POST"
-        post.httpBody = body
-        post.setValue(token, forHTTPHeaderField: Self.tokenHeader)
-        let response = try? await URLSession(configuration: .ephemeral).data(for: post).1
-        return (response as? HTTPURLResponse)?.statusCode == 204
+        return await url.post(body, headers: [Self.tokenHeader: token], timeout: 2)
     }
 }

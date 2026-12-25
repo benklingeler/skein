@@ -1,0 +1,4 @@
+#!/bin/sh
+# The sk command of the app that this terminal belongs to.
+[ -n "$TERMINAL_SK" ] || { echo "sk: this is not a Skein terminal" >&2; exit 1; }
+exec "$TERMINAL_SK" "$@"

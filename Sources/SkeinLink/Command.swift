@@ -4,6 +4,9 @@ import Foundation
 public enum Command: Equatable, Sendable {
     case help
     case open(OpenRequest)
+    case tell(PaneMessage)
+    /// Passes on the event of a Claude Code hook from standard input. Only the Skein plugin calls it.
+    case hook
 
     public static let usage = """
     Opens a tab or a workspace in Skein.
@@ -15,6 +18,14 @@ public enum Command: Equatable, Sendable {
       sk -w -n <name>       new workspace with a name of its own
 
     Starts Skein if it is not running.
+
+    Inside a Skein terminal, for scripts and for Claude:
+
+      sk status <text>      show what runs here in the sidebar, until it ends
+      sk status --clear     remove that text
+      sk notify <text>      send a notification that leads to this terminal
+
+    A folder or file with such a name opens as ./status.
     """
 
     public struct Failure: Error, Equatable, CustomStringConvertible {
@@ -26,6 +37,10 @@ public enum Command: Equatable, Sendable {
     }
 
     public init(_ arguments: [String], in directory: String) throws(Failure) {
+        if let command = try Self.message(arguments) {
+            self = command
+            return
+        }
         var path: String?
         var name: String?
         var inNewWorkspace = false
@@ -59,6 +74,17 @@ public enum Command: Equatable, Sendable {
         request.inNewWorkspace = inNewWorkspace
         request.workspaceName = name
         self = .open(request)
+    }
+
+    private static func message(_ arguments: [String]) throws(Failure) -> Command? {
+        guard let name = arguments.first, ["status", "notify", "hook"].contains(name) else { return nil }
+        if name == "hook" { return .hook }
+        let rest = arguments.dropFirst()
+        if ["-h", "--help"].contains(rest.first) { return .help }
+        if name == "status", Array(rest) == ["--clear"] { return .tell(.status("")) }
+        let text = rest.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !text.isEmpty else { throw Failure(description: "\(name) needs a text, see sk --help") }
+        return .tell(name == "status" ? .status(text) : .notify(text))
     }
 
     private static func request(for path: String, in directory: String) throws(Failure) -> OpenRequest {

@@ -3,7 +3,7 @@ import SkeinLink
 
 /// An HTTP request from a Claude Code hook or the sk command, parsed from the bytes received so far.
 nonisolated struct HookRequest: Equatable, Sendable {
-    static let paneHeader = "x-terminal-pane"
+    static let paneHeader = PaneLink.paneHeader
     static let tokenHeader = Connection.tokenHeader
 
     enum Progress: Equatable, Sendable {

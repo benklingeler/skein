@@ -28,6 +28,16 @@ open build/Skein.app
 
 Tabs open in the current workspace.
 
+Two more commands work only inside a Skein terminal, for your scripts and for Claude:
+
+| Command | Action |
+| --- | --- |
+| `sk status <text>` | Show what runs here in the sidebar, until the command or Claude's turn ends |
+| `sk status --clear` | Remove that text |
+| `sk notify <text>` | Send a notification that leads to this terminal |
+
+A folder with such a name opens with `sk ./status`.
+
 ## Keys
 
 | Key | Action |
@@ -57,9 +67,9 @@ In a window narrower than 820 points the sidebar folds by itself. Halves of a sp
 
 ## Notifications
 
-While Skein is not in front, a notification tells you when Claude waits for you, fails or finishes. A click on it opens that terminal. Requests that are answered within a second stay silent, and only waiting and failed sessions play a sound. The number in the Dock counts the terminals where Claude waits or has news.
+While Skein is not in front, a notification tells you when Claude waits for you, fails or finishes, with the command it wants to run, its question or the first line of its answer. A click on it opens that terminal. Requests that are answered within a second stay silent, and only waiting and failed sessions play a sound. The number in the Dock counts the terminals where Claude waits or has news.
 
-Other programs can notify too, with the escape sequences OSC 9 and OSC 777. A bell makes the Dock icon bounce once.
+`sk notify` also comes while Skein is in front, as long as you look at another terminal. Other programs can notify too, with the escape sequences OSC 9 and OSC 777. A bell makes the Dock icon bounce once.
 
 macOS asks for permission when the first Claude session starts. Sounds and banners can be changed in System Settings, Notifications, Skein.
 
@@ -79,9 +89,22 @@ If the file with the saved workspaces cannot be read, Skein says so, keeps it un
 
 ## How the Claude status works
 
-Each pane starts zsh with a `claude` function that adds `--settings <file>`. The file holds extra hooks that report to the app on `127.0.0.1` with a token per app start. They run next to your own hooks, and `~/.claude/settings.json` is not changed. The function covers `claude` typed in zsh, not calls by full path or from scripts.
+Skein brings a Claude Code plugin, in `Bundle/claude`. Each pane starts zsh with a `claude` function that adds `--plugin-dir` with this plugin, so there is nothing to install and `~/.claude/settings.json` is not changed. The plugin holds:
 
-The app writes this file, its zsh startup file and the saved workspaces to `~/Library/Application Support/dev.local.terminal-prototype/`.
+- Hooks that report to the app on `127.0.0.1` with a token per app start. They run next to your own hooks.
+- The skill `/skein:tab`, which tells Claude when to use `sk status` and `sk notify`. Claude Code may ask once before the first use.
+
+While Claude works, the sidebar shows its own `sk status` text, else its task list as "2/5 Fix the login", else "Working". A turn that ends while background agents still run shows as "Waiting for 2 agents", not as finished. A `claude` that Claude itself starts in the same terminal does not change the status.
+
+The function covers `claude` typed in zsh, not calls by full path, from scripts or from other shells. To cover those too, install the plugin for all your sessions:
+
+```bash
+scripts/install-claude-plugin.sh
+```
+
+This changes your Claude Code settings. `--remove` takes the plugin out again. Outside Skein the hooks do nothing. In a sandboxed Claude session the hooks still work, but `sk` needs `sandbox.network.allowLocalBinding` in the Claude Code settings.
+
+The app writes its zsh startup file and the saved workspaces to `~/Library/Application Support/dev.local.terminal-prototype/`.
 
 Hooks are silent between your approval of a tool and the end of that tool. In that gap the spinner in Claude's window title switches the status back to working.
 

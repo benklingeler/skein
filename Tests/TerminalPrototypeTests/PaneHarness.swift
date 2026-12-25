@@ -14,6 +14,14 @@ final class PaneHarness {
         let description: String
     }
 
+    /// The marketplace with the Claude Code plugin, as it is in the repository.
+    static let marketplace = URL(filePath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "Bundle/claude")
+    static let plugin = marketplace.appending(path: "plugins/skein")
+    /// The sk command that was built with the tests.
+    static let command = Bundle(for: PaneHarness.self).bundleURL.deletingLastPathComponent().appending(path: "sk")
+
     let folder: URL
     let pane: Pane
     /// Every phase of the Claude session so far, nil when there is none.
@@ -42,7 +50,10 @@ final class PaneHarness {
         var receive: HookServer.Handler = { _, _ in }
         let relay = Relay()
         receive = { pane, event in relay.store?.received(event, for: pane) }
-        let integration = try AgentIntegration(folder: folder, handler: receive)
+        let integration = try AgentIntegration(
+            folder: folder, plugin: Self.plugin, sk: Self.command,
+            message: { pane, message in relay.store?.received(message, for: pane) }, handler: receive
+        )
         try await integration.start()
         self.integration = integration
 

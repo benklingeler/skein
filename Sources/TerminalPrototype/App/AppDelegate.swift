@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notifier = AttentionNotifier(store: store, presenter: notices)
         self.notifier = notifier
         store.onNotification = { [weak notifier] in notifier?.programNotified($0, title: $1, body: $2) }
+        store.onNotify = { [weak notifier] in notifier?.notified($0, text: $1) }
         store.onBell = { [weak notifier] in notifier?.bellRang() }
         controller.onActive = { [weak notifier] in notifier?.windowBecameActive() }
     }
@@ -90,6 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             let integration = try AgentIntegration(folder: Self.folder) { [weak self] request in
                 self?.store?.open(request)
+            } message: { [weak self] pane, message in
+                self?.store?.received(message, for: pane)
             } handler: { [weak self] pane, event in
                 self?.store?.received(event, for: pane)
             }

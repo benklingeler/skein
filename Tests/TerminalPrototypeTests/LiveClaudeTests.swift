@@ -57,6 +57,32 @@ struct LiveClaudeTests {
         print("phases: \(harness.phases)")
     }
 
+    /// Claude finds the skill of the plugin and may run sk without a question.
+    @Test(.enabled(if: folder != nil)) func claudeReportsItsProgress() async throws {
+        let harness = try await PaneHarness(directory: Self.folder)
+        defer { harness.close() }
+        var notices: [String] = []
+        harness.store.onNotify = { notices.append($1) }
+        let prompt = "Use the skein:tab skill. Show the status \"Probing, 1 of 2\", then send me the notification "
+            + "\"Half done\", each with one Bash call. Then count from 1 to 40 in words."
+        // An sk installed from an older build would come first.
+        harness.type("path=('\(PaneHarness.command.deletingLastPathComponent().path)' $path)")
+        harness.press(.return)
+        // Claude Code asks once before it uses a skill that brings permissions of its own.
+        harness.type(
+            "claude --allowedTools 'Skill(skein:tab)' --model haiku --permission-mode default '\(prompt)'"
+        )
+        harness.press(.return)
+
+        try await harness.wait(seconds: 60) { harness.pane.statusText() == "Probing, 1 of 2" }
+        try await harness.wait(seconds: 30) { notices == ["Half done"] }
+        try await harness.wait(seconds: 40) { harness.pane.agent?.phase == .finished }
+        #expect(harness.pane.note == nil)
+        #expect(harness.pane.agent?.detail?.isEmpty == false)
+        print("answer: \(harness.pane.agent?.detail ?? "")")
+        print("phases: \(harness.phases)")
+    }
+
     /// Quits in the middle of a session and starts again with what was saved.
     @Test(.enabled(if: folder != nil)) func aSessionContinuesAfterARestart() async throws {
         let first = try await PaneHarness(directory: Self.folder)

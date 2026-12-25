@@ -184,22 +184,18 @@ private struct PaneRow: View {
     }
 
     @ViewBuilder private var status: some View {
-        if let agent = pane.agent {
-            TimelineView(.periodic(from: agent.since, by: 60)) { context in
-                Text(agent.label(at: context.date))
-                    .font(.system(size: 11, weight: agent.isStuck ? .medium : .regular))
-                    .foregroundStyle(agent.isStuck ? Color.brandCoral : .brandMuted)
+        if pane.statusText() != nil {
+            TimelineView(.periodic(from: pane.agent?.since ?? .now, by: 60)) { context in
+                Text(pane.statusText(at: context.date) ?? "")
+                    .font(.system(size: 11, weight: pane.isStuck ? .medium : .regular))
+                    .foregroundStyle(pane.isStuck ? Color.brandCoral : .brandMuted)
             }
-        } else if pane.isPaused {
-            Text("Paused")
-                .font(.system(size: 11))
-                .foregroundStyle(Color.brandMuted)
         }
     }
 
     private var description: String {
-        if let agent = pane.agent { return "\(pane.displayTitle)\n\(agent.label)" }
-        return pane.isPaused ? "\(pane.displayTitle)\nContinues when you open it" : pane.displayTitle
+        let status = pane.isPaused ? "Continues when you open it" : pane.statusText(at: pane.agent?.since ?? .now)
+        return [pane.displayTitle, status].compactMap(\.self).joined(separator: "\n")
     }
 }
 

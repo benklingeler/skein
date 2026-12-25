@@ -78,6 +78,23 @@ indirect enum SplitTree: Codable, Equatable {
         return .split(split)
     }
 
+    /// Gives every pane in a row or column the same share of it.
+    func evenedOut() -> SplitTree {
+        guard case var .split(split) = self else { return self }
+        let first = split.first.count(along: split.axis)
+        split.fraction = CGFloat(first) / CGFloat(first + split.second.count(along: split.axis))
+        split.first = split.first.evenedOut()
+        split.second = split.second.evenedOut()
+        return .split(split)
+    }
+
+    /// How many panes lie next to each other along an axis.
+    private func count(along axis: Axis) -> Int {
+        guard case let .split(split) = self else { return 1 }
+        let (first, second) = (split.first.count(along: axis), split.second.count(along: axis))
+        return split.axis == axis ? first + second : max(first, second)
+    }
+
     /// Halves side by side go on top of each other where the area is too narrow for both.
     func layout(in area: CGRect, gap: CGFloat, minimumWidth: CGFloat = 0) -> Layout {
         switch self {

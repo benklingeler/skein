@@ -143,19 +143,12 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc func closePane(_: Any?) {
-        guard let pane = store.active.focusedPane else { return }
-        let work = RunningWork(in: [pane])
-        guard !work.isEmpty, let window else { return store.active.remove(pane.id) }
-        let alert = NSAlert()
-        alert.messageText = "Close this terminal?"
-        alert.informativeText = work.closeText
-        alert.addButton(withTitle: "Close")
-        alert.addButton(withTitle: "Cancel")
-        let workspace = store.active
-        alert.beginSheetModal(for: window) { response in
-            if response == .alertFirstButtonReturn { workspace.remove(pane.id) }
-        }
+        if let pane = store.active.focusedPane { store.close(pane, askingIn: window) }
     }
+
+    @objc func evenOutSplits(_: Any?) { store.active.evenOutSplits() }
+
+    @objc func installAgentHooks(_: Any?) { store.addTab(running: .install) }
 
     @objc func openWorkspace(_ sender: NSMenuItem) {
         guard store.workspaces.indices.contains(sender.tag) else { return }
@@ -182,6 +175,9 @@ final class MainWindowController: NSWindowController {
     @objc func increaseFontSize(_: Any?) { store.active.focusedPane?.session.perform(.increaseFontSize) }
     @objc func decreaseFontSize(_: Any?) { store.active.focusedPane?.session.perform(.decreaseFontSize) }
     @objc func resetFontSize(_: Any?) { store.active.focusedPane?.session.perform(.resetFontSize) }
+    @objc func find(_: Any?) { store.active.focusedPane?.session.search.open() }
+    @objc func findNext(_: Any?) { store.active.focusedPane?.session.search.next() }
+    @objc func findPrevious(_: Any?) { store.active.focusedPane?.session.search.previous() }
     @objc func clearTerminal(_: Any?) { store.active.focusedPane?.session.perform(.clear) }
     @objc func toggleSidebar(_: Any?) { splitController.toggle() }
 }
@@ -212,10 +208,13 @@ extension MainWindowController: NSMenuItemValidation {
             return store.panes.count > 1
         case #selector(nextWaitingPane):
             return store.nextWaitingPane != nil
-        case #selector(closePane), #selector(clearTerminal),
+        case #selector(findNext), #selector(findPrevious):
+            return store.active.focusedPane?.session.search.needle.isEmpty == false
+        case #selector(closePane), #selector(clearTerminal), #selector(find),
              #selector(increaseFontSize), #selector(decreaseFontSize), #selector(resetFontSize):
             return store.active.focusedPane != nil
-        case #selector(focusLeft), #selector(focusRight), #selector(focusUp), #selector(focusDown):
+        case #selector(focusLeft), #selector(focusRight), #selector(focusUp), #selector(focusDown),
+             #selector(evenOutSplits):
             return (store.active.tree?.paneIDs.count ?? 0) > 1
         default:
             return true

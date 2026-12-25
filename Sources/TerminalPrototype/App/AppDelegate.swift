@@ -27,6 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         integration?.stop()
     }
 
+    @objc func openPage(_ sender: NSMenuItem) {
+        if let page = sender.representedObject as? URL { NSWorkspace.shared.open(page) }
+    }
+
     private static let folder = URL.applicationSupportDirectory
         .appending(path: Bundle.main.bundleIdentifier ?? "dev.local.terminal-prototype")
 

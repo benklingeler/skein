@@ -177,6 +177,13 @@ struct TerminalSessionTests {
         #expect(try await harness.output(of: "print -r -- ${TERMINAL_FILE-unset}") == "unset")
     }
 
+    /// The sk command of the tests is not in an app and refuses, which is enough to see that it was started.
+    @Test func theInstallationRunsInATerminal() async throws {
+        let harness = try await PaneHarness(start: .install)
+        defer { harness.close() }
+        try await harness.wait { harness.pane.session.text.contains("only the sk command inside Skein.app can do this") }
+    }
+
     /// A program that takes mouse clicks itself, as Claude Code does in full screen, needs Shift as well.
     @Test(arguments: [false, true])
     func aClickedPathOpensInANewTab(programTakesClicks: Bool) async throws {

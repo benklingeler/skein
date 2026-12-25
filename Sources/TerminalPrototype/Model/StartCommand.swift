@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 enum StartCommand: Equatable {
     case resume(AgentSession)
     case edit(FileReference)
+    /// Runs "sk install" where its output can be read, and with the PATH of the user's shell.
+    case install
 }
 
 /// A session that its agent can continue.

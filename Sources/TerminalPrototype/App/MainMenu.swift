@@ -3,24 +3,36 @@ import AppKit
 enum MainMenu {
     static func make(appName: String, controller: MainWindowController) -> NSMenu {
         let menu = NSMenu()
+        let (windows, help) = (windowMenu(), helpMenu(appName))
         for submenu in [
-            appMenu(appName),
+            appMenu(appName, controller),
             shellMenu(controller),
             editMenu(controller),
             viewMenu(controller),
             goMenu(controller),
-            windowMenu(),
+            windows,
+            help,
         ] {
             let item = NSMenuItem()
             item.submenu = submenu
             menu.addItem(item)
         }
+        // macOS adds its own entries to these, such as the places for the window and the search in all menus.
+        NSApp.windowsMenu = windows
+        NSApp.helpMenu = help
         return menu
     }
 
-    private static func appMenu(_ name: String) -> NSMenu {
+    private static func appMenu(_ name: String, _ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: name)
         menu.addItem(item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item("Install sk and Agent Hooks", #selector(MainWindowController.installAgentHooks), target: controller))
+        menu.addItem(.separator())
+        let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
+        services.submenu = NSMenu(title: "Services")
+        NSApp.servicesMenu = services.submenu
+        menu.addItem(services)
         menu.addItem(.separator())
         menu.addItem(item("Hide \(name)", #selector(NSApplication.hide), "h"))
         menu.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications), "h", [.command, .option]))
@@ -40,6 +52,10 @@ enum MainMenu {
         menu.addItem(item(
             "Split Down", #selector(MainWindowController.splitDown), "d", [.command, .shift], target: controller
         ))
+        menu.addItem(item(
+            "Even Out Splits", #selector(MainWindowController.evenOutSplits), "0", [.command, .control],
+            target: controller
+        ))
         menu.addItem(.separator())
         menu.addItem(item("Close Terminal", #selector(MainWindowController.closePane), "w", target: controller))
         return menu
@@ -51,6 +67,12 @@ enum MainMenu {
         menu.addItem(item("Copy", #selector(NSText.copy(_:)), "c"))
         menu.addItem(item("Paste", #selector(NSText.paste), "v"))
         menu.addItem(item("Select All", #selector(NSResponder.selectAll), "a"))
+        menu.addItem(.separator())
+        menu.addItem(item("Find…", #selector(MainWindowController.find), "f", target: controller))
+        menu.addItem(item("Find Next", #selector(MainWindowController.findNext), "g", target: controller))
+        menu.addItem(item(
+            "Find Previous", #selector(MainWindowController.findPrevious), "g", [.command, .shift], target: controller
+        ))
         menu.addItem(.separator())
         menu.addItem(item("Clear", #selector(MainWindowController.clearTerminal), "k", target: controller))
         return menu
@@ -121,6 +143,20 @@ enum MainMenu {
         let menu = NSMenu(title: "Window")
         menu.addItem(item("Minimize", #selector(NSWindow.miniaturize), "m"))
         menu.addItem(item("Zoom", #selector(NSWindow.zoom)))
+        return menu
+    }
+
+    private static func helpMenu(_ name: String) -> NSMenu {
+        let menu = NSMenu(title: "Help")
+        for (title, page) in [
+            ("\(name) Help", "https://github.com/benklingeler/skein#readme"),
+            ("Report a Problem", "https://github.com/benklingeler/skein/issues"),
+            ("\(name) Website", "https://skein.synode.dev"),
+        ] {
+            let entry = item(title, #selector(AppDelegate.openPage))
+            entry.representedObject = URL(string: page)
+            menu.addItem(entry)
+        }
         return menu
     }
 

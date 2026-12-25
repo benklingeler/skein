@@ -88,6 +88,11 @@ final class Workspace: Identifiable {
         tabs[selectedIndex].tree = tree.resizing(splitID, to: fraction)
     }
 
+    func evenOutSplits() {
+        guard let tree else { return }
+        tabs[selectedIndex].tree = tree.evenedOut()
+    }
+
     private func tabIndex(of pane: UUID) -> Int? {
         tabs.firstIndex { $0.tree.paneIDs.contains(pane) }
     }

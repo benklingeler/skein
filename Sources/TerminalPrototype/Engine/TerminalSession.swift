@@ -62,6 +62,8 @@ final class TerminalSession {
         case clear = "clear_screen"
     }
 
+    private(set) lazy var search = TerminalSearch { [weak self] in _ = self?.surface?.performBindingAction($0) }
+
     private weak var surface: TerminalSurface?
 }
 
@@ -99,6 +101,20 @@ extension TerminalSession: TerminalSurfaceFocusDelegate, TerminalSurfaceCloseDel
 extension TerminalSession: TerminalSurfaceCommandFinishedDelegate {
     func terminalDidFinishCommand(exitCode _: Int?, durationNanos _: UInt64) {
         onCommandFinish?()
+    }
+}
+
+extension TerminalSession: TerminalSurfaceSearchDelegate {
+    /// Only for Ghostty's own shortcuts, which the app turns off.
+    func terminalDidStartSearch(needle _: String?) {}
+    func terminalDidEndSearch() {}
+
+    func terminalDidUpdateSearchTotal(_ total: Int?) {
+        search.found(total: total)
+    }
+
+    func terminalDidUpdateSearchSelected(_ selected: Int?) {
+        search.moved(to: selected)
     }
 }
 

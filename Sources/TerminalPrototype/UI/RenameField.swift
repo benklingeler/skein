@@ -56,7 +56,8 @@ struct RenameField: NSViewRepresentable {
     }
 }
 
-private final class KeyboardField: NSTextField {
+/// Takes the keyboard and selects its text when it appears.
+final class KeyboardField: NSTextField {
     /// The run loop is in its default mode only once the menu that opened the field is gone.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -66,7 +67,7 @@ private final class KeyboardField: NSTextField {
         }
     }
 
-    private func takeKeyboard() {
+    func takeKeyboard() {
         window?.makeFirstResponder(self)
     }
 }

@@ -9,7 +9,7 @@ final class AgentIntegration {
         static let plugin = "TERMINAL_CLAUDE_PLUGIN"
         static let sk = "TERMINAL_SK"
         static let userZdotdir = "TERMINAL_USER_ZDOTDIR"
-        static let resume = "TERMINAL_RESUME"
+        static let command = "TERMINAL_COMMAND"
         static let file = "TERMINAL_FILE"
         static let line = "TERMINAL_LINE"
     }
@@ -73,7 +73,10 @@ final class AgentIntegration {
         environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
         switch start {
         case let .resume(session):
-            environment[Variable.resume] = session.agent.resumeCommand(for: session.id)
+            environment[Variable.command] = session.agent.resumeCommand(for: session.id)
+        case .install:
+            // By its path, because "sk" can also be another program, such as the fuzzy finder skim.
+            environment[Variable.command] = "\"$\(Variable.sk)\" install"
         case let .edit(file):
             environment[Variable.file] = file.path
             environment[Variable.line] = file.line.map(String.init)
@@ -130,8 +133,8 @@ final class AgentIntegration {
         typeset -ga precmd_functions
         precmd_functions+=(_terminal_define_commands)
 
-        if [[ -n "$\(Variable.resume)$\(Variable.file)" ]]; then
-            typeset -g _terminal_resume="$\(Variable.resume)"
+        if [[ -n "$\(Variable.command)$\(Variable.file)" ]]; then
+            typeset -g _terminal_command="$\(Variable.command)"
             typeset -g _terminal_file="$\(Variable.file)"
             typeset -g _terminal_line="$\(Variable.line)"
             function _terminal_prepare_start {
@@ -143,19 +146,19 @@ final class AgentIntegration {
             # Types the command at the first prompt, so it lands in the history like any other.
             function _terminal_start {
                 add-zle-hook-widget -d line-init _terminal_start
-                if [[ -n "$_terminal_resume" ]]; then
-                    BUFFER="$_terminal_resume"
+                if [[ -n "$_terminal_command" ]]; then
+                    BUFFER="$_terminal_command"
                 else
                     local editor="${VISUAL:-${EDITOR:-vim}}"
                     [[ "${${editor%% *}:t}" == (vi|vim|nvim|nano|emacs|less|micro) ]] || _terminal_line=
                     BUFFER="$editor ${_terminal_line:++$_terminal_line }${(q-)_terminal_file}"
                 fi
-                builtin unset _terminal_resume _terminal_file _terminal_line
+                builtin unset _terminal_command _terminal_file _terminal_line
                 zle accept-line
             }
             precmd_functions+=(_terminal_prepare_start)
         fi
-        builtin unset \(Variable.resume) \(Variable.file) \(Variable.line)
+        builtin unset \(Variable.command) \(Variable.file) \(Variable.line)
     fi
 
     """

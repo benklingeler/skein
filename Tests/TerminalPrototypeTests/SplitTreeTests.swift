@@ -45,6 +45,16 @@ struct SplitTreeTests {
         #expect(layout.panes[b]?.height == 50)
     }
 
+    @Test func eveningOutGivesEachColumnTheSameShare() throws {
+        let d = UUID()
+        var tree = tree.splitting(a, along: .sideBySide, adding: d)
+        guard case let .split(outer) = tree else { return #expect(Bool(false)) }
+        tree = tree.resizing(outer.id, to: 0.2).evenedOut()
+        let layout = tree.layout(in: CGRect(x: 0, y: 0, width: 300, height: 100), gap: 0)
+        #expect([a, d, b, c].map { layout.panes[$0]?.width } == [100, 100, 100, 100])
+        #expect([a, d, b, c].map { layout.panes[$0]?.height } == [100, 100, 50, 50])
+    }
+
     @Test func findsTheNeighborInEachDirection() {
         let layout = tree.layout(in: area, gap: 8)
         #expect(layout.neighbor(of: b, toward: .left) == a)

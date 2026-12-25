@@ -90,6 +90,7 @@ final class PaneAreaView: NSView {
         while dividers.count < currentLayout.dividers.count {
             let view = PaneDividerView()
             view.onDrag = { [weak self] divider, point in self?.drag(divider, to: point) }
+            view.onDoubleClick = { [weak self] in self?.store.active.resize($0.splitID, to: 0.5) }
             dividers.append(view)
             addSubview(view)
         }
@@ -128,7 +129,11 @@ private final class PaneCardView: NSView {
         }
     }
 
+    private static let findBarMargin: CGFloat = 8
+    private static let findBarWidth: CGFloat = 340
+
     private let session: TerminalSession
+    private var findBar: NSView?
 
     init(session: TerminalSession) {
         self.session = session
@@ -139,10 +144,35 @@ private final class PaneCardView: NSView {
         layer?.masksToBounds = true
         addSubview(session.view)
         session.setVisible(true)
+        observeSearch()
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("not used") }
+
+    private func observeSearch() {
+        withObservationTracking {
+            showFindBar(session.search.isOpen)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeSearch() }
+        }
+    }
+
+    private func showFindBar(_ isOpen: Bool) {
+        guard isOpen != (findBar != nil) else { return }
+        findBar?.removeFromSuperview()
+        findBar = nil
+        guard isOpen else { return }
+        let bar = NSHostingView(rootView: FindBar(search: session.search) { [session] in
+            session.search.close()
+            session.focus()
+        }.foregroundStyle(Color.brandText))
+        bar.sizingOptions = []
+        bar.safeAreaRegions = []
+        findBar = bar
+        addSubview(bar)
+        needsLayout = true
+    }
 
     override var wantsUpdateLayer: Bool { true }
 
@@ -155,6 +185,11 @@ private final class PaneCardView: NSView {
     override func layout() {
         super.layout()
         session.view.frame = bounds
+        let width = min(Self.findBarWidth, bounds.width - 2 * Self.findBarMargin)
+        findBar?.frame = CGRect(
+            x: bounds.width - Self.findBarMargin - width, y: bounds.height - Self.findBarMargin - FindBar.height,
+            width: width, height: FindBar.height
+        )
     }
 }
 
@@ -169,7 +204,11 @@ private final class PaneDividerView: NSView {
         addCursorRect(bounds, cursor: divider?.axis == .stacked ? .resizeUpDown : .resizeLeftRight)
     }
 
-    override func mouseDown(with _: NSEvent) {}
+    var onDoubleClick: ((SplitTree.Divider) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, let divider { onDoubleClick?(divider) }
+    }
 
     override func mouseDragged(with event: NSEvent) {
         guard let divider else { return }

@@ -18,7 +18,7 @@ The Swift module still has the first name of the app, `TerminalPrototype`. `Sour
 scripts/test.sh
 ```
 
-`scripts/test.sh --filter SplitTreeTests` runs one suite. Four suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
+`scripts/test.sh --filter SplitTreeTests` runs one suite. Five suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `MotionPictureTests` saves pictures of the way between two states, `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
 
 If a change is visible in the window, draw the pictures with `WindowPictureTests` in light and dark, and keep to [BRAND.md](BRAND.md).
 

@@ -11,6 +11,8 @@ struct ShellMessageTests {
         #expect(message("shell", "/bin:/usr/bin", "/Users/a/.zsh_history")
             == .shell(path: "/bin:/usr/bin", history: "/Users/a/.zsh_history"))
         #expect(message("prompt", "3", "vi", "off") == .prompt(line: 3, isVi: true, hasComments: false))
+        #expect(message("prompt", "3", "emacs", "on", "fish")
+            == .prompt(line: 3, isVi: false, hasComments: true, shell: .fish))
         #expect(message("line", "4", "2", "ls ö") == .line(ShellLine(id: 4, text: "ls ö", cursor: 2)))
         #expect(message("ask", "5", "question", "find large files", "HOME", "/Users/a", "EMPTY", "")
             == .ask(line: 5, question: "find large files", environment: ["HOME": "/Users/a", "EMPTY": ""]))

@@ -29,7 +29,7 @@ fi
 cp Bundle/AppIcon.icns Bundle/Credits.html "$stage/Contents/Resources/"
 # The hooks and the skill for Claude Code and other agents, which "sk install" makes known to them.
 cp -R Bundle/agents "$stage/Contents/Resources/"
-# What the terminals add to the line editor of zsh.
+# What the terminals add to zsh, bash and fish.
 cp -R Bundle/shell "$stage/Contents/Resources/"
 # Ghostty's terminal description and shell integration.
 cp -R .build/release/GhosttyKit_GhosttyTerminal.bundle "$stage/Contents/Resources/"

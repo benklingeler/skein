@@ -10,7 +10,7 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
 
     /// What the answer has to look like.
     static let instructions = """
-    You turn a question into one command line for the terminal of a Mac. The shell is zsh.
+    You turn a question into one command line for the terminal of a Mac, for the shell that the question names.
     Answer with exactly two lines, without Markdown.
     Line 1: the command, on one line, ready to run. If no command can do it, write only: none
     Line 2: one short sentence that says what the command does. Say so if it deletes or overwrites something.
@@ -157,6 +157,7 @@ nonisolated struct Suggestion: Equatable, Sendable {
 
 /// What an assistant learns about the place where the question was asked.
 nonisolated struct QuestionContext: Sendable {
+    let shell: ShellKind
     let folder: String
 
     /// Files whose name alone says how to build, run and test a project.
@@ -172,6 +173,7 @@ nonisolated struct QuestionContext: Sendable {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         return """
         System: macOS \(version.majorVersion)
+        Shell: \(shell.rawValue)
         Folder: \((folder as NSString).abbreviatingWithTildeInPath)
 
         """ + (there.isEmpty ? "" : "It contains: \(there.joined(separator: ", "))\n")

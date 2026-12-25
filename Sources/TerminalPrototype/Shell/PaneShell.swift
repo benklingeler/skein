@@ -48,7 +48,7 @@ final class PaneShell {
     let question: CommandQuestion
     /// Whether the shell waits for a command.
     private(set) var isAtPrompt = false
-    /// Whether the app can also change the line at the prompt, which only zsh allows.
+    /// Whether the app can also change the line at the prompt, which the bash of macOS does not allow.
     var takesLines: Bool { isAtPrompt && editsLines }
     private var editsLines = false
     private(set) var running: RunningCommand?
@@ -56,7 +56,9 @@ final class PaneShell {
 
     @ObservationIgnored private(set) var line = ""
     @ObservationIgnored private let services: ShellServices
-    @ObservationIgnored private let send: (String) -> Void
+    @ObservationIgnored private let door: ShellDoor
+    /// What waits for the shell to tell its line.
+    @ObservationIgnored private var onLine: (() -> Void)?
     @ObservationIgnored private let readScreen: () -> String
     /// In the vi mode of the shell, Escape is also the key to its commands.
     @ObservationIgnored private var usesVi = false
@@ -65,10 +67,11 @@ final class PaneShell {
 
     init(services: ShellServices, readScreen: @escaping () -> String = { "" }, send: @escaping (String) -> Void) {
         self.services = services
-        self.send = send
         self.readScreen = readScreen
-        menu = CompletionMenu(edit: { send($0.keys) }, uses: { [history = services.history] in history.uses(of: $0) })
-        question = CommandQuestion(services: services) { send($0.keys) }
+        let door = ShellDoor(send: send)
+        self.door = door
+        menu = CompletionMenu(edit: door.edit, uses: { [history = services.history] in history.uses(of: $0) })
+        question = CommandQuestion(services: services, edit: door.edit)
         menu.completeUnknown = { [services] in
             await services.unknownPrograms.completions(for: $0, path: services.path)
         }
@@ -81,18 +84,22 @@ final class PaneShell {
     }
 
     func edit(_ edit: ShellEdit) {
-        send(edit.keys)
+        door.edit(edit)
     }
 
-    func received(_ message: ShellMessage) {
+    /// Returns what the shell has to do with the line that it told, if it waits for an answer.
+    @discardableResult
+    func received(_ message: ShellMessage) -> String {
         switch message {
         case let .shell(path, history):
             services.shellStarted(path: path, history: history)
-        case let .prompt(id, isVi, hasComments):
+        case let .prompt(id, isVi, hasComments, shell):
             usesVi = isVi
             self.hasComments = hasComments
             isAtPrompt = true
             editsLines = true
+            onLine = nil
+            door.lineStarted(in: shell)
             menu.lineStarted()
             changeLine(ShellLine(id: id, text: "", cursor: 0))
         case .waiting:
@@ -101,6 +108,10 @@ final class PaneShell {
         case let .line(line):
             menu.lineChanged(to: line)
             changeLine(line)
+            let action = onLine
+            onLine = nil
+            action?()
+            return door.takeEdits()
         case let .matches(matches):
             menu.found(matches)
         case let .ask(line, text, environment):
@@ -108,16 +119,22 @@ final class PaneShell {
             ask(text, line: line, environment: environment)
         case .accepted:
             isAtPrompt = false
-            menu.lineAccepted()
-            question.close()
+            lineAccepted()
         case let .started(command, prompt):
             isAtPrompt = false
+            door.close()
             running = RunningCommand(command: command, prompt: prompt, start: .now)
         case let .finished(record):
             if let running { last = (running, record) }
             running = nil
             services.history.add(record)
         }
+        return ""
+    }
+
+    private func lineAccepted() {
+        menu.lineAccepted()
+        question.close()
     }
 
     private func changeLine(_ line: ShellLine) {
@@ -137,6 +154,15 @@ final class PaneShell {
 
     /// Turns the line into the start of a question. The user goes on typing.
     func startQuestion() {
+        guard door.shell.watchesItsLine else {
+            // What the app knows of the line can be older than the last key.
+            onLine = { [weak self] in self?.makeQuestion() }
+            return door.ring()
+        }
+        makeQuestion()
+    }
+
+    private func makeQuestion() {
         guard CommandQuestion.question(in: line) == nil else { return }
         edit(.set("# " + line))
     }
@@ -147,7 +173,7 @@ final class PaneShell {
     }
 
     private func ask(_ text: String?, line: Int, environment: [String: String]) {
-        let context = QuestionContext(folder: environment["PWD"] ?? NSHomeDirectory())
+        let context = QuestionContext(shell: door.shell, folder: environment["PWD"] ?? NSHomeDirectory())
         if let text {
             question.ask(context.question(text), line: line, environment: environment)
         } else if let last {
@@ -167,6 +193,15 @@ final class PaneShell {
 
     /// Whether the app took a key before the terminal gets it.
     func handle(_ event: NSEvent) -> Bool {
+        if takes(event) { return true }
+        guard door.isOpen else { return false }
+        let effect = ShellDoor.Effect(event, isVi: usesVi, optionTypes: services.settings.optionKey == .characters)
+        if effect == .leaves { lineAccepted() }
+        door.pressed(effect)
+        return false
+    }
+
+    private func takes(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key: CompletionMenu.Key? = switch (event.keyCode, modifiers) {
         case (48, []): .tab

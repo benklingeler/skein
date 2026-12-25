@@ -1,6 +1,6 @@
 # What a Skein terminal adds to bash. It tells the app which commands ran, shows the output from before a restart and
-# types the command that a tab starts with. The line editor of the bash that comes with macOS cannot tell what is on
-# its line, so completions and questions are only in skein.zsh.
+# types the command that a tab starts with. A bash from version 5 on also tells which line you are typing and which
+# completions it knows for it. The bash that comes with macOS is older and cannot tell what is on its line.
 #
 # The app starts bash with this as its init file, so the files of a login shell come first.
 
@@ -78,22 +78,25 @@ if [[ "$(builtin type -t ssh)" == file ]]; then
     }
 fi
 
-# Sends fields to the app, separated by zero bytes, without waiting for the answer.
-_skein_send() {
+# Writes fields as a request to the app, separated by zero bytes.
+_skein_write() {
     # In bytes, as the length has to be.
     local LC_ALL=C field
     local -i length=$(( $# - 1 ))
     for field in "$@"; do length+=${#field}; done
+    builtin printf 'POST /shell HTTP/1.1\r\nx-terminal-pane: %s\r\nx-terminal-token: %s\r\n' \
+        "$TERMINAL_PANE" "$TERMINAL_HOOK_TOKEN"
+    builtin printf 'content-length: %d\r\n\r\n%s' "$length" "$1"
+    builtin shift
+    for field in "$@"; do builtin printf '\0%s' "$field"; done
+}
+
+# Sends fields to the app without waiting for the answer.
+_skein_send() {
     (
         builtin trap '' PIPE
         exec 9<>"/dev/tcp/127.0.0.1/$_skein_port" || exit 0
-        {
-            builtin printf 'POST /shell HTTP/1.1\r\nx-terminal-pane: %s\r\nx-terminal-token: %s\r\n' \
-                "$TERMINAL_PANE" "$TERMINAL_HOOK_TOKEN"
-            builtin printf 'content-length: %d\r\n\r\n%s' "$length" "$1"
-            builtin shift
-            for field in "$@"; do builtin printf '\0%s' "$field"; done
-        } >&9
+        _skein_write "$@" >&9
     ) 2>/dev/null
     return 0
 }
@@ -137,7 +140,9 @@ _skein_prompts() {
         _skein_command="" _skein_started=""
     fi
     _skein_number="$(_skein_history_number)"
-    _skein_send waiting
+    # Where the command line agents are. The app itself starts without the PATH of the shell.
+    [[ -n "${_skein_is_ready-}" ]] || _skein_send shell "$PATH" "$HISTFILE"
+    if (( _skein_edits )); then _skein_line_starts; else _skein_send waiting; fi
 }
 
 # Runs after everything else that changes the prompt.
@@ -151,8 +156,6 @@ _skein_prompt_ends() {
 }
 
 _skein_first_prompt() {
-    # Where the command line agents are. The app itself starts without the PATH of the shell.
-    _skein_send shell "$PATH" "$HISTFILE"
     if [[ -r "$_skein_output" ]]; then
         builtin printf '%s\n' "$(<"$_skein_output")"
         command rm -f -- "$_skein_output"
@@ -184,6 +187,174 @@ _skein_first_command() {
     preexec_functions=("${kept[@]}")
     builtin unset _skein_start _skein_saved_control
 }
+
+# The line, for a bash that gives it away.
+_skein_edits=0
+if (( BASH_VERSINFO[0] >= 5 )); then
+    _skein_edits=1
+    _skein_folder="${BASH_SOURCE[0]%/*}"
+    # What the settings file can turn off.
+    _skein_menu=1 _skein_typing=1 _skein_questions=1
+    _skein_line_id=0 _skein_line="" _skein_cursor=0 _skein_asked="" _skein_tab_keys=""
+
+    _skein_line_starts() {
+        _skein_line="" _skein_cursor=0 _skein_asked=""
+        (( ++_skein_line_id ))
+        _skein_bind
+        local keys="emacs" comments="off"
+        if builtin shopt -qo vi; then keys="vi"; fi
+        if builtin shopt -q interactive_comments; then comments="on"; fi
+        _skein_send prompt "$_skein_line_id" "$keys" "$comments" bash
+    }
+
+    # Says whether the line got longer or shorter.
+    _skein_read_line() {
+        [[ "$READLINE_LINE" != "$_skein_line" || "$READLINE_POINT" != "$_skein_cursor" ]] || return 1
+        local -i length=${#_skein_line}
+        _skein_line="$READLINE_LINE" _skein_cursor=$READLINE_POINT
+        (( ++_skein_line_id ))
+        (( ${#_skein_line} != length ))
+    }
+
+    # Tells the line and reads what the app wants to do with it.
+    _skein_tell() {
+        _skein_changes=()
+        local connection text
+        { exec {connection}<>"/dev/tcp/127.0.0.1/$_skein_port"; } 2>/dev/null || return 0
+        _skein_write line "$_skein_line_id" "$_skein_cursor" "$_skein_line" 2>/dev/null 1>&"$connection"
+        while IFS= builtin read -r -t 1 -u "$connection" text; do [[ "$text" != $'\r' ]] || break; done
+        while IFS= builtin read -r -d '' -t 1 -u "$connection" text; do _skein_changes+=("$text"); done
+        exec {connection}>&-
+    }
+
+    # The app presses a key that no keyboard has when it wants to know the line, or to change it. The answer holds
+    # the changes: the action, the number of the line it is about, the start and the end of the part to replace, and
+    # a text.
+    _skein_sync() {
+        local -i is_typed=0
+        _skein_then ""
+        while true; do
+            if _skein_read_line; then is_typed=1; fi
+            _skein_tell
+            (( ${#_skein_changes[@]} >= 5 )) || break
+            while (( ${#_skein_changes[@]} >= 5 )); do
+                _skein_change "${_skein_changes[@]:0:5}" || return 0
+                _skein_changes=("${_skein_changes[@]:5}")
+            done
+        done
+        if (( is_typed && _skein_menu && _skein_typing )); then _skein_ask_typed; fi
+        return 0
+    }
+
+    _skein_change() {
+        case "$1" in
+            replace)
+                # The line changed in the meantime.
+                [[ "$2" == "$_skein_line_id" ]] || return 0
+                READLINE_LINE="${_skein_line:0:$3}$5${_skein_line:$4}"
+                READLINE_POINT=$(( $3 + ${#5} )) ;;
+            set)
+                [[ "$2" == 0 || "$2" == "$_skein_line_id" ]] || return 0
+                READLINE_LINE="$5" READLINE_POINT=${#5}
+                # A whole command from the app needs no completions.
+                _skein_asked="$5" ;;
+            ask) _skein_ask_app "$5" ;;
+            run)
+                READLINE_LINE="$5" READLINE_POINT=${#5}
+                _skein_then accept-line
+                return 1 ;;
+        esac
+        return 0
+    }
+
+    # Asks for completions again when a new word begins. While a word gets longer the app only narrows the menu down.
+    _skein_ask_typed() {
+        local before="${_skein_line:0:_skein_cursor}" after="${_skein_line:_skein_cursor}"
+        local word="${before##*[[:space:]/=:,@]}"
+        local start="${before%"$word"}"
+        if [[ -n "$after" && "$after" != [[:space:]]* ]] || [[ "$before" =~ ^[[:space:]]*# ]] ||
+            [[ -z "${start//[[:space:]]/}" && ${#word} -lt 2 ]]; then
+            _skein_asked=""
+            return 0
+        fi
+        if [[ -n "$_skein_asked" && "$before" == "$_skein_asked"* &&
+            "${before#"$_skein_asked"}" != *[[:space:]/=:,@]* ]]; then
+            return 0
+        fi
+        _skein_ask typed
+    }
+
+    # A copy of this shell computes them, so that a slow one never stops the typing. Behind two brackets bash does not
+    # report it as a job.
+    _skein_ask() {
+        _skein_asked="${_skein_line:0:_skein_cursor}"
+        (
+            (
+                builtin unset READLINE_LINE READLINE_POINT
+                builtin source "$_skein_folder/matches.bash" "$_skein_line_id" "$1" "$_skein_cursor" "$_skein_line"
+            ) &
+        ) >/dev/null 2>&1 </dev/null
+    }
+
+    # Lets the app ask a command line agent, about a line like "# find large files" or about the last command. The app
+    # starts the agent itself and needs the variables that the agent would have here, such as the one with its key.
+    _skein_ask_app() {
+        local -a exported=()
+        local name question="$_skein_line"
+        while IFS= builtin read -r name; do exported+=("$name" "${!name-}"); done < <(builtin compgen -e)
+        [[ ! "$question" =~ ^[[:space:]]*#+[[:space:]]* ]] || question="${question:${#BASH_REMATCH[0]}}"
+        _skein_send ask "$_skein_line_id" "$1" "$question" "${exported[@]}"
+    }
+
+    # Tab opens the app's menu where it would complete in bash.
+    _skein_tab() {
+        _skein_sync
+        if (( _skein_questions )) && [[ "$_skein_line" =~ ^[[:space:]]*#+[[:space:]]*[^[:space:]] ]]; then
+            _skein_ask_app question
+        elif (( _skein_menu )) && [[ "${_skein_line:0:_skein_cursor}" == *[![:space:]]* ]]; then
+            _skein_ask tab
+        else
+            _skein_then complete
+        fi
+    }
+
+    # What the line editor does after a function of the app, which cannot do it by itself: each key of the app goes on
+    # with one more, and that one is bound anew.
+    _skein_then() {
+        [[ "$1" != "${_skein_next-unset}" ]] || return 0
+        _skein_next="$1"
+        local map
+        for map in emacs vi-insert vi-command; do
+            if [[ -n "$1" ]]; then
+                builtin bind -m "$map" '"\e[83;78~": '"$1"
+            else
+                builtin bind -m "$map" '"\e[83;78~": ""'
+            fi
+        done
+    }
+
+    # A function that the user has bound to Tab stays there.
+    _skein_bind() {
+        local map
+        if [[ -z "${_skein_is_bound-}" ]]; then
+            _skein_is_bound=1
+            _skein_then ""
+            for map in emacs vi-insert vi-command; do
+                builtin bind -m "$map" -x '"\e[83;77~": _skein_sync'
+                builtin bind -m "$map" -x '"\e[83;79~": _skein_tab'
+                builtin bind -m "$map" '"\e[24;16~": "\e[83;77~\e[83;78~"'
+            done
+            for map in emacs vi-insert; do
+                [[ $'\n'"$(builtin bind -m "$map" -p)" != *$'\n"\\C-i": complete\n'* ]] || _skein_tab_keys+=" $map"
+            done
+        fi
+        local wanted=complete
+        if (( _skein_menu || _skein_questions )); then wanted='"\e[83;79~\e[83;78~"'; fi
+        [[ "$wanted" != "${_skein_tab_action-complete}" ]] || return 0
+        _skein_tab_action="$wanted"
+        for map in $_skein_tab_keys; do builtin bind -m "$map" '"\C-i": '"$wanted"; done
+    }
+fi
 
 [[ -z "${GHOSTTY_RESOURCES_DIR-}" ]] || builtin source "$GHOSTTY_RESOURCES_DIR/shell-integration/bash/ghostty.bash"
 if [[ -n "${_ghostty_integration_loaded:-}" ]]; then

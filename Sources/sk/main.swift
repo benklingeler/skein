@@ -36,6 +36,9 @@ do {
         try await link.send(message)
     case let .hook(agent):
         await PaneLink()?.forward(hook: FileHandle.standardInput.readDataToEndOfFile(), of: agent)
+    case .shell:
+        let answer = await PaneLink()?.forward(shell: FileHandle.standardInput.readDataToEndOfFile())
+        FileHandle.standardOutput.write(answer ?? Data())
     case let .install(agents): try installer().install(for: agents)
     case let .uninstall(agents): try installer().uninstall(for: agents)
     }

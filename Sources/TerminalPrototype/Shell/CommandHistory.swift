@@ -136,11 +136,27 @@ final class CommandHistory {
     }
 }
 
-/// The history file of zsh, also with the times of EXTENDED_HISTORY, or the one of bash.
+/// The history file of zsh, also with the times of EXTENDED_HISTORY, or the one of bash or fish.
 nonisolated enum ShellHistoryFile {
     static func read(_ file: URL) -> [CommandRecord] {
         guard let data = try? Data(contentsOf: file) else { return [] }
+        if file.deletingLastPathComponent().lastPathComponent == "fish" { return parseFish(data) }
         return file.lastPathComponent.contains("bash") ? parseBash(data) : parse(data)
+    }
+
+    /// "- cmd: " and the command, with "\n" for a line break, then "  when: " and the time.
+    static func parseFish(_ data: Data) -> [CommandRecord] {
+        var records: [CommandRecord] = []
+        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            if line.hasPrefix("- cmd: ") {
+                let parts = line.dropFirst(7).split(separator: "\\\\", omittingEmptySubsequences: false)
+                let command = parts.map { $0.replacing("\\n", with: "\n") }.joined(separator: "\\")
+                records.append(CommandRecord(command: command, date: .distantPast))
+            } else if line.hasPrefix("  when: "), let seconds = Double(line.dropFirst(8)), !records.isEmpty {
+                records[records.count - 1].date = Date(timeIntervalSince1970: seconds)
+            }
+        }
+        return records
     }
 
     /// One command per line, each below a comment with its time if the user has set HISTTIMEFORMAT.

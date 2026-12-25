@@ -19,7 +19,7 @@ final class SettingsWindowController: NSWindowController {
         let tabs = SettingsTabs()
         tabs.tabStyle = .toolbar
         tabs.add("Appearance", "paintpalette", height: 462, AppearancePage(settings: settings))
-        tabs.add("Terminal", "terminal", height: 690, TerminalPage(settings: settings))
+        tabs.add("Terminal", "terminal", height: 776, TerminalPage(settings: settings))
         tabs.add("Commands", "text.cursor", height: 456, CommandsPage(settings: settings, services: services))
         tabs.add("Snippets", "curlybraces", height: 440, SnippetsPage(store: services.snippets))
         tabs.add("Shortcuts", "keyboard", height: 520, ShortcutsPage(settings: settings, shortcuts: shortcuts))

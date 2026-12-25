@@ -137,7 +137,9 @@ nonisolated extension ProcessTable.Entry {
     static func label(name: String, arguments: [String]) -> String {
         guard let first = arguments.first else { return name }
         let program = baseName(first.hasPrefix("-") ? String(first.dropFirst()) : first)
+        // The bash of a terminal starts with a file of this app, which is not a script that it runs.
         guard interpreters.contains(program.prefix { !$0.isNumber && $0 != "." }.lowercased()),
+              !arguments.contains("--init-file"),
               let script = arguments.dropFirst().first(where: { !$0.hasPrefix("-") }), script.contains("/")
         else { return program.isEmpty ? name : program }
         return baseName(script)

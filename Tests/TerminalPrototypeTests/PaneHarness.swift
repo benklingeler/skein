@@ -18,6 +18,7 @@ final class PaneHarness {
     nonisolated static let agents = repository.appending(path: "Bundle/agents")
     nonisolated static let shellScript = repository.appending(path: "Bundle/shell/skein.zsh")
     nonisolated static let bashScript = repository.appending(path: "Bundle/shell/skein.bash")
+    nonisolated static let fishScript = repository.appending(path: "Bundle/shell/skein.fish")
     private nonisolated static let repository = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     nonisolated static let plugin = agents.appending(path: "claude/plugins/skein")
@@ -55,9 +56,9 @@ final class PaneHarness {
         receive = { pane, event in relay.store?.received(event, for: pane) }
         let integration = try AgentIntegration(
             folder: folder, plugin: Self.plugin, sk: Self.command, shellScript: Self.shellScript,
-            bashScript: Self.bashScript, userShell: shell,
+            bashScript: Self.bashScript, fishScript: Self.fishScript, loginShell: shell,
             message: { pane, message in relay.store?.received(message, for: pane) },
-            shell: { pane, message in relay.store?.received(message, for: pane) }, handler: receive
+            shell: { pane, message in relay.store?.received(message, for: pane) ?? "" }, handler: receive
         )
         try await integration.start()
         integration.apply(services.settings)
@@ -204,6 +205,10 @@ final class PaneHarness {
         send("∫", plain: key, keyCode: keyCode, modifiers: .option)
     }
 
+    func press(_ key: String, keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags) {
+        send(key, plain: key, keyCode: keyCode, modifiers: modifiers)
+    }
+
     func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags = []) {
         let arrow = modifiers.union([.function, .numericPad])
         switch key {
@@ -234,7 +239,13 @@ final class PaneHarness {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(20))
         }
-        throw Timeout(description: "phases: \(phases)\ntitle: \(pane.title)\nscreen:\n\(pane.session.text.suffix(2000))")
+        throw Timeout(description: """
+        phases: \(phases)
+        title: \(pane.title)
+        line: \(pane.shell.line), menu: \(pane.shell.menu.completions.map(\.label)), question: \(pane.shell.question.state)
+        screen:
+        \(pane.session.text.suffix(2000))
+        """)
     }
 
     /// The frame Ghostty drew last, without a screen recording.

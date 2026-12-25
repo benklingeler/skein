@@ -23,35 +23,35 @@ final class AgentIntegration {
     private let sk: URL?
     private let shellScript: URL?
     private let bashScript: URL?
-    private let userShell: String
+    private let fishScript: URL?
+    private let loginShell: String
+    /// From the settings.
+    private var chosenShell: String?
 
     private var port: UInt16 = 0
 
     init(
         folder: URL, plugin: URL? = bundledPlugin, sk: URL? = bundledCommand, shellScript: URL? = bundledShellScript,
-        bashScript: URL? = bundledBashScript, userShell: String = loginShell,
+        bashScript: URL? = bundledBashScript, fishScript: URL? = bundledFishScript,
+        loginShell: String = UserShell.login,
         open: @escaping HookServer.OpenHandler = { _ in },
         message: @escaping HookServer.MessageHandler = { _, _ in },
-        shell: @escaping HookServer.ShellHandler = { _, _ in }, handler: @escaping HookServer.Handler
+        shell: @escaping HookServer.ShellHandler = { _, _ in "" }, handler: @escaping HookServer.Handler
     ) throws {
         self.folder = folder
         self.plugin = plugin
         self.sk = sk
         self.shellScript = shellScript
         self.bashScript = bashScript
-        self.userShell = userShell
+        self.fishScript = fishScript
+        self.loginShell = loginShell
         server = try HookServer(open: open, message: message, shell: shell, handler: handler)
     }
 
     private static var bundledPlugin: URL? { bundled("agents/claude/plugins/skein") }
     private static var bundledShellScript: URL? { bundled("shell/skein.zsh") }
     private static var bundledBashScript: URL? { bundled("shell/skein.bash") }
-
-    /// The shell that the user has chosen for this Mac.
-    private static var loginShell: String {
-        guard let user = getpwuid(getuid()), let shell = user.pointee.pw_shell else { return "/bin/zsh" }
-        return String(cString: shell)
-    }
+    private static var bundledFishScript: URL? { bundled("shell/skein.fish") }
 
     /// In the app, or in the repository after "swift run" there.
     private static func bundled(_ path: String) -> URL? {
@@ -81,6 +81,7 @@ final class AgentIntegration {
 
     /// The open terminals read the settings again at their next prompt.
     func apply(_ settings: AppSettings) {
+        chosenShell = settings.shell
         do {
             try Data(settings.shellScript.utf8).write(to: shellSettings, options: .atomic)
         } catch {
@@ -93,13 +94,23 @@ final class AgentIntegration {
         server.stop()
     }
 
-    /// What a terminal runs, or nil for the login shell as it is. The bash of macOS has no place for a startup file
-    /// of the app, so the app names one, which loads those of the user first.
+    /// What a terminal runs, or nil for the login shell as it is. bash and fish have no place for a startup file of the
+    /// app, so the app names one.
     var command: String? {
-        guard let bashScript, URL(filePath: userShell).lastPathComponent == "bash" else { return nil }
-        func quoted(_ path: String) -> String { "'\(path.replacing("'", with: "'\\''"))'" }
-        // Ghostty makes a login shell of the first program, and a login shell would ignore the file.
-        return "/usr/bin/env \(quoted(userShell)) --init-file \(quoted(bashScript.path))"
+        func quoted(_ text: String) -> String { "'\(text.replacing("'", with: "'\\''"))'" }
+        // One that is gone would leave every new terminal empty.
+        let userShell = chosenShell.flatMap { UserShell.isThere($0) ? $0 : nil } ?? loginShell
+        switch (UserShell.name(of: userShell), bashScript, fishScript) {
+        case ("bash", let script?, _):
+            // Ghostty makes a login shell of the first program, and a login shell would ignore the file. The file
+            // loads those of the user first.
+            return "/usr/bin/env \(quoted(userShell)) --init-file \(quoted(script.path))"
+        case ("fish", _, let script?):
+            let path = script.path.replacing("\\", with: "\\\\").replacing("'", with: "\\'")
+            return "/usr/bin/env \(quoted(userShell)) --login --init-command \(quoted("source '\(path)'"))"
+        default:
+            return userShell == loginShell ? nil : "/usr/bin/env \(quoted(userShell)) --login"
+        }
     }
 
     func environment(for pane: UUID, start: StartCommand? = nil) -> [String: String] {

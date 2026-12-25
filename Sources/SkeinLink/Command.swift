@@ -7,6 +7,9 @@ public enum Command: Equatable, Sendable {
     case tell(PaneMessage)
     /// Passes on the event of an agent's hook from standard input. Only the hooks of the app call it.
     case hook(Agent)
+    /// Passes on a message of the shell from standard input and prints the answer. Only the shells that cannot connect
+    /// to the app themselves call it.
+    case shell
     /// Without names, for all agents that are on this Mac.
     case install([Agent])
     case uninstall([Agent])
@@ -46,6 +49,10 @@ public enum Command: Equatable, Sendable {
     }
 
     public init(_ arguments: [String], in directory: String) throws(Failure) {
+        if arguments == ["shell"] {
+            self = .shell
+            return
+        }
         if let command = try Self.message(arguments) {
             self = command
             return

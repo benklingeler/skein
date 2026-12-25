@@ -200,7 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } message: { [weak self] pane, message in
                 self?.windows?.stores.forEach { $0.received(message, for: pane) }
             } shell: { [weak self] pane, message in
-                self?.windows?.stores.forEach { $0.received(message, for: pane) }
+                // Only the window with the terminal has an answer.
+                self?.windows?.stores.map { $0.received(message, for: pane) }.joined() ?? ""
             } handler: { [weak self] pane, event in
                 self?.windows?.stores.forEach { $0.received(event, for: pane) }
             }

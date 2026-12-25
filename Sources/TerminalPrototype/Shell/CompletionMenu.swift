@@ -181,7 +181,8 @@ final class CompletionMenu {
         }
         switch key {
         case .tab:
-            if let selected { select(selected + 1) } else { completeTogether() }
+            // The last one that is left is the one the user means.
+            if let selected, completions.count > 1 { select(selected + 1) } else { completeTogether() }
         case .backTab: select((selected ?? 0) - 1)
         case .down: select((selected ?? -1) + 1)
         case .up:

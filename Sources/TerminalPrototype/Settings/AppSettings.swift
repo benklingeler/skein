@@ -38,6 +38,8 @@ final class AppSettings {
 
     // MARK: Terminal
 
+    /// The path of the shell for new terminals. Nil for the login shell.
+    var shell: String? { didSet { save(shell, "shell") } }
     var scrollbackMegabytes: Int { didSet { save(scrollbackMegabytes, "scrollbackMegabytes") } }
     var optionKey: OptionKey { didSet { save(optionKey.rawValue, "optionKey") } }
     var copiesOnSelect: Bool { didSet { save(copiesOnSelect, "copiesOnSelect") } }
@@ -50,7 +52,7 @@ final class AppSettings {
 
     // MARK: Commands
 
-    /// Whether Tab opens the menu of the app instead of the one of zsh.
+    /// Whether Tab opens the menu of the app instead of the one of the shell.
     var completesOnTab: Bool { didSet { save(completesOnTab, "completesOnTab") } }
     var completesWhileTyping: Bool { didSet { save(completesWhileTyping, "completesWhileTyping") } }
     /// The rest of an earlier command, in gray behind the cursor.
@@ -100,6 +102,7 @@ final class AppSettings {
         opacity = min(max(value("opacity", 100), Self.opacities.lowerBound), Self.opacities.upperBound)
         cursorShape = choice("cursorShape", .bar)
         cursorBlinks = value("cursorBlinks", false)
+        shell = value("shell", nil)
         scrollbackMegabytes = value("scrollbackMegabytes", 10)
         optionKey = choice("optionKey", .characters)
         copiesOnSelect = value("copiesOnSelect", false)

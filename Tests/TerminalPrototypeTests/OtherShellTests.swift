@@ -1,0 +1,371 @@
+import Foundation
+import Testing
+@testable import TerminalPrototype
+
+/// The shells that tell their line only when the app asks: fish, and a bash that is newer than the one of macOS. They
+/// come from Homebrew, so the tests run where they are. A home folder of its own keeps the user's files and history out.
+@Suite(.serialized)
+struct OtherShellTests {
+    nonisolated enum Shell: String, CaseIterable, CustomTestStringConvertible {
+        case fish, bash
+
+        var program: String { "/opt/homebrew/bin/\(rawValue)" }
+        var testDescription: String { rawValue }
+
+        static var installed: [Shell] {
+            allCases.filter { FileManager.default.isExecutableFile(atPath: $0.program) }
+        }
+
+        /// The startup file with the prompt, a function and completions that only the user has.
+        var startup: (path: String, text: String) {
+            switch self {
+            case .fish:
+                (".config/fish/config.fish", """
+                set -gx FROM_PROFILE yes
+                set -g fish_greeting
+                function fish_prompt; echo -n (path basename $PWD)' > '; end
+                function deploy; echo deploying $argv; end
+                complete -c deploy -f -a staging -d 'The test system'
+                complete -c deploy -f -a production
+                """)
+            case .bash:
+                (".bash_profile", """
+                export FROM_PROFILE=yes
+                PS1='\\W $ '
+                deploy() { echo "deploying $*"; }
+                complete -W "staging production" deploy
+                """)
+            }
+        }
+    }
+
+    private static func makeHome(for shell: Shell) throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appending(path: "terminal-shell-\(UUID().uuidString)")
+        for path in ["fruit/apples/red ones", "fruit/apples/green", "fruit/pears", ".config/fish"] {
+            try FileManager.default.createDirectory(
+                at: home.appending(path: path), withIntermediateDirectories: true
+            )
+        }
+        try Data(shell.startup.text.utf8).write(to: home.appending(path: shell.startup.path))
+        return home
+    }
+
+    private static func harness(
+        _ shell: Shell, home: URL, start: StartCommand? = nil, restarting: URL? = nil,
+        services: ShellServices = ShellServices()
+    ) async throws -> PaneHarness {
+        // The login program, which starts every shell, sets the home folder of the user again.
+        let program = home.appending(path: shell.rawValue)
+        try Data("#!/bin/sh\nunset XDG_CONFIG_HOME XDG_DATA_HOME\nHOME='\(home.path)' exec \(shell.program) \"$@\"\n".utf8)
+            .write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
+        let harness = try await PaneHarness(
+            directory: home.appending(path: "fruit").path, start: start, restarting: restarting, services: services,
+            shell: program.path
+        )
+        if start == nil, restarting == nil { try await harness.wait { harness.pane.shell.takesLines } }
+        return harness
+    }
+
+    private func labels(_ harness: PaneHarness) -> [String] { harness.pane.shell.menu.completions.map(\.label) }
+
+    @Test(arguments: Shell.installed)
+    func itStartsWithTheFilesOfTheUserAndTheFunctionsOfTheApp(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        let output = try await harness.output(
+            of: #"echo $FROM_PROFILE; type -t claude; type -t ssh; env | grep -c "^ZDOTDIR\|^TERMINAL_OUTPUT";"#
+        )
+        #expect(output == "yes\nfunction\nfunction\n0")
+    }
+
+    @Test(arguments: Shell.installed)
+    func foldersAreOfferedWhileTypingAndTabTakesThem(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type("cd ")
+        try await harness.wait { labels(harness) == ["apples", "pears"] }
+        harness.type("ap")
+        try await harness.wait { labels(harness) == ["apples"] }
+        harness.press(.tab)
+        try await harness.wait { Set(labels(harness)) == ["green", "red ones"] }
+        harness.press(.down)
+        harness.press(.down)
+        #expect(harness.pane.shell.menu.selected == 1)
+        harness.press(.return)
+        try await harness.wait { harness.pane.session.text.contains(#"cd apples/red\ ones/"#) }
+        harness.press(.return)
+        try await harness.wait { harness.pane.directory.hasSuffix("apples/red ones") }
+        #expect(!harness.pane.shell.menu.isOpen)
+    }
+
+    @Test(arguments: Shell.installed)
+    func theCompletionsOfTheUserAreThere(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let settings = AppSettings()
+        settings.completesWhileTyping = false
+        let harness = try await Self.harness(shell, home: home, services: ShellServices(settings: settings))
+        defer { harness.close() }
+        harness.type("depl")
+        try await harness.wait { harness.pane.shell.line == "depl" }
+        #expect(!harness.pane.shell.menu.isOpen)
+        harness.press(.tab)
+        try await harness.wait { harness.pane.shell.line == "deploy " }
+        harness.press(.tab)
+        try await harness.wait { Set(labels(harness)) == ["production", "staging"] }
+        harness.type("st")
+        try await harness.wait { labels(harness) == ["staging"] }
+        harness.press(.tab)
+        try await harness.wait { harness.pane.shell.line == "deploy staging " }
+        harness.press(.return)
+        // The shell reports the prompt a moment before it draws it.
+        try await harness.wait { harness.pane.shell.lastOutput == "deploying staging" }
+    }
+
+    @Test(arguments: Shell.installed)
+    func aTurnedOffMenuLeavesTabToTheShell(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let settings = AppSettings()
+        settings.completesOnTab = false
+        settings.completesWhileTyping = false
+        settings.assistant = .off
+        let harness = try await Self.harness(shell, home: home, services: ShellServices(settings: settings))
+        defer { harness.close() }
+        harness.type("cd pe")
+        try await harness.wait { harness.pane.shell.line == "cd pe" }
+        harness.press(.tab)
+        try await harness.wait { harness.pane.session.text.contains("cd pears/") }
+        #expect(!harness.pane.shell.menu.isOpen)
+    }
+
+    @Test(arguments: Shell.installed)
+    func commandsAreRecordedWithTheirResult(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type("echo 'grün und Ã'; false")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.takesLines }
+        let record = try #require(harness.pane.shell.last?.record)
+        #expect(record.command == "echo 'grün und Ã'; false")
+        #expect(record.exitCode == 1)
+        #expect(record.directory?.hasSuffix("/fruit") == true)
+        try await harness.wait { harness.pane.shell.lastOutput == "grün und Ã" }
+    }
+
+    /// The bell must not reach a program, end a search in the history or run what is on the line.
+    @Test(arguments: Shell.installed)
+    func theBellStaysOutOfProgramsAndSearches(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type("cat -v")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.running != nil }
+        harness.type("hello")
+        try await Task.sleep(for: .milliseconds(200))
+        harness.press(.return)
+        harness.press(.endOfInput)
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.takesLines }
+        try await harness.wait { harness.pane.shell.lastOutput?.contains("hello") == true }
+        #expect(harness.pane.shell.lastOutput?.contains("^[") == false)
+
+        harness.press("r", keyCode: 15, .control)
+        harness.type("cat")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!harness.pane.shell.menu.isOpen)
+        harness.press(.return)
+        if shell == .fish { harness.press(.return) }
+        try await harness.wait { harness.pane.shell.running?.command == "cat -v" }
+        harness.press(.endOfInput)
+        try await harness.wait { harness.pane.shell.running == nil }
+    }
+
+    /// A command of vi can have two keys, and the bell between them would end it.
+    @Test(arguments: Shell.installed)
+    func theKeysOfViWork(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type(shell == .fish ? "fish_vi_key_bindings" : "set -o vi")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.takesLines }
+        harness.type("cd ap")
+        try await harness.wait { labels(harness) == ["apples"] }
+        harness.press(.tab)
+        try await harness.wait { harness.pane.shell.line == "cd apples/" }
+        harness.press(.escape)
+        try await Task.sleep(for: .milliseconds(600))
+        harness.type("0")
+        harness.type("d")
+        try await Task.sleep(for: .milliseconds(200))
+        harness.type("w")
+        harness.type("iecho ")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.last?.record.command.hasPrefix("echo ") == true }
+        #expect(harness.pane.shell.last?.record.command == "echo apples/")
+    }
+
+    /// An empty line, a comment and Control-C each lead to a new prompt.
+    @Test(arguments: Shell.installed)
+    func theMenuComesBackAfterALineWithoutACommand(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        for step in 0 ..< 3 {
+            switch step {
+            case 0: harness.press(.return)
+            case 1:
+                harness.type("echo unfinished")
+                harness.press("c", keyCode: 8, .control)
+            default:
+                harness.type("# a note")
+                harness.press(.return)
+            }
+            try await Task.sleep(for: .milliseconds(400))
+            harness.type("cd ")
+            try await harness.wait { labels(harness) == ["apples", "pears"] }
+            harness.press(.escape)
+            harness.press("u", keyCode: 32, .control)
+            try await harness.wait { harness.pane.shell.line == "" }
+        }
+    }
+
+    @Test(arguments: Shell.installed)
+    func aTabStartsWithACommandLikeATypedOne(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let script = home.appending(path: "It's a \"test\".command")
+        try Data("#!/bin/sh\necho started with $#\n".utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        let harness = try await Self.harness(shell, home: home, start: .run(path: script.path))
+        defer { harness.close() }
+        let pane = try #require(harness.store.active.focusedPane)
+        try await harness.wait { pane.shell.last != nil }
+        #expect(pane.shell.last?.record.command.hasSuffix("test\".command'") == true)
+        #expect(pane.session.text.contains("started with 0"))
+    }
+
+    @Test(arguments: Shell.installed)
+    func theOutputComesBackAfterARestart(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let services = ShellServices()
+        let harness = try await Self.harness(shell, home: home, services: services)
+        harness.type("echo from before")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.isAtPrompt }
+        SavedOutput(in: harness.folder).save(try #require(harness.pane.savableOutput), for: harness.pane.id)
+        harness.quit()
+
+        let again = try await Self.harness(shell, home: home, restarting: harness.folder, services: services)
+        defer { again.close() }
+        try await again.wait { again.pane.session.text.contains("Restored from") && again.pane.shell.isAtPrompt }
+        #expect(again.pane.session.text.contains("from before"))
+        // The shell deletes the file right after it showed it.
+        let file = SavedOutput(in: harness.folder).file(for: again.pane.id)
+        try await again.wait { !FileManager.default.fileExists(atPath: file.path) }
+    }
+
+    @Test(arguments: Shell.installed)
+    func aQuestionBecomesACommandThatDoesNotRun(shell: Shell) async throws {
+        let agents = try FakeAgents(["claude": """
+        case "$(cat)" in *"Shell: \(shell.rawValue)"*"say that it's done"*) echo "echo 'it is done'"; echo Says so. ;; esac
+        """])
+        defer { agents.remove() }
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let services = agents.services()
+        let harness = try await Self.harness(shell, home: home, services: services)
+        defer { harness.close() }
+        // The shell has reported the PATH of the user, with the real agents in it.
+        services.shellStarted(path: agents.path, history: "")
+
+        harness.type("say that it's done")
+        harness.pane.shell.startQuestion()
+        try await harness.wait { harness.pane.shell.line == "# say that it's done" }
+        #expect(harness.pane.shell.question.state == .offered("Claude"))
+        harness.press(.tab)
+        try await harness.wait { harness.pane.shell.question.state == .answered("Says so.") }
+        #expect(harness.pane.shell.line == "echo 'it is done'")
+        #expect(harness.pane.shell.isAtPrompt)
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.lastOutput == "it is done" && harness.pane.shell.takesLines }
+
+        harness.pane.shell.edit(.run("echo 'run by the app'"))
+        try await harness.wait { harness.pane.shell.last?.record.command == "echo 'run by the app'" }
+        #expect(harness.pane.shell.last?.record.exitCode == 0)
+    }
+}
+
+struct UserShellTests {
+    private func command(login: String, chosen: String?) throws -> String? {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-shell-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder.appending(path: "zsh"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let integration = try AgentIntegration(
+            folder: folder, bashScript: URL(filePath: "/a/skein.bash"), fishScript: URL(filePath: "/it's/skein.fish"),
+            loginShell: login
+        ) { _, _ in }
+        let settings = AppSettings()
+        settings.shell = chosen
+        integration.apply(settings)
+        return integration.command
+    }
+
+    @Test func theChosenShellStartsInsteadOfTheLoginShell() throws {
+        #expect(try command(login: "/bin/zsh", chosen: nil) == nil)
+        #expect(try command(login: "/bin/zsh", chosen: "/bin/zsh") == nil)
+        #expect(try command(login: "/bin/zsh", chosen: "/bin/bash") == "/usr/bin/env '/bin/bash' --init-file '/a/skein.bash'")
+        #expect(try command(login: "/bin/bash", chosen: "/bin/zsh") == "/usr/bin/env '/bin/zsh' --login")
+        #expect(try command(login: "/bin/zsh", chosen: "/gone/fish") == nil)
+        #expect(try command(login: "/usr/bin/fish", chosen: nil)
+            == #"/usr/bin/env '/usr/bin/fish' --login --init-command 'source '\''/it\'\''s/skein.fish'\'''"#)
+    }
+
+    @Test func theShellsOfThisMacAreFound() {
+        let shells = UserShell.installed()
+        #expect(shells.contains("/bin/zsh") && shells.contains("/bin/bash"))
+        #expect(UserShell.installed(in: ["/nowhere"]).isEmpty)
+    }
+}
+
+struct ShellDoorTests {
+    @Test func theHistoryOfFishIsRead() {
+        let text = """
+        - cmd: ls -la
+          when: 1766660000
+        - cmd: printf 'a\\\\nb'\\necho Ã
+          when: 1766660001
+          paths:
+            - a
+        """
+        let records = ShellHistoryFile.parseFish(Data(text.utf8))
+        #expect(records.map(\.command) == ["ls -la", "printf 'a\\nb'\necho Ã"])
+        #expect(records.map(\.date.timeIntervalSince1970) == [1_766_660_000, 1_766_660_001])
+    }
+
+    @Test func aChangeIsTheAnswerToTheNextLine() {
+        var sent: [String] = []
+        let door = ShellDoor { sent.append($0) }
+        door.lineStarted(in: .fish)
+        door.edit(.replace(line: 4, from: 1, to: 2, text: "a\0b ü"))
+        #expect(sent == [ShellDoor.bell])
+        #expect(door.takeEdits() == "replace\u{0}4\u{0}1\u{0}2\u{0}ab ü\u{0}")
+        #expect(door.takeEdits().isEmpty)
+        door.lineStarted(in: .zsh)
+        door.edit(.run("ls"))
+        #expect(sent.last == ShellEdit.run("ls").keys)
+        #expect(!door.isOpen)
+    }
+}

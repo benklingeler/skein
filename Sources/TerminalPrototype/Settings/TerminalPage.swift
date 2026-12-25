@@ -5,6 +5,16 @@ struct TerminalPage: View {
 
     var body: some View {
         Form {
+            Section("Shell") {
+                Picker(selection: $settings.shell) {
+                    Text("Login shell (\(UserShell.name(of: UserShell.login)))").tag(String?.none)
+                    ForEach(shells, id: \.self) { Text(title(of: $0)).tag(String?.some($0)) }
+                } label: {
+                    Explained("New terminals start", "The login shell is the one of your account on this Mac. Open "
+                        + "terminals keep the shell they started with. The bash of macOS has no menu of completions "
+                        + "and no questions with #, a bash from version 5 on has both.")
+                }
+            }
             Section("Keyboard and mouse") {
                 Picker(selection: $settings.optionKey) {
                     Text("Types characters").tag(AppSettings.OptionKey.characters)
@@ -51,6 +61,20 @@ struct TerminalPage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// With the chosen one, even if it is no longer there.
+    private var shells: [String] {
+        let installed = UserShell.installed()
+        return installed + [settings.shell].compactMap { $0 }.filter { !installed.contains($0) }
+    }
+
+    /// With the folder where the name alone does not say which one it is.
+    private func title(of shell: String) -> String {
+        let name = UserShell.name(of: shell)
+        guard UserShell.isThere(shell) else { return "\(name) (not installed)" }
+        let isOnly = shells.filter { UserShell.name(of: $0) == name }.count == 1
+        return isOnly ? name : "\(name) in \(URL(filePath: shell).deletingLastPathComponent().path)"
     }
 
     private var sizes: [Int] {

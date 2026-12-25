@@ -398,10 +398,13 @@ final class WorkspaceStore {
         }
     }
 
-    func received(_ message: ShellMessage, for paneID: UUID) {
-        guard let pane = workspace(of: paneID)?.pane(paneID) else { return }
-        pane.shell.received(message)
+    /// Returns the answer to the shell.
+    @discardableResult
+    func received(_ message: ShellMessage, for paneID: UUID) -> String {
+        guard let pane = workspace(of: paneID)?.pane(paneID) else { return "" }
+        let answer = pane.shell.received(message)
         if case let .finished(record) = message { onCommandEnd?(pane, record) }
+        return answer
     }
 
     /// Whether the user has the pane in front of them.

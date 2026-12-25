@@ -1,12 +1,13 @@
 import Foundation
+import SkeinLink
 
 /// What a shell tells the app, see Bundle/shell. The fields are separated by zero bytes.
 nonisolated enum ShellMessage: Equatable, Sendable {
     /// Where the shell finds programs, and the file with its history.
     case shell(path: String, history: String)
     /// A new prompt waits for a line. With comments, a line that starts with # can be meant as one.
-    case prompt(line: Int, isVi: Bool, hasComments: Bool)
-    /// bash waits for a line. It tells nothing about that line and takes none from the app.
+    case prompt(line: Int, isVi: Bool, hasComments: Bool, shell: ShellKind = .zsh)
+    /// An old bash waits for a line. It tells nothing about that line and takes none from the app.
     case waiting
     /// The line or the place of the cursor in it changed.
     case line(ShellLine)
@@ -20,7 +21,7 @@ nonisolated enum ShellMessage: Equatable, Sendable {
     case started(command: String, prompt: String)
     case finished(CommandRecord)
 
-    static let path = "/shell"
+    static let path = PaneLink.shellPath
 
     init?(_ body: Data) {
         var fields = Fields(body.split(separator: 0, omittingEmptySubsequences: false)
@@ -31,7 +32,10 @@ nonisolated enum ShellMessage: Equatable, Sendable {
             self = .shell(path: path, history: history)
         case "prompt":
             guard let line = fields.number(), let keys = fields.text(), let comments = fields.text() else { return nil }
-            self = .prompt(line: line, isVi: keys == "vi", hasComments: comments == "on")
+            self = .prompt(
+                line: line, isVi: keys == "vi", hasComments: comments == "on",
+                shell: fields.text().flatMap(ShellKind.init) ?? .zsh
+            )
         case "waiting":
             self = .waiting
         case "line":
@@ -76,7 +80,14 @@ nonisolated enum ShellMessage: Equatable, Sendable {
     }
 }
 
-/// The line at the prompt. zsh counts characters as Unicode scalars, so everything here does too.
+nonisolated enum ShellKind: String, Sendable {
+    case zsh, bash, fish
+
+    /// Whether it tells about each change of its line without being asked.
+    var watchesItsLine: Bool { self == .zsh }
+}
+
+/// The line at the prompt. The shells count characters as Unicode scalars, so everything here does too.
 nonisolated struct ShellLine: Equatable, Sendable {
     let id: Int
     let scalars: [Unicode.Scalar]
@@ -118,6 +129,18 @@ nonisolated enum ShellEdit: Equatable, Sendable {
         case let .ask(fix): "ask 0 \(fix ? "fix" : "question")"
         }
         return "\u{1B}[83;75~\(message)\u{1B}[201~"
+    }
+
+    /// The same for a shell that asks for it: the action, the number of the line, the start and the end of the part to
+    /// replace and the text, each with a zero byte behind it.
+    var answer: String {
+        let fields = switch self {
+        case let .replace(line, from, to, text): ["replace", "\(line)", "\(from)", "\(to)", text]
+        case let .set(text, line): ["set", "\(line ?? 0)", "0", "0", text]
+        case let .run(text): ["run", "0", "0", "0", text]
+        case let .ask(fix): ["ask", "0", "0", "0", fix ? "fix" : "question"]
+        }
+        return fields.map { $0.replacing("\0", with: "") + "\0" }.joined()
     }
 
     private static func encode(_ text: String) -> String {

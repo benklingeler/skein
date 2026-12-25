@@ -63,6 +63,6 @@ public struct Connection: Codable, Sendable {
         guard let url = URL(string: "http://127.0.0.1:\(port)\(Self.path)"),
               let body = try? JSONEncoder().encode(request)
         else { return false }
-        return await url.post(body, headers: [Self.tokenHeader: token], timeout: 2)
+        return await url.post(body, headers: [Self.tokenHeader: token], timeout: 2) != nil
     }
 }

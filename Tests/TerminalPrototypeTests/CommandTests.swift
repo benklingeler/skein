@@ -40,6 +40,7 @@ struct CommandTests {
         #expect(try Command(["status", "--clear"], in: directory) == .tell(.status("")))
         #expect(try Command(["notify", "Done"], in: directory) == .tell(.notify("Done")))
         #expect(try Command(["notify", "--help"], in: directory) == .help)
+        #expect(try Command(["shell"], in: directory) == .shell)
         #expect(try Command(["hook"], in: directory) == .hook(.claude))
         #expect(try Command(["hook", "gemini"], in: directory) == .hook(.gemini))
         #expect(try Command(["install"], in: directory) == .install([]))

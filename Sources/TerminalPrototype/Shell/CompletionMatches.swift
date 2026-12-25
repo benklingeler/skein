@@ -20,7 +20,7 @@ nonisolated struct Completion: Equatable, Sendable, Identifiable {
     var id: String { "\(before) \(text)" }
 }
 
-/// What zsh knows for one place in a line.
+/// What the shell knows for one place in a line.
 nonisolated struct CompletionMatches: Equatable, Sendable {
     enum Reason: String, Sendable {
         /// The user types and has not asked for anything.
@@ -30,7 +30,7 @@ nonisolated struct CompletionMatches: Equatable, Sendable {
 
     let line: ShellLine
     let reason: Reason
-    /// The path of the program in the line if zsh has no completions for it, else empty.
+    /// The path of the program in the line if the shell has no completions for it, else empty.
     let unknownProgram: String
     var completions: [Completion]
 

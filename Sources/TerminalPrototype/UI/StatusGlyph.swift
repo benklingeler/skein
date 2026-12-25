@@ -3,30 +3,63 @@ import SwiftUI
 /// The state of a terminal in one icon. A finished terminal keeps its shape once seen and only turns muted.
 struct StatusGlyph: View {
     let pane: Pane
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        content.frame(width: 16, height: 16)
+        let icon = icon
+        ZStack {
+            if let icon {
+                Image(nsImage: icon.image)
+                    .foregroundStyle(color)
+                    .modifier(Wave(isOn: icon == .hand && !reduceMotion))
+                    .id(icon)
+                    .transition(change)
+            } else {
+                ProgressView().controlSize(.mini).transition(change)
+            }
+        }
+        .frame(width: 16, height: 16)
+        .animation(.snappy(duration: 0.25), value: icon)
     }
 
-    @ViewBuilder private var content: some View {
+    private var change: AnyTransition {
+        reduceMotion ? .identity : .scale(scale: 0.4).combined(with: .opacity)
+    }
+
+    /// Nil for the spinner.
+    private var icon: SolarIcon? {
         switch pane.agent?.phase {
-        case .working:
-            ProgressView().controlSize(.mini)
-        case .idle:
-            icon(.record, .brandMuted)
-        case .waiting:
-            icon(.hand, .brandCoral)
-        case .failed:
-            icon(.dangerTriangle, .brandCoral)
-        case .finished:
-            icon(.checkCircle, pane.agent?.isSeen == true ? .brandMuted : .brandText)
-        case nil:
-            icon(pane.isPaused ? .pauseCircle : .altArrowRight, .brandMuted)
+        case .working: nil
+        case .idle: .record
+        case .waiting: .hand
+        case .failed: .dangerTriangle
+        case .finished: .checkCircle
+        case nil: pane.isPaused ? .pauseCircle : .altArrowRight
         }
     }
 
-    private func icon(_ icon: SolarIcon, _ color: Color) -> some View {
-        Image(nsImage: icon.image).foregroundStyle(color)
+    private var color: Color {
+        if pane.isStuck { return .brandCoral }
+        return pane.agent?.phase == .finished && pane.agent?.isSeen == false ? .brandText : .brandMuted
+    }
+}
+
+/// The hand waves once when it appears.
+private struct Wave: ViewModifier {
+    let isOn: Bool
+    @State private var hasAppeared = false
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: 0.0, trigger: hasAppeared) { view, angle in
+                view.rotationEffect(.degrees(isOn ? angle : 0), anchor: .bottom)
+            } keyframes: { _ in
+                CubicKeyframe(-16, duration: 0.14)
+                CubicKeyframe(14, duration: 0.16)
+                CubicKeyframe(-9, duration: 0.14)
+                CubicKeyframe(0, duration: 0.16)
+            }
+            .onAppear { hasAppeared = true }
     }
 }
 

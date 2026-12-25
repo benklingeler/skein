@@ -87,7 +87,14 @@ final class HoverCard {
         self.row = row
         clicks = watchInput()
         place(content.fittingSize)
+        let appears = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if appears { panel.alphaValue = 0 }
         window.addChildWindow(panel, ordered: .above)
+        guard appears else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            panel.animator().alphaValue = 1
+        }
     }
 
     /// Beside the row with aligned top edges, and always completely on the screen.

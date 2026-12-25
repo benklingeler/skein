@@ -5,6 +5,7 @@ import SwiftUI
 struct SidebarView: View {
     let store: WorkspaceStore
     @State private var hoverCard = HoverCard()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -17,11 +18,17 @@ struct SidebarView: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: shownRows)
             }
             .scrollIndicators(isRail ? .never : .automatic)
             .scrollBounceBehavior(.basedOnSize)
         }
         .foregroundStyle(Color.brandText)
+    }
+
+    /// Changes when rows come, go or fold away.
+    private var shownRows: [[UUID]] {
+        store.workspaces.map { [$0.id] + ($0.isFolded ? [] : $0.panes.map(\.id)) }
     }
 }
 
@@ -71,6 +78,17 @@ private struct WorkspaceSection: View {
             select: { store.focus(pane) }
         )
         .hoverCard(hoverCard) { TerminalCard(pane: pane) }
+        .contextMenu {
+            Button("Show Folder in Finder") {
+                NSWorkspace.shared.open(URL(filePath: pane.directory, directoryHint: .isDirectory))
+            }
+            Button("Copy Folder Path") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(pane.directory, forType: .string)
+            }
+            Divider()
+            Button("Close Terminal") { store.close(pane, askingIn: NSApp.mainWindow) }
+        }
     }
 
     private var header: some View {
@@ -90,8 +108,9 @@ private struct WorkspaceSection: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                Image(systemName: isFolded ? "chevron.right" : "chevron.down")
+                Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
+                    .rotationEffect(.degrees(isFolded ? 0 : 90))
                     .foregroundStyle(Color.brandMuted)
                     .opacity(workspace.panes.isEmpty ? 0 : 1)
                     .frame(width: 16, height: 16)

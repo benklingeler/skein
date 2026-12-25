@@ -102,6 +102,16 @@ struct TerminalSessionTests {
         #expect(try String(contentsOf: harness.folder.appending(path: "out"), encoding: .utf8) == "one two\n")
     }
 
+    @Test func aRunningProgramIsFoundAndAnIdleShellIsNot() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        #expect(RunningWork(in: [harness.pane]).isEmpty)
+        harness.type("sleep 60")
+        harness.press(.return)
+        try await harness.wait { !RunningWork(in: [harness.pane]).isEmpty }
+        #expect(RunningWork(in: [harness.pane]).programs == ["sleep"])
+    }
+
     @Test func pastedTextArrivesUnchanged() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

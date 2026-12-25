@@ -9,6 +9,9 @@ nonisolated struct ProcessTable: Sendable {
         let terminal: dev_t
         let started: Date
         let name: String
+        var group: pid_t = 0
+        /// The group that has the keyboard of the terminal.
+        var foregroundGroup: pid_t = 0
     }
 
     let entries: [Entry]
@@ -42,6 +45,37 @@ nonisolated struct ProcessTable: Sendable {
         return found.values.sorted { $0.id < $1.id }
     }
 
+    /// The programs that closing the terminal would stop: the job in the foreground, if wanted, and every
+    /// other one that listens on a port. The shell and `login` are none.
+    func runningPrograms(
+        in terminal: dev_t,
+        includingForeground: Bool,
+        isListening: (Entry) -> Bool = { !$0.listeningPorts.isEmpty }
+    ) -> [String] {
+        let all = processes(in: terminal)
+        let ids = Set(all.map(\.id))
+        // Programs that outlived their parent belong to process 1. The app starts the shell, so that one never does.
+        let roots = all.filter { !ids.contains($0.parent) && $0.parent != 1 }
+        let logins = Set(roots.filter { $0.name == "login" }.map(\.id))
+        let shells = roots + all.filter { logins.contains($0.parent) }
+        let shellIDs = Set(shells.map(\.id))
+        let attached = all.filter { $0.terminal == terminal }
+        let foregroundGroup = attached.first?.foregroundGroup
+        // At the prompt the shell itself has the keyboard.
+        let isAtPrompt = shells.contains { $0.group == foregroundGroup }
+        let foreground = isAtPrompt ? [] : attached.filter { $0.group == foregroundGroup && !shellIDs.contains($0.id) }
+        let foregroundIDs = Set(foreground.map(\.id))
+
+        var names: [String] = []
+        if includingForeground, let leader = foreground.first(where: { $0.id == $0.group }) ?? foreground.first {
+            names.append(leader.label)
+        }
+        names += all.filter { !shellIDs.contains($0.id) && !foregroundIDs.contains($0.id) && isListening($0) }
+            .map(\.label)
+        var seen: Set<String> = []
+        return names.filter { seen.insert($0).inserted }
+    }
+
     static func terminal(at path: String) -> dev_t? {
         var info = stat()
         return stat(path, &info) == 0 ? info.st_rdev : nil
@@ -55,6 +89,8 @@ nonisolated extension ProcessTable.Entry {
         terminal = info.kp_eproc.e_tdev
         started = Date(timeIntervalSince1970: Double(info.kp_proc.p_starttime.tv_sec))
         name = withUnsafeBytes(of: info.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        group = info.kp_eproc.e_pgid
+        foregroundGroup = info.kp_eproc.e_tpgid
     }
 
     /// The memory macOS charges to the process and its CPU time in seconds. Nil for processes of other users,

@@ -133,10 +133,11 @@ final class MainWindowController: NSWindowController {
 
     @objc func closePane(_: Any?) {
         guard let pane = store.active.focusedPane else { return }
-        guard pane.agent?.isBusy == true, let window else { return store.active.remove(pane.id) }
+        let work = RunningWork(in: [pane])
+        guard !work.isEmpty, let window else { return store.active.remove(pane.id) }
         let alert = NSAlert()
         alert.messageText = "Close this terminal?"
-        alert.informativeText = "Claude is still working in it and will be stopped."
+        alert.informativeText = work.closeText
         alert.addButton(withTitle: "Close")
         alert.addButton(withTitle: "Cancel")
         let workspace = store.active

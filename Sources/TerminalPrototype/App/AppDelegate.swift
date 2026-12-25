@@ -10,13 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        let busy = store?.panes.count { $0.agent?.isBusy == true } ?? 0
-        guard busy > 0 else { return .terminateNow }
+        let work = RunningWork(in: store?.panes ?? [])
+        guard !work.isEmpty else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Quit and stop Claude?"
-        alert.informativeText = busy == 1
-            ? "1 Claude session is still working. You can continue it after the next start."
-            : "\(busy) Claude sessions are still working. You can continue them after the next start."
+        alert.messageText = "Quit Skein?"
+        alert.informativeText = work.quitText
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel

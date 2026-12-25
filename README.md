@@ -54,6 +54,10 @@ Rest the pointer on a terminal or workspace in the sidebar to see its CPU share,
 
 In a window narrower than 820 points the sidebar folds by itself. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. [BRAND.md](BRAND.md) holds the name, mark, colors and layout rules.
 
+## Closing
+
+Closing a terminal or quitting asks first while Claude is busy, a program runs in the foreground, or a program in the background listens on a port. Other background jobs end without a question.
+
 ## Files
 
 Cmd+click a path in a terminal to open the file in a new tab, at the line if the path ends in one, such as `src/main.swift:12`. In programs that handle the mouse themselves, such as Claude Code in full screen, it is Shift+Cmd+click. Files open in `$VISUAL`, `$EDITOR` or vim, in this order. Pictures, PDFs, audio and video open in their default app.
@@ -73,10 +77,6 @@ The app writes this file, its zsh startup file and the saved workspaces to `~/Li
 Hooks are silent between your approval of a tool and the end of that tool. In that gap the spinner in Claude's window title switches the status back to working.
 
 `sk` uses the same local server. The app leaves its port and token in `connection.json` in the folder above, readable only for you, and removes the file when it quits.
-
-## Limits of the prototype
-
-- Closing a pane asks first only while Claude is busy, not for other running commands.
 
 ## Tests
 

@@ -118,8 +118,24 @@ Hooks are silent between your approval of a tool and the end of that tool. In th
 scripts/test.sh
 ```
 
-Two suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `WindowPictureTests` saves pictures of every sidebar state. The first lines of each file show the command.
+Three suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `WindowPictureTests` saves pictures of every sidebar state, `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
 
 `scripts/bundle.sh test` builds `build/SkeinTest.app`, which runs beside Skein with data of its own. Start it from there: macOS refuses notifications to an app in the temporary folder.
 
 `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version.
+
+## Website
+
+`site` holds the landing page: plain HTML, CSS and JavaScript without a build step. To see it on your Mac:
+
+```bash
+python3 -m http.server 8741 --bind 127.0.0.1 --directory site
+```
+
+The window pictures come from the real app with made-up projects and sessions. Draw them again when the window changes:
+
+```bash
+SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
+```
+
+The lines beside the window end at the sidebar rows. If the rows move, correct `ROWS` in `site/skein.js`. `site/images/social.png` is a picture of the page itself, 1200 by 630, for link previews.

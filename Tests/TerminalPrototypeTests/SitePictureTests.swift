@@ -1,0 +1,270 @@
+import AppKit
+import CoreImage
+import IOSurface
+import SwiftUI
+import Testing
+@testable import TerminalPrototype
+
+/// Draws the pictures of the website from the real window, in light and dark:
+/// SITE_PICTURES=<folder> scripts/test.sh --filter SitePictureTests
+/// The projects, sessions and terminal texts are made up. A home folder of its own keeps yours out of the pictures.
+@Suite(.serialized)
+struct SitePictureTests {
+    private nonisolated static let folder = ProcessInfo.processInfo.environment["SITE_PICTURES"]
+    private static let session = "6F0B3C1E-6E0D-4B7A-9C55-3D1B5F0A7E11"
+
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func windowIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        unsetenv("NO_COLOR")
+        let home = try Self.makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        setenv("HOME", home.path, 1)
+        setenv("CFFIXED_USER_HOME", home.path, 1)
+
+        let store = try await Self.makeStore(home: home)
+        let controller = MainWindowController(store: store, defaults: try #require(UserDefaults(suiteName: "site-pictures")))
+        let window = try #require(controller.window)
+        window.setFrameAutosaveName("")
+        window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.setContentSize(NSSize(width: 1180, height: 690))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await Task.sleep(for: .seconds(3))
+        Self.stage(store.panes)
+
+        try await save(window, "window-\(theme)")
+        try await saveCard(TerminalCard(pane: store.panes[1]), in: window.appearance, "card-\(theme)")
+        for (name, width, height) in [("rail", 816, 660), ("stacked", 480, 660)] {
+            window.setContentSize(NSSize(width: width, height: height))
+            try await Task.sleep(for: .seconds(1))
+            try await save(window, "\(name)-\(theme)")
+        }
+    }
+
+    // MARK: - The made-up projects
+
+    private static func makeHome() throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appending(path: "site-home-\(UUID().uuidString)")
+        for (project, branch) in [("storefront", "fix/login-redirect"), ("billing-api", "main"), ("infra", "main")] {
+            let git = home.appending(path: "code/\(project)/.git")
+            try FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
+            try Data("ref: refs/heads/\(branch)\n".utf8).write(to: git.appending(path: "HEAD"))
+        }
+        try Data(claudeText.utf8).write(to: home.appending(path: "claude.txt"))
+        try Data(serverText.utf8).write(to: home.appending(path: "server.txt"))
+        try Data(serverProgram.utf8).write(to: home.appending(path: "vite"))
+        try Data("setInterval(() => {}, 1000)".utf8).write(to: home.appending(path: "esbuild"))
+        try Data().write(to: home.appending(path: ".hushlogin"))
+        try Data("""
+        HISTFILE=
+        PROMPT='%F{8}%1~%f %# '
+        case "$SITE_SCENE" in
+            claude) clear; cat "$ZDOTDIR/claude.txt"; exec sleep 120 ;;
+            server) clear; cat "$ZDOTDIR/server.txt"; node "$ZDOTDIR/vite"; exec sleep 120 ;;
+        esac
+        """.utf8).write(to: home.appending(path: ".zshrc"))
+        return home
+    }
+
+    /// Restores one session from a file, so that it shows as paused.
+    private static func makeStore(home: URL) async throws -> WorkspaceStore {
+        let file = home.appending(path: "workspaces.json")
+        func directory(_ project: String) -> String { home.appending(path: "code/\(project)").path }
+        func environment(_ scene: String) -> [String: String] { ["SITE_SCENE": scene, "ZDOTDIR": home.path] }
+
+        let first = WorkspaceStore(file: file) { _, directory, _ in
+            TerminalSession(directory: directory, environment: environment(""))
+        }
+        first.workspaces[0].name = "Storefront"
+        first.workspaces[0].folder = directory("storefront")
+        while first.workspaces.count > 1 { first.close(first.workspaces[1]) }
+        first.open(first.workspaces[0])
+        first.split(.sideBySide)
+        first.addTab()
+        first.addTab()
+        for (name, project) in [("Billing API", "billing-api"), ("Infra", "infra")] {
+            first.addWorkspace(folder: directory(project), name: name)
+            for _ in 0 ..< (project == "infra" ? 2 : 3) { first.addTab() }
+        }
+        var prompt = HookEvent(name: "UserPromptSubmit", sessionID: session)
+        prompt.source = nil
+        first.panes[10].received(prompt, isWatched: false)
+        first.panes[10].titleChanged(to: "Draft the release notes")
+        first.focus(first.panes[0])
+        first.saveForQuit()
+
+        var scenes = ["claude", "server"]
+        return WorkspaceStore(file: file) { _, directory, _ in
+            TerminalSession(directory: directory, environment: environment(scenes.isEmpty ? "" : scenes.removeFirst()))
+        }
+    }
+
+    /// Eleven terminals like the eleven lines of the icon, and the one in the middle needs you.
+    private static func stage(_ panes: [Pane]) {
+        func send(_ name: String, to index: Int, minutes: Double = 0, _ change: (inout HookEvent) -> Void = { _ in }) {
+            var event = HookEvent(name: name, sessionID: "s")
+            change(&event)
+            panes[index].received(event, isWatched: false, now: .now.addingTimeInterval(-60 * minutes - 5))
+        }
+        func title(_ index: Int, _ text: String) { panes[index].titleChanged(to: text) }
+
+        send("UserPromptSubmit", to: 0, minutes: 2)
+        for (id, subject) in [("1", "Find the cause"), ("2", "Fix the redirect"), ("3", "Add a test")] {
+            send("TaskCreated", to: 0) { ($0.taskID, $0.taskSubject) = (id, subject) }
+        }
+        for (id, status) in [("1", "completed"), ("2", "in_progress")] {
+            send("PostToolUse", to: 0) {
+                $0.toolName = "TaskUpdate"
+                $0.toolInput = .init(taskID: id, status: status)
+            }
+        }
+        title(0, "Fix the login redirect")
+        title(1, "pnpm dev")
+        send("Stop", to: 2, minutes: 3) { $0.lastAnswer = "The import now reads the file line by line." }
+        title(2, "Import large CSV files")
+        send("UserPromptSubmit", to: 3, minutes: 1)
+        title(3, "New date picker")
+        send("UserPromptSubmit", to: 4, minutes: 9)
+        panes[4].noteChanged(to: "Migrating invoices, 3 of 12")
+        title(4, "Split the invoice table")
+        send("PermissionRequest", to: 5, minutes: 0) {
+            $0.toolName = "Bash"
+            $0.toolInput = .init(command: "git push origin remove-old-flags")
+        }
+        title(5, "Remove old flags")
+        send("Stop", to: 6, minutes: 24)
+        panes[6].markSeen()
+        title(6, "Explain the retry logic")
+        title(7, "go test ./...")
+        send("UserPromptSubmit", to: 8, minutes: 6)
+        send("Stop", to: 8, minutes: 6) {
+            $0.backgroundTasks = [.init(type: "subagent", status: "running"), .init(type: "subagent", status: "running")]
+        }
+        title(8, "Upgrade Postgres")
+        title(9, "ssh staging")
+    }
+
+    private static let serverProgram = """
+    require('child_process').fork(__dirname + '/esbuild')
+    require('http').createServer((_, answer) => answer.end('ok')).listen(5173, '127.0.0.1')
+    """
+
+    private static let serverText = """
+    \u{1B}[90m$\u{1B}[0m pnpm dev
+
+      \u{1B}[32m\u{1B}[1mVITE\u{1B}[0m  ready in 412 ms
+
+      \u{1B}[32m➜\u{1B}[0m  \u{1B}[1mLocal\u{1B}[0m:   \u{1B}[36mhttp://localhost:\u{1B}[1m5173\u{1B}[0m\u{1B}[36m/\u{1B}[0m
+      \u{1B}[90m➜  Network: use --host to expose\u{1B}[0m
+
+    \u{1B}[90m14:02:11\u{1B}[0m \u{1B}[36m[vite]\u{1B}[0m \u{1B}[32mhmr\u{1B}[0m \u{1B}[90m/src/auth/callback.ts\u{1B}[0m
+    \u{1B}[90m14:02:11\u{1B}[0m \u{1B}[36m[vite]\u{1B}[0m \u{1B}[32mhmr\u{1B}[0m \u{1B}[90m/src/routes/login.tsx\u{1B}[0m
+    \u{1B}[90m14:03:48\u{1B}[0m \u{1B}[36m[vite]\u{1B}[0m \u{1B}[32mhmr\u{1B}[0m \u{1B}[90m/src/auth/callback.ts\u{1B}[0m
+    \u{1B}[90m14:04:02\u{1B}[0m GET /login?next=/orders/1182 \u{1B}[32m200\u{1B}[0m
+    \u{1B}[90m14:04:05\u{1B}[0m GET /auth/callback \u{1B}[33m302\u{1B}[0m
+    \u{1B}[90m14:04:05\u{1B}[0m GET /orders/1182 \u{1B}[32m200\u{1B}[0m
+
+    """
+
+    private static let claudeText = """
+    \u{1B}[90m>\u{1B}[0m Signing in always leads to the home page.
+      Go back to the page people came from.
+
+    ⏺ I'll look at how the callback redirects.
+
+    ⏺ \u{1B}[1mRead\u{1B}[0m(src/auth/callback.ts)
+      ⎿  Read \u{1B}[1m84\u{1B}[0m lines
+
+    ⏺ Found it. The callback drops the \u{1B}[34mnext\u{1B}[0m
+      parameter and always goes to \u{1B}[34m/\u{1B}[0m.
+
+    ⏺ \u{1B}[1mUpdate\u{1B}[0m(src/auth/callback.ts)
+      ⎿  Added \u{1B}[1m3\u{1B}[0m lines, removed \u{1B}[1m1\u{1B}[0m line
+         \u{1B}[90m41\u{1B}[0m    await exchange(code)
+         \u{1B}[31m42 -  redirect("/")\u{1B}[0m
+         \u{1B}[32m42 +  const next = query.get("next")\u{1B}[0m
+         \u{1B}[32m43 +  const local = isLocal(next)\u{1B}[0m
+         \u{1B}[32m44 +  redirect(local ? next : "/")\u{1B}[0m
+         \u{1B}[90m45\u{1B}[0m  }
+
+    \u{1B}[33m✻ Fixing the redirect…\u{1B}[0m \u{1B}[90m(2m 14s)\u{1B}[0m
+      ⎿  \u{1B}[90m☒ Find the cause\u{1B}[0m
+         \u{1B}[1m☐ Fix the redirect\u{1B}[0m
+         ☐ Add a test
+
+    \u{1B}[90m──────────────────────────────────────────\u{1B}[0m
+    > \u{1B}[7m \u{1B}[0m
+    \u{1B}[90m──────────────────────────────────────────\u{1B}[0m\u{1B}[?25l
+    """
+
+    // MARK: - Pictures
+
+    private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {
+        let content = NSHostingView(rootView: card.background(Color.brandSelection))
+        let window = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 300, height: 100),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = content
+        window.orderBack(nil)
+        try await Task.sleep(for: .seconds(3))
+        window.setContentSize(content.fittingSize)
+        try await save(window, name)
+        window.close()
+    }
+
+    private func save(_ window: NSWindow, _ name: String) async throws {
+        try await Task.sleep(for: .milliseconds(500))
+        let view = try #require(window.contentView?.superview)
+        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        drawTerminals(of: view, onto: picture)
+        let folder = try #require(Self.folder)
+        try picture.representation(using: .png, properties: [:])?
+            .write(to: URL(filePath: folder).appending(path: "\(name).png"))
+    }
+
+    /// Ghostty draws with the GPU, which the picture of the window leaves out.
+    private func drawTerminals(of root: NSView, onto picture: NSBitmapImageRep) {
+        guard let context = NSGraphicsContext(bitmapImageRep: picture) else { return }
+        func visit(_ view: NSView) {
+            guard !view.isHidden else { return }
+            for layer in [view.layer].compactMap(\.self) + (view.layer?.sublayers ?? []) {
+                guard let contents = layer.contents, CFGetTypeID(contents as CFTypeRef) == IOSurfaceGetTypeID() else {
+                    continue
+                }
+                let image = CIImage(ioSurface: unsafeDowncast(contents as AnyObject, to: IOSurface.self))
+                guard let drawn = CIContext().createCGImage(image, from: image.extent) else { continue }
+                draw(drawn, in: view.convert(view.bounds, to: root), like: view.layer, onto: context.cgContext)
+                return
+            }
+            view.subviews.forEach(visit)
+        }
+        visit(root)
+        context.flushGraphics()
+    }
+
+    /// With the round corners and the outline of the sheet around the terminal.
+    private func draw(_ terminal: CGImage, in frame: NSRect, like sheet: CALayer?, onto context: CGContext) {
+        let radius = sheet?.cornerRadius ?? 0
+        let border = sheet?.borderWidth ?? 0
+        context.saveGState()
+        context.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
+        context.clip()
+        context.draw(terminal, in: frame)
+        context.restoreGState()
+        guard border > 0, let color = sheet?.borderColor else { return }
+        let inset = radius - border / 2
+        context.addPath(CGPath(
+            roundedRect: frame.insetBy(dx: border / 2, dy: border / 2),
+            cornerWidth: inset, cornerHeight: inset, transform: nil
+        ))
+        context.setStrokeColor(color)
+        context.setLineWidth(border)
+        context.strokePath()
+    }
+}

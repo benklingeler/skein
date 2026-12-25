@@ -52,13 +52,13 @@ struct BashTests {
         #expect(shell.last?.record.command == "echo 'grün und Ã'; false")
         #expect(shell.last?.record.exitCode == 1)
         try await harness.wait { shell.isAtPrompt }
-        #expect(shell.lastOutput == "grün und Ã")
+        try await harness.wait { shell.lastOutput == "grün und Ã" }
 
         for hidden in [" echo hidden", "secret() { :; }; secret"] {
-            let count = harness.finishedCommands
+            let previous = shell.last?.command.start
             harness.type(hidden)
             harness.press(.return)
-            try await harness.wait { harness.finishedCommands > count && shell.isAtPrompt }
+            try await harness.wait { shell.last?.command.start != previous && shell.isAtPrompt }
             #expect(shell.last?.record.command == "", "\(hidden)")
         }
     }
@@ -94,7 +94,9 @@ struct BashTests {
         defer { again.close() }
         try await again.wait { again.pane.session.text.contains("Restored from") && again.pane.shell.isAtPrompt }
         #expect(again.pane.session.text.contains("from before"))
-        #expect(!FileManager.default.fileExists(atPath: SavedOutput(in: harness.folder).file(for: again.pane.id).path))
+        // The shell deletes the file right after it showed it.
+        let file = SavedOutput(in: harness.folder).file(for: again.pane.id)
+        try await again.wait { !FileManager.default.fileExists(atPath: file.path) }
     }
 
     @Test func itsHistoryFileIsRead() {

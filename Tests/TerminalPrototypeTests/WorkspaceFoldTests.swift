@@ -82,8 +82,11 @@ final class WorkspaceFoldTests {
     func aDoubleClickRenamesAndLeavesTheFoldAsItWas(isFolded: Bool) async throws {
         store.workspaces[0].isFolded = isFolded
         let window = try await showSidebar()
-        try await click(name, in: window)
-        try await click(name, in: window)
+        // Without a pause, in which other tests could make the time between the clicks too long.
+        for _ in 0 ..< 2 {
+            window.sendEvent(try event(.leftMouseDown, at: name, in: window))
+            window.sendEvent(try event(.leftMouseUp, at: name, in: window))
+        }
         try await wait { window.firstResponder is NSTextView }
         #expect(window.firstResponder is NSTextView)
         #expect(store.workspaces[0].isFolded == isFolded)

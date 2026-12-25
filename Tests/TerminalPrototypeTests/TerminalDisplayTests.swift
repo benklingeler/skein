@@ -93,7 +93,8 @@ struct TerminalDisplayTests {
 
         session.scroll(toRow: 5)
         try await harness.wait { session.display.scroll.offset == 5 }
-        #expect(harness.pane.shell.lastOutput?.hasSuffix("399\n400") == true)
+        // The message of the shell can come after the terminal has shown the end of the command.
+        try await harness.wait { harness.pane.shell.lastOutput?.hasSuffix("399\n400") == true }
     }
 
     // MARK: - The menu

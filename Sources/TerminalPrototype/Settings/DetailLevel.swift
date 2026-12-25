@@ -37,5 +37,11 @@ extension AppSettings {
     func choose(_ level: DetailLevel) {
         detailLevel = level
         detailChanges = [:]
+        asksForLevel = false
+    }
+
+    /// Only someone new is asked for a level, and again at the next start if they quit without an answer.
+    func appStarted(isNew: Bool) {
+        if asksForLevel == nil { asksForLevel = isNew }
     }
 }

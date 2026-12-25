@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func start() async {
         guard takeOverEarlierData() else { return NSApp.terminate(nil) }
         let settings = AppSettings(defaults: .standard)
+        let workspaces = Self.folder.appending(path: "workspaces.json")
+        settings.appStarted(isNew: !FileManager.default.fileExists(atPath: workspaces.path(percentEncoded: false)))
         observe(settings) { NSApp.appearance = settings.appearance.appearance }
         observe(settings) { TerminalEngine.shared.apply(settings) }
         observe(settings) { [secureKeyboard] in secureKeyboard.isWanted = settings.securesKeyboard }
@@ -90,9 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")),
         output: SavedOutput(in: Self.folder))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
-        let store = WorkspaceStore(
-            file: Self.folder.appending(path: "workspaces.json"), services: services
-        ) { pane, directory, start in
+        let store = WorkspaceStore(file: workspaces, services: services) { pane, directory, start in
             TerminalSession(directory: directory, environment: integration?.environment(for: pane, start: start) ?? [:])
         }
         self.store = store
@@ -114,7 +114,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             NSLog("The sk command cannot reach the app: %@", error.localizedDescription)
         }
-        if let damage = store.damage, let window = controller.window { show(damage, in: window) }
+        guard let window = controller.window else { return }
+        if let damage = store.damage { show(damage, in: window) }
+        LevelQuestion.ask(settings, in: window)
     }
 
     /// Applies settings now and again whenever one that it read changes.

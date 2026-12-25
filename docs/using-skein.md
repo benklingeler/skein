@@ -36,7 +36,7 @@ The Detail page of the settings has three levels:
 | Folders | name | path | path |
 | Git branch | no | yes | yes |
 
-Skein starts with Engineer. Below the levels you can turn each of these on or off alone, and the ports without a web page too. Choosing a level again takes these changes back.
+Skein asks for the level at its first start. If you used it before there was this question, you have Engineer. Below the levels you can turn each of these on or off alone, and the ports without a web page too. Choosing a level again takes these changes back.
 
 The words compare a terminal with your whole Mac. CPU is medium from 15% of all cores and high from 50%, memory from 10% and 25% of what is installed. In the list of a workspace, only terminals with a high value say so.
 

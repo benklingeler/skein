@@ -68,6 +68,8 @@ final class AppSettings {
     var detailLevel: DetailLevel { didSet { save(detailLevel.rawValue, "detailLevel") } }
     /// What differs from the level, by the name of the detail.
     var detailChanges: [String: Bool] { didSet { save(detailChanges, "detailChanges") } }
+    /// Whether a new user still has to pick a level. Nil until the first start with this question.
+    var asksForLevel: Bool? { didSet { save(asksForLevel, "asksForLevel") } }
 
     @ObservationIgnored private let defaults: UserDefaults?
 
@@ -105,6 +107,7 @@ final class AppSettings {
         shortcuts = value("shortcuts", [:])
         detailLevel = choice("detailLevel", .engineer)
         detailChanges = value("detailChanges", [:])
+        asksForLevel = value("asksForLevel", nil)
     }
 
     private static let prefix = "setting."

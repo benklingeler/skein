@@ -285,6 +285,23 @@ struct WindowPictureTests {
         )
     }
 
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func theLevelQuestionIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let window = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 600, height: 400), styleMask: [.titled],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        window.orderBack(nil)
+        defer { window.close() }
+        let settings = AppSettings()
+        settings.appStarted(isNew: true)
+        LevelQuestion.ask(settings, in: window)
+        try await save(try #require(window.attachedSheet), "level-question-\(theme)")
+    }
+
     private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {
         let content = NSHostingView(rootView: card.background(Color.brandSelection))
         let window = NSWindow(

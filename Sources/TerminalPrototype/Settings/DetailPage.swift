@@ -32,7 +32,7 @@ struct DetailPage: View {
     }
 }
 
-private extension DetailLevel {
+extension DetailLevel {
     var name: String {
         switch self {
         case .simple: "Simple"

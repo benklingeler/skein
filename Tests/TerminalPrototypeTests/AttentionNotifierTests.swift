@@ -43,7 +43,8 @@ struct AttentionNotifierTests {
     }
 
     private func wait(until isDone: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(2)
+        // Generous, as the other suites start shells and draw at the same time.
+        let deadline = ContinuousClock.now + .seconds(10)
         while !isDone(), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }

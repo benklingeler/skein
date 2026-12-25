@@ -1,0 +1,78 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import TerminalPrototype
+
+/// Draws the window with every sidebar state in light and dark, to look at:
+/// WINDOW_PICTURES=<folder> scripts/test.sh --filter WindowPictureTests
+/// The sidebar loses its colors in the window pictures, so it is also drawn on a plain background.
+@Suite(.serialized)
+struct WindowPictureTests {
+    private nonisolated static let folder = ProcessInfo.processInfo.environment["WINDOW_PICTURES"]
+
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func everyStateIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let store = WorkspaceStore(defaults: UserDefaults(suiteName: "terminal-tests") ?? .standard) { _, directory in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        let controller = MainWindowController(store: store)
+        let window = try #require(controller.window)
+        window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        store.workspaces[1].name = "A workspace with a name that is far too long for the sidebar"
+        store.workspaces[1].folder = "/Users/Shared/projects/a-long-folder-name/packages/website"
+        try await save(window, "empty-\(theme)")
+
+        store.open(store.workspaces[1])
+        for _ in 0 ..< 3 { store.addPane(splitting: .stacked) }
+        store.open(store.workspaces[0])
+        for axis in [SplitTree.Axis.sideBySide, .stacked, .stacked] { store.addPane(splitting: axis) }
+        try await Task.sleep(for: .seconds(2))
+
+        let first = store.workspaces[0].panes
+        let second = store.workspaces[1].panes
+        show(.init(.userPromptSubmit), "Fix the login page", in: first[0], since: 60 * 7)
+        show(.init(.permissionRequest, tool: "Bash"), "Update the packages", in: first[1])
+        show(.init(.preToolUse, tool: "AskUserQuestion"), "Plan the release", in: first[2], since: 60 * 130)
+        show(.init(.sessionStart), "Claude Code", in: second[0])
+        show(.init(.stop), "Write tests for the import of very large files", in: second[1], since: 60 * 3)
+        show(.init(.stopFailure, error: "rate_limit"), "Clean up the styles", in: second[2])
+        show(.init(.permissionRequest, tool: "mcp__calendar__list_events"), "Check dates", in: second[3])
+        try await save(window, "states-\(theme)")
+
+        let sidebar = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 220, height: 520),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        sidebar.isReleasedWhenClosed = false
+        sidebar.appearance = window.appearance
+        sidebar.contentView = NSHostingView(rootView: SidebarView(store: store).background(.background))
+        sidebar.orderBack(nil)
+        try await save(sidebar, "sidebar-\(theme)")
+        sidebar.close()
+    }
+
+    private func show(_ event: HookEvent, _ title: String, in pane: Pane, since seconds: Double = 0) {
+        pane.received(event, isWatched: false, now: .now.addingTimeInterval(-seconds))
+        pane.titleChanged(to: title)
+    }
+
+    private func save(_ window: NSWindow, _ name: String) async throws {
+        try await Task.sleep(for: .milliseconds(500))
+        let view = try #require(window.contentView?.superview)
+        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        let folder = try #require(Self.folder)
+        try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "\(name).png"))
+    }
+}
+
+private extension HookEvent {
+    init(_ name: Name, tool: String? = nil, error: String? = nil) {
+        self.init(name: name.rawValue, sessionID: "s", toolName: tool, error: error)
+    }
+}

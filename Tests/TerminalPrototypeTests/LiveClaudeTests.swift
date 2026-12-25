@@ -1,0 +1,68 @@
+import Foundation
+import Testing
+@testable import TerminalPrototype
+
+/// Runs a real Claude Code session in a pane. Uses the signed-in account, so it only runs when asked:
+/// LIVE_CLAUDE_FOLDER=<a folder Claude Code trusts> scripts/test.sh --filter LiveClaudeTests
+/// LIVE_CLAUDE_PICTURES=<folder> also saves what the pane showed.
+struct LiveClaudeTests {
+    private nonisolated static let environment = ProcessInfo.processInfo.environment
+    private nonisolated static let folder = environment["LIVE_CLAUDE_FOLDER"]
+
+    @Test(.enabled(if: folder != nil)) func theStatusFollowsARealSession() async throws {
+        let harness = try await PaneHarness(directory: Self.folder)
+        defer { harness.close() }
+        let prompt = "Ask me with the AskUserQuestion tool whether I prefer tea or coffee. "
+            + "After my answer, count from 1 to 40 in words, then stop."
+        harness.type("claude --model haiku --permission-mode default '\(prompt)'")
+        harness.press(.return)
+
+        try await harness.wait(seconds: 30) { harness.pane.agent?.phase == .working }
+        try await harness.wait(seconds: 40) { harness.pane.agent?.phase == .waiting(.question) }
+        try await Task.sleep(for: .seconds(2))
+        #expect(harness.pane.agent?.phase == .waiting(.question))
+        savePicture(of: harness, named: "question")
+
+        harness.press(.return)
+        try await harness.wait(seconds: 20) { harness.pane.agent?.phase == .working }
+        try await harness.wait(seconds: 40) { harness.pane.agent?.phase == .finished }
+        savePicture(of: harness, named: "finished")
+
+        harness.type("/exit")
+        try await Task.sleep(for: .milliseconds(500))
+        harness.press(.return)
+        try await harness.wait(seconds: 15) { harness.pane.agent == nil }
+        print("phases: \(harness.phases)")
+        print("titles: \(harness.titles)")
+    }
+
+    /// Declines the request, so nothing runs.
+    @Test(.enabled(if: folder != nil)) func aPermissionRequestWaitsUntilItIsDeclined() async throws {
+        let harness = try await PaneHarness(directory: Self.folder)
+        defer { harness.close() }
+        let command = "mkdir \(harness.folder.path)/never-created"
+        harness.type("claude --model haiku --permission-mode default 'Run this with the Bash tool: \(command)'")
+        harness.press(.return)
+
+        let waiting = AgentStatus.Phase.waiting(.permission(tool: "Bash"))
+        try await harness.wait(seconds: 45) { harness.pane.agent?.phase == waiting }
+        harness.forgetTitles()
+        try await Task.sleep(for: .seconds(3))
+        #expect(harness.pane.agent?.phase == waiting)
+        print("titles while waiting: \(harness.titles)")
+        savePicture(of: harness, named: "permission")
+
+        harness.press(.escape)
+        try await harness.wait(seconds: 20) { harness.pane.agent?.isBusy == false }
+        print("phases: \(harness.phases)")
+    }
+
+    private func savePicture(of harness: PaneHarness, named name: String) {
+        guard let folder = Self.environment["LIVE_CLAUDE_PICTURES"] else { return }
+        do {
+            try harness.savePicture(to: URL(filePath: folder).appending(path: "\(name).png"))
+        } catch {
+            print("no picture of \(name): \(error)")
+        }
+    }
+}

@@ -1,0 +1,107 @@
+import Foundation
+
+/// Connects the Claude Code sessions in the panes to the app, without touching the user's Claude settings:
+/// a `claude` function in each pane's zsh passes a settings file with extra hooks for that session.
+final class AgentIntegration {
+    private enum Variable {
+        static let pane = "TERMINAL_PANE"
+        static let token = "TERMINAL_HOOK_TOKEN"
+        static let settings = "TERMINAL_CLAUDE_SETTINGS"
+        static let userZdotdir = "TERMINAL_USER_ZDOTDIR"
+    }
+
+    private let server: HookServer
+    private let folder: URL
+
+    init(folder: URL, handler: @escaping HookServer.Handler) throws {
+        self.folder = folder
+        server = try HookServer(handler: handler)
+    }
+
+    private var settingsFile: URL { folder.appending(path: "claude-settings.json") }
+    private var zshFolder: URL { folder.appending(path: "zsh") }
+
+    func start() async throws {
+        let port = try await server.start()
+        try FileManager.default.createDirectory(at: zshFolder, withIntermediateDirectories: true)
+        try Self.claudeSettings(port: port).write(to: settingsFile, options: .atomic)
+        try Data(Self.zshStartup.utf8).write(to: zshFolder.appending(path: ".zshenv"), options: .atomic)
+    }
+
+    func stop() {
+        server.stop()
+    }
+
+    func environment(for pane: UUID) -> [String: String] {
+        var environment = [
+            Variable.pane: pane.uuidString,
+            Variable.token: server.token,
+            Variable.settings: settingsFile.path,
+            "ZDOTDIR": zshFolder.path,
+        ]
+        environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
+        return environment
+    }
+
+    static func claudeSettings(port: UInt16) throws -> Data {
+        let url = "http://127.0.0.1:\(port)/hook"
+        let http: [String: Any] = [
+            "type": "http",
+            "url": url,
+            "timeout": 2,
+            "headers": [
+                HookRequest.paneHeader: "$\(Variable.pane)",
+                HookRequest.tokenHeader: "$\(Variable.token)",
+            ],
+            "allowedEnvVars": [Variable.pane, Variable.token],
+        ]
+        // Claude Code runs no HTTP hooks for SessionStart.
+        let command: [String: Any] = [
+            "type": "command",
+            "timeout": 2,
+            "command": "curl -s --max-time 1 -H \"\(HookRequest.paneHeader): $\(Variable.pane)\" "
+                + "-H \"\(HookRequest.tokenHeader): $\(Variable.token)\" --data-binary @- \(url) || true",
+        ]
+        let hooks = Dictionary(uniqueKeysWithValues: HookEvent.Name.allCases.map { name in
+            (name.rawValue, [["hooks": [name == .sessionStart ? command : http]]])
+        })
+        return try JSONSerialization.data(
+            withJSONObject: ["hooks": hooks],
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        )
+    }
+
+    /// Runs Ghostty's startup file, which runs the user's own files, and defines the function after them.
+    static let zshStartup = """
+    if [[ -n "${\(Variable.userZdotdir)+set}" ]]; then
+        export ZDOTDIR="$\(Variable.userZdotdir)"
+        export GHOSTTY_ZSH_ZDOTDIR="$ZDOTDIR"
+        unset \(Variable.userZdotdir)
+    else
+        unset ZDOTDIR GHOSTTY_ZSH_ZDOTDIR
+    fi
+
+    if [[ -r "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/.zshenv" ]]; then
+        builtin source -- "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/.zshenv"
+    elif [[ -r "${ZDOTDIR:-$HOME}/.zshenv" ]]; then
+        builtin source -- "${ZDOTDIR:-$HOME}/.zshenv"
+    fi
+
+    if [[ -o interactive ]]; then
+        function _terminal_define_claude {
+            precmd_functions=(${precmd_functions:#_terminal_define_claude})
+            builtin unfunction _terminal_define_claude
+            function claude {
+                if [[ -r "$\(Variable.settings)" && -z "${(M)@:#--settings*}" ]]; then
+                    command claude --settings "$\(Variable.settings)" "$@"
+                else
+                    command claude "$@"
+                fi
+            }
+        }
+        typeset -ga precmd_functions
+        precmd_functions+=(_terminal_define_claude)
+    fi
+
+    """
+}

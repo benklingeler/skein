@@ -1,0 +1,81 @@
+import Foundation
+import Network
+
+/// Receives Claude Code hook events on this Mac only. Requests need the token that the panes carry.
+nonisolated final class HookServer: Sendable {
+    typealias Handler = @MainActor @Sendable (UUID, HookEvent) -> Void
+
+    let token = UUID().uuidString
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "hook-server", qos: .utility)
+    private let handler: Handler
+    private static let maximumRequestSize = 64 * 1024 * 1024
+
+    init(handler: @escaping Handler) throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        listener = try NWListener(using: parameters)
+        self.handler = handler
+    }
+
+    /// Starts listening and returns the port.
+    func start() async throws -> UInt16 {
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.accept(connection)
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            listener.stateUpdateHandler = { [listener] state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    continuation.resume(returning: listener.port?.rawValue ?? 0)
+                case let .failed(error):
+                    listener.stateUpdateHandler = nil
+                    continuation.resume(throwing: error)
+                default:
+                    break
+                }
+            }
+            listener.start(queue: queue)
+        }
+    }
+
+    func stop() {
+        listener.cancel()
+    }
+
+    private func accept(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        receive(on: connection, buffer: Data())
+    }
+
+    private func receive(on connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isDone, error in
+            guard let self else { return connection.cancel() }
+            let buffer = buffer + (data ?? Data())
+            switch HookRequest.parse(buffer) {
+            case let .complete(request):
+                respond(accepts(request) ? "204 No Content" : "403 Forbidden", on: connection)
+            case .invalid:
+                respond("400 Bad Request", on: connection)
+            case .incomplete where isDone || error != nil || buffer.count > Self.maximumRequestSize:
+                connection.cancel()
+            case .incomplete:
+                receive(on: connection, buffer: buffer)
+            }
+        }
+    }
+
+    private func accepts(_ request: HookRequest) -> Bool {
+        guard request.token == token, let pane = request.pane,
+              let event = try? JSONDecoder().decode(HookEvent.self, from: request.body)
+        else { return false }
+        Task { @MainActor [handler] in handler(pane, event) }
+        return true
+    }
+
+    private func respond(_ status: String, on connection: NWConnection) {
+        let response = "HTTP/1.1 \(status)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+    }
+}

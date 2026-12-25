@@ -1,0 +1,188 @@
+import AppKit
+import CoreImage
+import Foundation
+import IOSurface
+@testable import TerminalPrototype
+
+/// One pane of a real workspace store in its own off-screen window, driven with key events.
+final class PaneHarness {
+    enum Key {
+        case `return`, endOfInput, escape
+    }
+
+    struct Timeout: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    let folder: URL
+    let pane: Pane
+    /// Every phase of the Claude session so far, nil when there is none.
+    private(set) var phases: [AgentStatus.Phase?] = [nil]
+    /// Every distinct title the programs in the pane set, as sent.
+    private(set) var titles: [String] = []
+    private let store: WorkspaceStore
+    private let integration: AgentIntegration
+    private let window: NSWindow
+    private var outputCount = 0
+
+    init(directory: String? = nil, size: NSSize = NSSize(width: 900, height: 600)) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        // "swift test" sets it when its output is not a terminal; the shells would inherit it.
+        unsetenv("NO_COLOR")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-pane-\(UUID().uuidString)")
+        self.folder = folder
+
+        var receive: HookServer.Handler = { _, _ in }
+        let relay = Relay()
+        receive = { pane, event in relay.store?.received(event, for: pane) }
+        let integration = try AgentIntegration(folder: folder, handler: receive)
+        try await integration.start()
+        self.integration = integration
+
+        store = WorkspaceStore(defaults: UserDefaults(suiteName: "terminal-tests") ?? .standard) { pane, _ in
+            var environment = integration.environment(for: pane)
+            environment["HISTFILE"] = folder.appending(path: "history").path
+            return TerminalSession(directory: directory ?? folder.path, environment: environment)
+        }
+        relay.store = store
+        store.open(store.workspaces[0])
+        pane = store.active.panes[0]
+
+        window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let updateTitle = pane.session.onTitleChange
+        pane.session.onTitleChange = { [weak self] title in
+            updateTitle?(title)
+            if self?.titles.contains(title) == false { self?.titles.append(title) }
+        }
+        window.contentView = pane.session.view
+        window.orderBack(nil)
+        pane.session.focus()
+        try await wait { pane.session.text.contains("➜") || pane.session.text.contains("%") }
+    }
+
+    var hasExited: Bool { store.active.panes.isEmpty }
+
+    func forgetTitles() {
+        titles = []
+    }
+
+    func close() {
+        integration.stop()
+        window.contentView = nil
+        window.close()
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Types a command and returns what it printed.
+    func output(of command: String) async throws -> String {
+        outputCount += 1
+        let file = folder.appending(path: "output-\(outputCount)")
+        let done = folder.appending(path: "done-\(outputCount)")
+        type("{ \(command) } > \(file.path); touch \(done.path)")
+        press(.return)
+        try await wait { FileManager.default.fileExists(atPath: done.path) }
+        return try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .newlines)
+    }
+
+    func type(_ text: String) {
+        for character in text {
+            let stroke = GermanKeyboard.stroke(for: character)
+            send(String(character), plain: stroke.plain, keyCode: stroke.keyCode, modifiers: stroke.modifiers)
+        }
+    }
+
+    func press(_ key: Key) {
+        switch key {
+        case .return: send("\r", plain: "\r", keyCode: 36, modifiers: [])
+        case .endOfInput: send("\u{4}", plain: "d", keyCode: 2, modifiers: .control)
+        case .escape: send("\u{1B}", plain: "\u{1B}", keyCode: 53, modifiers: [])
+        }
+    }
+
+    func paste(_ text: String) {
+        pane.session.paste(text)
+    }
+
+    func resize(to size: NSSize) {
+        window.setContentSize(size)
+    }
+
+    func wait(seconds: Double = 10, for condition: () -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < end {
+            if phases.last != .some(pane.agent?.phase) { phases.append(pane.agent?.phase) }
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw Timeout(description: "phases: \(phases)\ntitle: \(pane.title)\nscreen:\n\(pane.session.text.suffix(2000))")
+    }
+
+    /// The frame Ghostty drew last, without a screen recording.
+    func picture() throws -> NSBitmapImageRep {
+        let layers = [pane.session.view.layer].compactMap { $0 } + (pane.session.view.layer?.sublayers ?? [])
+        for layer in layers {
+            guard let contents = layer.contents, CFGetTypeID(contents as CFTypeRef) == IOSurfaceGetTypeID() else {
+                continue
+            }
+            let image = CIImage(ioSurface: unsafeDowncast(contents as AnyObject, to: IOSurface.self))
+            guard let drawn = CIContext().createCGImage(image, from: image.extent) else { continue }
+            return NSBitmapImageRep(cgImage: drawn)
+        }
+        throw Timeout(description: "nothing drawn yet, layer: \(layers)")
+    }
+
+    func savePicture(to url: URL) throws {
+        try picture().representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    private func send(_ text: String, plain: String, keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let event = NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: modifiers,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: text, charactersIgnoringModifiers: plain, isARepeat: false, keyCode: keyCode
+            ) else { continue }
+            let view = pane.session.view
+            if type == .keyDown { view.keyDown(with: event) } else { view.keyUp(with: event) }
+        }
+    }
+
+    private final class Relay {
+        var store: WorkspaceStore?
+    }
+}
+
+extension NSBitmapImageRep {
+    /// The color at a relative position, from 0 to 1.
+    func colorAt(x: Double, y: Double) -> NSColor? {
+        colorAt(x: Int(Double(pixelsWide) * x), y: Int(Double(pixelsHigh) * y))
+    }
+}
+
+/// Where the characters of the tests sit on a German Mac keyboard.
+private enum GermanKeyboard {
+    struct Stroke {
+        let plain: String
+        let keyCode: UInt16
+        let modifiers: NSEvent.ModifierFlags
+    }
+
+    private static let special: [Character: (String, UInt16, NSEvent.ModifierFlags)] = [
+        "@": ("l", 37, .option), "[": ("5", 23, .option), "]": ("6", 22, .option),
+        "{": ("8", 28, .option), "}": ("9", 25, .option), "|": ("7", 26, .option),
+        "\\": ("7", 26, [.option, .shift]), "~": ("n", 45, .option), "€": ("e", 14, .option),
+        "ü": ("ü", 33, []), "ö": ("ö", 41, []), "ä": ("ä", 39, []), "ß": ("ß", 27, []),
+        "Ü": ("Ü", 33, .shift), "z": ("z", 16, []), "y": ("y", 6, []), " ": (" ", 49, []),
+    ]
+
+    static func stroke(for character: Character) -> Stroke {
+        if let (plain, keyCode, modifiers) = special[character] {
+            return Stroke(plain: plain, keyCode: keyCode, modifiers: modifiers)
+        }
+        return Stroke(plain: String(character), keyCode: 0, modifiers: character.isUppercase ? .shift : [])
+    }
+}

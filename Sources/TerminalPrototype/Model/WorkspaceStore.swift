@@ -14,6 +14,8 @@ final class WorkspaceStore {
         didSet { if isWindowActive { active.focusedPane?.markSeen() } }
     }
 
+    @ObservationIgnored var onNotification: ((Pane, _ title: String, _ text: String) -> Void)?
+    @ObservationIgnored var onBell: (() -> Void)?
     /// What became of a workspace file that could not be read at the start.
     @ObservationIgnored private(set) var damage: Damage?
 
@@ -102,6 +104,14 @@ final class WorkspaceStore {
         focus(panes[(current + offset + panes.count) % panes.count])
     }
 
+    /// The next pane after the focused one, in the order of the sidebar, where Claude waits or has news.
+    var nextWaitingPane: Pane? {
+        let panes = panes
+        let current = panes.firstIndex { $0.id == active.focusedPaneID }
+        let start = current.map { $0 + 1 } ?? 0
+        return (panes[start...] + panes[..<(current ?? 0)]).first { $0.agent?.needsAttention == true }
+    }
+
     /// Opens a file that a program in a pane named, for example "src/main.swift:12".
     func openFile(_ text: String, from pane: Pane) {
         guard let reference = FileReference(text, in: pane.directory) else { return }
@@ -156,6 +166,10 @@ final class WorkspaceStore {
         session.onOpenFile = { [weak self, weak pane] in
             if let pane { self?.openFile($0, from: pane) }
         }
+        session.onNotification = { [weak self, weak pane] title, text in
+            if let pane { self?.onNotification?(pane, title, text) }
+        }
+        session.onBell = { [weak self] in self?.onBell?() }
         session.onExit = { [weak self, id = pane.id] in self?.workspace(of: id)?.remove(id) }
     }
 

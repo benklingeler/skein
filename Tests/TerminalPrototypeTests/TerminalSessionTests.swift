@@ -102,6 +102,19 @@ struct TerminalSessionTests {
         #expect(try String(contentsOf: harness.folder.appending(path: "out"), encoding: .utf8) == "one two\n")
     }
 
+    @Test func programsCanNotifyAndRingTheBell() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        var notices: [String] = []
+        var bells = 0
+        harness.store.onNotification = { notices.append("\($0.id == harness.pane.id) \($1): \($2)") }
+        harness.store.onBell = { bells += 1 }
+        harness.type("printf '\\e]777;notify;Build;All done\\a'; sleep 0.3; printf '\\a'")
+        harness.press(.return)
+        try await harness.wait { !notices.isEmpty && bells > 0 }
+        #expect(notices == ["true Build: All done"])
+    }
+
     @Test func aRunningProgramIsFoundAndAnIdleShellIsNot() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

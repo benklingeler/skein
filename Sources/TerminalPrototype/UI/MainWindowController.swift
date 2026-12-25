@@ -6,6 +6,7 @@ final class MainWindowController: NSWindowController {
     private let paneArea: PaneAreaView
     private let splitController: SidebarSplitController
     private let titleLeading: NSLayoutConstraint
+    var onActive: (() -> Void)?
 
     init(store: WorkspaceStore, defaults: UserDefaults = .standard) {
         self.store = store
@@ -114,6 +115,10 @@ final class MainWindowController: NSWindowController {
     @objc func nextPane(_: Any?) { store.focusPane(offset: 1) }
     @objc func previousPane(_: Any?) { store.focusPane(offset: -1) }
 
+    @objc func nextWaitingPane(_: Any?) {
+        if let pane = store.nextWaitingPane { store.focus(pane) }
+    }
+
     @objc func openPane(_ sender: NSMenuItem) {
         let panes = store.panes
         if panes.indices.contains(sender.tag) { store.focus(panes[sender.tag]) }
@@ -199,6 +204,8 @@ extension MainWindowController: NSMenuItemValidation {
             return true
         case #selector(nextPane), #selector(previousPane):
             return store.panes.count > 1
+        case #selector(nextWaitingPane):
+            return store.nextWaitingPane != nil
         case #selector(closePane), #selector(clearTerminal),
              #selector(increaseFontSize), #selector(decreaseFontSize), #selector(resetFontSize):
             return store.active.focusedPane != nil
@@ -211,7 +218,11 @@ extension MainWindowController: NSMenuItemValidation {
 }
 
 extension MainWindowController: NSWindowDelegate {
-    func windowDidBecomeKey(_: Notification) { store.isWindowActive = true }
+    func windowDidBecomeKey(_: Notification) {
+        store.isWindowActive = true
+        onActive?()
+    }
+
     func windowDidResignKey(_: Notification) { store.isWindowActive = false }
 
     func windowShouldClose(_: NSWindow) -> Bool {

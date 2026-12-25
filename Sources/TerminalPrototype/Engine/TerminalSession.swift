@@ -14,6 +14,9 @@ final class TerminalSession {
     var onExit: (() -> Void)?
     /// A clicked link that is no web address, such as a file path.
     var onOpenFile: ((String) -> Void)?
+    /// A program asks for a system notification with a title and a text.
+    var onNotification: ((String, String) -> Void)?
+    var onBell: (() -> Void)?
 
     private let terminal: TerminalView
 
@@ -96,6 +99,16 @@ extension TerminalSession: TerminalSurfaceFocusDelegate, TerminalSurfaceCloseDel
 extension TerminalSession: TerminalSurfaceCommandFinishedDelegate {
     func terminalDidFinishCommand(exitCode _: Int?, durationNanos _: UInt64) {
         onCommandFinish?()
+    }
+}
+
+extension TerminalSession: TerminalSurfaceDesktopNotificationDelegate, TerminalSurfaceBellDelegate {
+    func terminalDidRequestDesktopNotification(title: String, body: String) {
+        onNotification?(title, body)
+    }
+
+    func terminalDidRingBell() {
+        onBell?()
     }
 }
 

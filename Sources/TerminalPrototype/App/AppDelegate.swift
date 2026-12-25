@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var integration: AgentIntegration?
     private var store: WorkspaceStore?
     private var windowController: MainWindowController?
+    private var notifier: AttentionNotifier?
 
     func applicationDidFinishLaunching(_: Notification) {
         Task { await start() }
@@ -39,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowController = controller
         NSApp.mainMenu = MainMenu.make(appName: "Skein", controller: controller)
         store.open(store.active)
+        startNotifier(store: store, controller: controller)
         controller.showWindow(nil)
         NSApp.activate()
         do {
@@ -47,6 +49,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("The sk command cannot reach the app: %@", error.localizedDescription)
         }
         if let damage = store.damage, let window = controller.window { show(damage, in: window) }
+    }
+
+    /// Without a bundle, as with "swift run", macOS has no notifications for the app.
+    private func startNotifier(store: WorkspaceStore, controller: MainWindowController) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let notices = SystemNotices { [weak store, weak controller] id in
+            guard let store, let pane = store.panes.first(where: { $0.id == id }) else { return }
+            store.focus(pane)
+            controller?.window?.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        }
+        let notifier = AttentionNotifier(store: store, presenter: notices)
+        self.notifier = notifier
+        store.onNotification = { [weak notifier] in notifier?.programNotified($0, title: $1, body: $2) }
+        store.onBell = { [weak notifier] in notifier?.bellRang() }
+        controller.onActive = { [weak notifier] in notifier?.windowBecameActive() }
     }
 
     private func show(_ damage: WorkspaceStore.Damage, in window: NSWindow) {

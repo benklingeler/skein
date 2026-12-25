@@ -1,0 +1,134 @@
+import Foundation
+import Observation
+
+/// A message about one terminal for Notification Center.
+struct Notice: Equatable {
+    let pane: UUID
+    let title: String
+    let subtitle: String
+    let body: String
+    let playsSound: Bool
+}
+
+protocol NoticePresenter: AnyObject {
+    func askForPermission()
+    func show(_ notice: Notice)
+    func withdraw(_ pane: UUID)
+    func setBadge(_ count: Int)
+    func bounce()
+}
+
+/// Watches the panes and decides when the user has to be told that one needs them.
+final class AttentionNotifier {
+    /// A request of Claude that was taken care of, whether or not a notice came of it.
+    private struct Request {
+        let phase: AgentStatus.Phase
+        let since: Date
+        var wait: Task<Void, Never>?
+        var isShown = false
+
+        func matches(_ agent: AgentStatus) -> Bool { agent.phase == phase && agent.since == since }
+    }
+
+    private let store: WorkspaceStore
+    private let presenter: any NoticePresenter
+    private let delay: Duration
+    private var requests: [UUID: Request] = [:]
+    /// Panes that show a notice a program asked for.
+    private var programNotices: Set<UUID> = []
+    private var badge = 0
+    private var hasAskedForPermission = false
+
+    init(store: WorkspaceStore, presenter: any NoticePresenter, delay: Duration = .seconds(1)) {
+        self.store = store
+        self.presenter = presenter
+        self.delay = delay
+        observe()
+    }
+
+    /// A program other than Claude asks for a notice. Claude sends its own, which would double ours.
+    func programNotified(_ pane: Pane, title: String, body: String) {
+        guard pane.agent == nil, !store.isWindowActive else { return }
+        // The new notice replaces one of an ended session, which must not be withdrawn afterwards.
+        requests.removeValue(forKey: pane.id)?.wait?.cancel()
+        programNotices.insert(pane.id)
+        presenter.show(Notice(
+            pane: pane.id, title: title.isEmpty ? pane.displayTitle : title, subtitle: workspaceName(of: pane.id),
+            body: body, playsSound: false
+        ))
+    }
+
+    func bellRang() {
+        if !store.isWindowActive { presenter.bounce() }
+    }
+
+    func windowBecameActive() {
+        let panes = store.panes
+        for id in programNotices where panes.first(where: { $0.id == id })?.agent == nil {
+            presenter.withdraw(id)
+            programNotices.remove(id)
+        }
+    }
+
+    private func observe() {
+        withObservationTracking {
+            update()
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe() }
+        }
+    }
+
+    private func update() {
+        var waiting: [UUID: AgentStatus] = [:]
+        var hasAgent = false
+        for pane in store.panes {
+            guard let agent = pane.agent else { continue }
+            hasAgent = true
+            if agent.needsAttention { waiting[pane.id] = agent }
+        }
+
+        // The user is at the Mac when the first session starts.
+        if hasAgent, !hasAskedForPermission {
+            hasAskedForPermission = true
+            presenter.askForPermission()
+        }
+        if waiting.count != badge {
+            badge = waiting.count
+            presenter.setBadge(badge)
+        }
+        for (id, request) in requests where waiting[id].map(request.matches) != true {
+            request.wait?.cancel()
+            if request.isShown { presenter.withdraw(id) }
+            requests[id] = nil
+        }
+        for (id, agent) in waiting where requests[id] == nil {
+            requests[id] = Request(phase: agent.phase, since: agent.since, wait: showLater(id))
+        }
+    }
+
+    /// Waits first, so that a request that is answered at once gives no notice.
+    private func showLater(_ id: UUID) -> Task<Void, Never> {
+        Task { [weak self, delay] in
+            try? await Task.sleep(for: delay)
+            if !Task.isCancelled { self?.show(id) }
+        }
+    }
+
+    private func show(_ id: UUID) {
+        // With the window in front the sidebar already shows it.
+        guard !store.isWindowActive, let request = requests[id],
+              let pane = store.panes.first(where: { $0.id == id }),
+              let agent = pane.agent, agent.needsAttention, request.matches(agent)
+        else { return }
+        requests[id]?.isShown = true
+        programNotices.remove(id)
+        presenter.show(Notice(
+            pane: id, title: pane.displayTitle, subtitle: workspaceName(of: id), body: agent.label,
+            playsSound: agent.isStuck
+        ))
+    }
+
+    private func workspaceName(of pane: UUID) -> String {
+        store.workspaces.first { $0.pane(pane) != nil }?.name ?? ""
+    }
+}

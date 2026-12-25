@@ -117,6 +117,26 @@ struct WorkspaceStoreTests {
         #expect(makeStore().damage == nil)
     }
 
+    @Test func theNextWaitingTerminalComesAfterTheFocusedOne() throws {
+        let store = makeStore()
+        store.open(store.active)
+        store.addTab()
+        store.open(store.workspaces[1])
+        store.focus(store.panes[0])
+        let panes = store.panes
+        #expect(store.nextWaitingPane == nil)
+        for index in [0, 1, 2] {
+            panes[index].received(HookEvent(name: "PermissionRequest", sessionID: "s", toolName: "Bash"), isWatched: false)
+        }
+        #expect(store.nextWaitingPane === panes[1])
+        store.focus(panes[1])
+        #expect(store.nextWaitingPane === panes[2])
+        store.focus(panes[2])
+        #expect(store.nextWaitingPane === panes[0])
+        panes[0].received(HookEvent(name: "Stop", sessionID: "s"), isWatched: true)
+        #expect(store.nextWaitingPane === panes[1])
+    }
+
     @Test func onlySessionsWithAPromptAreContinued() throws {
         let store = makeStore()
         store.open(store.active)

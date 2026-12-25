@@ -82,6 +82,10 @@ enum MainMenu {
             "Previous Terminal", #selector(MainWindowController.previousPane), backTab, [.control, .shift],
             target: controller
         ))
+        menu.addItem(item(
+            "Next Waiting Terminal", #selector(MainWindowController.nextWaitingPane), "u", [.command, .shift],
+            target: controller
+        ))
         menu.addItem(.separator())
         for index in 0 ..< 9 {
             let entry = item(

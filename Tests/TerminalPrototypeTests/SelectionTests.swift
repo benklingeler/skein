@@ -90,6 +90,42 @@ struct SelectionTests {
         #expect(opened.isEmpty)
     }
 
+    @Test func aClickMovesTheCursorInTheLine() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let grid = try await harness.grid()
+        harness.type("echo above")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.lastOutput == "above" }
+        harness.type("echo first second")
+        try await harness.wait { harness.pane.shell.line == "echo first second" }
+        try harness.click(on: "second", grid: grid)
+        harness.type("X")
+        try await harness.wait { harness.pane.shell.line == "echo first Xsecond" }
+        // Clicks on what is already printed leave the line alone.
+        try harness.click(row: 0, column: 3, grid: grid, modifiers: [])
+        harness.type("Y")
+        try await harness.wait { harness.pane.shell.line == "echo first XYsecond" }
+    }
+
+    @Test func aClickWorksAtTheFirstPromptToo() async throws {
+        let measured = try await PaneHarness()
+        let grid = try await measured.grid()
+        measured.close()
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        harness.type("echo first second")
+        try await harness.wait { harness.pane.shell.line == "echo first second" }
+        try harness.click(on: "second", grid: grid)
+        harness.type("X")
+        try await harness.wait { harness.pane.shell.line == "echo first Xsecond" }
+        // Below the line, as when somebody clicks to focus the terminal, the cursor goes to the end.
+        try harness.click(row: grid.rows - 2, column: 3, grid: grid, modifiers: [])
+        harness.type("Y")
+        try await harness.wait { harness.pane.shell.line.contains("Y") }
+        #expect(harness.pane.shell.line == "echo first XsecondY")
+    }
+
     @Test func theMenuOnALinkOpensAndCopiesIt() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

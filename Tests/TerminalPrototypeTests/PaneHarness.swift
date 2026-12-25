@@ -182,6 +182,28 @@ final class PaneHarness {
         view.mouseUp(with: try event(.leftMouseUp))
     }
 
+    /// Clicks on the last place of the screen that shows a text.
+    func click(on text: String, grid: (columns: Int, rows: Int)) throws {
+        let rows = pane.session.text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let row = rows.lastIndex(where: { $0.contains(text) }), let place = rows[row].range(of: text) else {
+            throw Timeout(description: "\(text) is not in \(rows)")
+        }
+        let column = rows[row].distance(from: rows[row].startIndex, to: place.lowerBound)
+        try click(row: row, column: column, grid: grid, modifiers: [])
+    }
+
+    /// The size of the terminal in characters, as the shell knows it. Clears the screen, as a line that goes on in the
+    /// next row counts as one in the text.
+    func grid() async throws -> (columns: Int, rows: Int) {
+        let size = try await output(of: "echo $COLUMNS $LINES;").split(separator: " ").compactMap { Int($0) }
+        guard size.count == 2 else { throw Timeout(description: "no size") }
+        let count = finishedCommands
+        type("clear")
+        press(.return)
+        try await wait { finishedCommands > count && pane.shell.isAtPrompt && !pane.session.text.contains("COLUMNS") }
+        return (size[0], size[1])
+    }
+
     /// Types a command and returns what it printed.
     func output(of command: String) async throws -> String {
         outputCount += 1

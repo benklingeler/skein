@@ -30,6 +30,12 @@ final class TerminalSession {
         set { terminal.onPaste = newValue }
     }
 
+    /// Called after a click that selected nothing.
+    var onClick: (() -> Void)? {
+        get { terminal.onClick }
+        set { terminal.onClick = newValue }
+    }
+
     /// The menu for a click with the right button, unless the program in the terminal wants the click.
     var makeMenu: (() -> NSMenu)?
 

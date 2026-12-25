@@ -361,7 +361,11 @@ function _skein_command_ended {
         _skein_send finished $code $(( EPOCHREALTIME - _skein_started )) "$PWD" "$_skein_command"
         _skein_started= _skein_command=
     fi
+    _skein_mark_prompt
 }
+
+# The prompt starts here, and a click in its line moves the cursor.
+function _skein_mark_prompt { builtin print -n -- $'\e]133;A;cl=line\a' }
 
 # MARK: - Setup
 
@@ -394,6 +398,8 @@ function _skein_setup {
     fi
     # Where the command line agents are. The app itself starts without the PATH of the shell.
     _skein_send shell "$PATH" "$HISTFILE"
+    # The hooks from above run from the second prompt on.
+    _skein_mark_prompt
 }
 
 # Other computers rarely know the terminal type "xterm-ghostty", and programs there would refuse to start.

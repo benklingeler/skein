@@ -143,6 +143,8 @@ _skein_prompts() {
     # Where the command line agents are. The app itself starts without the PATH of the shell.
     [[ -n "${_skein_is_ready-}" ]] || _skein_send shell "$PATH" "$HISTFILE"
     if (( _skein_edits )); then _skein_line_starts; else _skein_send waiting; fi
+    # The prompt starts here, and a click in its line moves the cursor.
+    builtin printf '\033]133;A;cl=line\007'
 }
 
 # Runs after everything else that changes the prompt.

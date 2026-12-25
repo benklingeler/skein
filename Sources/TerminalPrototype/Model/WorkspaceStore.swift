@@ -452,6 +452,7 @@ final class WorkspaceStore {
             partners(of: pane).forEach { $0.session.pasteFromClipboard() }
             return false
         }
+        session.onClick = { [weak pane] in pane?.shell.clicked() }
         session.makeMenu = { [weak self] in self?.makeTerminalMenu?() ?? NSMenu() }
         session.onExit = { [weak self, id = pane.id] in self?.remove(id) }
     }

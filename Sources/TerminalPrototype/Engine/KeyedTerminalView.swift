@@ -7,6 +7,8 @@ final class KeyedTerminalView: TerminalView {
     var onKey: ((NSEvent) -> Bool)?
     /// Returns whether the app took the paste.
     var onPaste: (() -> Bool)?
+    /// Called after a click that selected nothing.
+    var onClick: (() -> Void)?
     /// The menu for a click with the right button. Nil leaves the click to the program in the terminal.
     var onMenu: (() -> NSMenu?)?
     var hasSelection: () -> Bool = { false }
@@ -43,6 +45,11 @@ final class KeyedTerminalView: TerminalView {
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: cursor)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        if !hasSelection() { onClick?() }
     }
 
     override func rightMouseDown(with event: NSEvent) {

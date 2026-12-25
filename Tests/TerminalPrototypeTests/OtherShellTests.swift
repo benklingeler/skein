@@ -104,6 +104,29 @@ struct OtherShellTests {
     }
 
     @Test(arguments: Shell.installed)
+    func aClickMovesTheCursorInTheLine(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        let measured = try await Self.harness(shell, home: home)
+        let grid = try await measured.grid()
+        measured.close()
+        // At the first prompt.
+        harness.type("echo first second")
+        try await harness.wait { harness.pane.session.text.contains("echo first second") }
+        try harness.click(on: "second", grid: grid)
+        harness.type("X")
+        try await harness.wait { harness.pane.shell.line == "echo first Xsecond" }
+        harness.press("u", keyCode: 32, .control)
+        harness.press("k", keyCode: 40, .control)
+        harness.type("cd ")
+        try await harness.wait { labels(harness) == ["apples", "pears"] }
+        try harness.click(on: "cd", grid: grid)
+        #expect(!harness.pane.shell.menu.isOpen)
+    }
+
+    @Test(arguments: Shell.installed)
     func theCompletionsOfTheUserAreThere(shell: Shell) async throws {
         let home = try Self.makeHome(for: shell)
         defer { try? FileManager.default.removeItem(at: home) }

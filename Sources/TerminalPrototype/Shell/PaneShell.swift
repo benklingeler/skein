@@ -201,6 +201,13 @@ final class PaneShell {
         return false
     }
 
+    /// A click into the line moves its cursor, which the terminal does with the arrow keys.
+    func clicked() {
+        guard takesLines else { return }
+        menu.close()
+        door.pressed(.changes)
+    }
+
     private func takes(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key: CompletionMenu.Key? = switch (event.keyCode, modifiers) {

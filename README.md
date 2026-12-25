@@ -2,7 +2,7 @@
 
 # Skein
 
-A native Mac terminal with two workspaces that shows in its sidebar what Claude Code is doing in every pane: working, waiting for you, finished or failed. Ghostty's engine draws the terminals.
+A native Mac terminal with workspaces that shows in its sidebar what Claude Code is doing in every pane: working, waiting for you, finished or failed. Ghostty's engine draws the terminals.
 
 You need macOS 15 or later and Xcode.
 
@@ -14,14 +14,29 @@ scripts/bundle.sh
 open build/Skein.app
 ```
 
+## Open from other terminals
+
+`scripts/install-sk.sh` links the `sk` command into `~/.local/bin`. It starts Skein if needed and brings it to the front.
+
+| Command | Action |
+| --- | --- |
+| `sk` | New tab in this folder |
+| `sk <folder>` | New tab in that folder |
+| `sk <file>[:line]` | Open the file in a new tab |
+| `sk -w [folder]` | New workspace for this or that folder |
+| `sk -w -n <name>` | New workspace with a name of its own |
+
+Tabs open in the current workspace.
+
 ## Keys
 
 | Key | Action |
 | --- | --- |
 | Cmd+T | New tab, in the folder of the current terminal |
+| Cmd+N | New workspace for the folder of the current terminal |
 | Cmd+1 to Cmd+9 | Go to the terminal with that number in the sidebar |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous terminal |
-| Opt+Cmd+1, Opt+Cmd+2 | Switch workspace |
+| Opt+Cmd+1 to Opt+Cmd+9 | Switch workspace |
 | Cmd+O | Open a file in a new tab |
 | Cmd+W | Close the terminal |
 | Cmd+D, Shift+Cmd+D | Split right, split down |
@@ -30,7 +45,9 @@ open build/Skein.app
 | Cmd+Plus, Cmd+Minus, Cmd+0 | Font size |
 | Ctrl+Cmd+S | Fold the sidebar into a narrow rail, or unfold it |
 
-Right-click a workspace to rename it or choose its folder. Its first terminal starts there.
+Right-click a workspace to rename it, choose its folder or close it. Its first terminal starts in that folder.
+
+Rest the pointer on a terminal or workspace in the sidebar to see its CPU share, memory, programs, open ports and Git branch. A click on a port opens it in the browser. CPU is in percent of one core, as in Activity Monitor. The numbers are read only while the card is open. They include everything started from the terminal, except programs of other users, such as commands under `sudo`, and programs that detached themselves.
 
 In a window narrower than 820 points the sidebar folds by itself. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. [BRAND.md](BRAND.md) holds the name, mark, colors and layout rules.
 
@@ -50,9 +67,10 @@ The app writes this file, its zsh startup file and the saved workspaces to `~/Li
 
 Hooks are silent between your approval of a tool and the end of that tool. In that gap the spinner in Claude's window title switches the status back to working.
 
+`sk` uses the same local server. The app leaves its port and token in `connection.json` in the folder above, readable only for you, and removes the file when it quits.
+
 ## Limits of the prototype
 
-- There are always exactly two workspaces.
 - Closing a pane asks first only while Claude is busy, not for other running commands.
 
 ## Tests

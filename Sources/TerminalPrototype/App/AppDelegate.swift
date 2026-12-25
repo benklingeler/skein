@@ -43,12 +43,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.open(store.active)
         controller.showWindow(nil)
         NSApp.activate()
+        do {
+            try integration?.acceptCommands()
+        } catch {
+            NSLog("The sk command cannot reach the app: %@", error.localizedDescription)
+        }
     }
 
     /// The terminals work without the integration; only the Claude status is missing then.
     private func startIntegration() async -> AgentIntegration? {
         do {
-            let integration = try AgentIntegration(folder: Self.folder) { [weak self] pane, event in
+            let integration = try AgentIntegration(folder: Self.folder) { [weak self] request in
+                self?.store?.open(request)
+            } handler: { [weak self] pane, event in
                 self?.store?.received(event, for: pane)
             }
             try await integration.start()

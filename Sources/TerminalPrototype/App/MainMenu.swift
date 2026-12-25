@@ -33,6 +33,7 @@ enum MainMenu {
     private static func shellMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "Shell")
         menu.addItem(item("New Tab", #selector(MainWindowController.newTab), "t", target: controller))
+        menu.addItem(item("New Workspace", #selector(MainWindowController.newWorkspace), "n", target: controller))
         menu.addItem(item("Open File…", #selector(MainWindowController.openFile), "o", target: controller))
         menu.addItem(.separator())
         menu.addItem(item("Split Right", #selector(MainWindowController.splitRight), "d", target: controller))
@@ -90,7 +91,7 @@ enum MainMenu {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        for index in 0 ..< 2 {
+        for index in 0 ..< 9 {
             let entry = item(
                 "Workspace \(index + 1)", #selector(MainWindowController.openWorkspace), "\(index + 1)",
                 [.command, .option], target: controller

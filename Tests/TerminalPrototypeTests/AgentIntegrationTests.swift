@@ -15,7 +15,7 @@ struct AgentIntegrationTests {
         #expect(HookRequest.parse(Data("POST /hook HTT".utf8)) == .incomplete)
         #expect(HookRequest.parse(Data((head + "ab").utf8)) == .incomplete)
         #expect(HookRequest.parse(Data((head + "abcd").utf8))
-            == .complete(HookRequest(pane: pane, token: "t", body: Data("abcd".utf8))))
+            == .complete(HookRequest(path: "/hook", pane: pane, token: "t", body: Data("abcd".utf8))))
         #expect(HookRequest.parse(Data("GET / HTTP/1.1\r\n\r\n".utf8)) == .invalid)
         #expect(HookRequest.parse(Data("POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n".utf8)) == .invalid)
     }

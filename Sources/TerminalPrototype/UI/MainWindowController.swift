@@ -108,6 +108,7 @@ final class MainWindowController: NSWindowController {
     // MARK: - Actions
 
     @objc func newTab(_: Any?) { store.addTab() }
+    @objc func newWorkspace(_: Any?) { store.addWorkspace() }
     @objc func splitRight(_: Any?) { store.split(.sideBySide) }
     @objc func splitDown(_: Any?) { store.split(.stacked) }
     @objc func nextPane(_: Any?) { store.focusPane(offset: 1) }
@@ -177,7 +178,11 @@ extension MainWindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(openWorkspace):
-            guard store.workspaces.indices.contains(item.tag) else { return false }
+            guard store.workspaces.indices.contains(item.tag) else {
+                item.title = "Workspace \(item.tag + 1)"
+                item.state = .off
+                return false
+            }
             let workspace = store.workspaces[item.tag]
             item.title = workspace.name
             item.state = workspace === store.active ? .on : .off

@@ -10,7 +10,7 @@ xcrun swift build -c release --disable-keychain
 app=build/Skein.app
 stage=$(mktemp -d "${TMPDIR:-/tmp}/skein.XXXXXX")/Skein.app
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" build
-cp .build/release/TerminalPrototype "$stage/Contents/MacOS/"
+cp .build/release/TerminalPrototype .build/release/sk "$stage/Contents/MacOS/"
 cp Bundle/Info.plist "$stage/Contents/Info.plist"
 cp Bundle/AppIcon.icns "$stage/Contents/Resources/"
 # Ghostty's terminal description and shell integration.
@@ -18,6 +18,7 @@ cp -R .build/release/GhosttyKit_GhosttyTerminal.bundle "$stage/Contents/Resource
 plutil -lint -s "$stage/Contents/Info.plist"
 
 identity=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: .*\)"$/\1/p' | head -1)
+codesign --force --sign "${identity:--}" "$stage/Contents/MacOS/sk"
 codesign --force --sign "${identity:--}" "$stage"
 codesign --verify --strict "$stage"
 

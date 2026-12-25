@@ -10,12 +10,15 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "TerminalPrototype",
-            dependencies: [.product(name: "GhosttyTerminal", package: "libghostty-spm")],
+            dependencies: ["SkeinLink", .product(name: "GhosttyTerminal", package: "libghostty-spm")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
+        .executableTarget(name: "sk", dependencies: ["SkeinLink"]),
+        // What the app and the sk command say to each other.
+        .target(name: "SkeinLink"),
         .testTarget(
             name: "TerminalPrototypeTests",
-            dependencies: ["TerminalPrototype"],
+            dependencies: ["TerminalPrototype", "SkeinLink"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
     ],

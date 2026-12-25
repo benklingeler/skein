@@ -1,9 +1,10 @@
 import Foundation
+import SkeinLink
 
-/// An HTTP request from a Claude Code hook, parsed from the bytes received so far.
+/// An HTTP request from a Claude Code hook or the sk command, parsed from the bytes received so far.
 nonisolated struct HookRequest: Equatable, Sendable {
     static let paneHeader = "x-terminal-pane"
-    static let tokenHeader = "x-terminal-token"
+    static let tokenHeader = Connection.tokenHeader
 
     enum Progress: Equatable, Sendable {
         case incomplete
@@ -11,6 +12,7 @@ nonisolated struct HookRequest: Equatable, Sendable {
         case complete(HookRequest)
     }
 
+    let path: String
     let pane: UUID?
     let token: String?
     let body: Data
@@ -23,7 +25,8 @@ nonisolated struct HookRequest: Equatable, Sendable {
             return .invalid
         }
         let lines = head.components(separatedBy: "\r\n")
-        guard lines[0].hasPrefix("POST ") else { return .invalid }
+        let start = lines[0].split(separator: " ")
+        guard start.count == 3, start[0] == "POST" else { return .invalid }
 
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
@@ -36,6 +39,7 @@ nonisolated struct HookRequest: Equatable, Sendable {
         let received = data[separator.upperBound...]
         guard received.count >= length else { return .incomplete }
         return .complete(HookRequest(
+            path: String(start[1]),
             pane: headers[paneHeader].flatMap(UUID.init(uuidString:)),
             token: headers[tokenHeader],
             body: Data(received.prefix(length))

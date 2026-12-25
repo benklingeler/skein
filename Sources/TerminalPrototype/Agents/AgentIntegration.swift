@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 
 /// Connects the Claude Code sessions in the panes to the app, without touching the user's Claude settings:
 /// a `claude` function in each pane's zsh passes a settings file with extra hooks for that session.
@@ -16,22 +17,32 @@ final class AgentIntegration {
     private let server: HookServer
     private let folder: URL
 
-    init(folder: URL, handler: @escaping HookServer.Handler) throws {
+    private var port: UInt16 = 0
+
+    init(
+        folder: URL, open: @escaping HookServer.OpenHandler = { _ in }, handler: @escaping HookServer.Handler
+    ) throws {
         self.folder = folder
-        server = try HookServer(handler: handler)
+        server = try HookServer(open: open, handler: handler)
+    }
+
+    /// Lets the sk command reach the app, once there is a window to open something in.
+    func acceptCommands() throws {
+        try Connection(port: port, token: server.token).write(to: folder)
     }
 
     private var settingsFile: URL { folder.appending(path: "claude-settings.json") }
     private var zshFolder: URL { folder.appending(path: "zsh") }
 
     func start() async throws {
-        let port = try await server.start()
+        port = try await server.start()
         try FileManager.default.createDirectory(at: zshFolder, withIntermediateDirectories: true)
         try Self.claudeSettings(port: port).write(to: settingsFile, options: .atomic)
         try Data(Self.zshStartup.utf8).write(to: zshFolder.appending(path: ".zshenv"), options: .atomic)
     }
 
     func stop() {
+        Connection.remove(from: folder)
         server.stop()
     }
 

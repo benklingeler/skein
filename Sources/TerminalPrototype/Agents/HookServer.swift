@@ -1,17 +1,21 @@
 import Foundation
 import Network
+import SkeinLink
 
-/// Receives Claude Code hook events on this Mac only. Requests need the token that the panes carry.
+/// Receives Claude Code hook events and the requests of the sk command, on this Mac only. Both need the token.
 nonisolated final class HookServer: Sendable {
     typealias Handler = @MainActor @Sendable (UUID, HookEvent) -> Void
+    typealias OpenHandler = @MainActor @Sendable (OpenRequest) -> Void
 
     let token = UUID().uuidString
     private let listener: NWListener
     private let queue = DispatchQueue(label: "hook-server", qos: .utility)
     private let handler: Handler
+    private let open: OpenHandler
     private static let maximumRequestSize = 64 * 1024 * 1024
 
-    init(handler: @escaping Handler) throws {
+    init(open: @escaping OpenHandler = { _ in }, handler: @escaping Handler) throws {
+        self.open = open
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
@@ -67,7 +71,13 @@ nonisolated final class HookServer: Sendable {
     }
 
     private func accepts(_ request: HookRequest) -> Bool {
-        guard request.token == token, let pane = request.pane,
+        guard request.token == token else { return false }
+        if request.path == Connection.path {
+            guard let wanted = try? JSONDecoder().decode(OpenRequest.self, from: request.body) else { return false }
+            Task { @MainActor [open] in open(wanted) }
+            return true
+        }
+        guard let pane = request.pane,
               let event = try? JSONDecoder().decode(HookEvent.self, from: request.body)
         else { return false }
         Task { @MainActor [handler] in handler(pane, event) }

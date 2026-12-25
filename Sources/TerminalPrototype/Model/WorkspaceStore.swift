@@ -1,7 +1,8 @@
 import Foundation
 import Observation
+import SkeinLink
 
-/// The two workspaces, which one is open, and the panes in them. Keeps them in a file for the next start.
+/// The workspaces, which one is open, and the panes in them. Keeps them in a file for the next start.
 @Observable
 final class WorkspaceStore {
     typealias SessionFactory = (_ pane: UUID, _ directory: String, _ start: StartCommand?) -> TerminalSession
@@ -39,6 +40,22 @@ final class WorkspaceStore {
         workspace.focusedPane?.markSeen()
     }
 
+    /// Opens a new workspace for a folder and names it after the folder, unless there is a name.
+    func addWorkspace(folder: String? = nil, name: String? = nil) {
+        let folder = folder ?? currentDirectory
+        let isHome = folder == FileManager.default.homeDirectoryForCurrentUser.path
+        let workspace = Workspace(name: name ?? (isHome ? "Home" : (folder as NSString).lastPathComponent), folder: folder)
+        workspaces.append(workspace)
+        open(workspace)
+    }
+
+    /// Ends all terminals of a workspace. One workspace always stays.
+    func close(_ workspace: Workspace) {
+        guard workspaces.count > 1, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
+        workspaces.remove(at: index)
+        if active === workspace { open(workspaces[min(index, workspaces.count - 1)]) }
+    }
+
     func rename(_ workspace: Workspace, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !name.isEmpty { workspace.name = name }
@@ -46,8 +63,8 @@ final class WorkspaceStore {
 
     // MARK: - Panes
 
-    func addTab(running start: StartCommand? = nil) {
-        active.addTab(with: newPane(start))
+    func addTab(in directory: String? = nil, running start: StartCommand? = nil) {
+        active.addTab(with: newPane(in: directory, running: start))
     }
 
     func split(_ axis: SplitTree.Axis) {
@@ -78,6 +95,17 @@ final class WorkspaceStore {
         if !reference.openInDefaultApp() { addTab(running: .edit(reference)) }
     }
 
+    /// Opens what the sk command asks for.
+    func open(_ request: OpenRequest) {
+        if request.inNewWorkspace {
+            addWorkspace(folder: request.path, name: request.workspaceName)
+        } else if request.isFolder {
+            addTab(in: request.path)
+        } else {
+            openFile(FileReference(path: request.path, line: request.line))
+        }
+    }
+
     func received(_ event: HookEvent, for paneID: UUID) {
         guard let workspace = workspace(of: paneID), let pane = workspace.pane(paneID) else { return }
         let isWatched = isWindowActive && workspace === active && workspace.focusedPaneID == paneID
@@ -88,9 +116,11 @@ final class WorkspaceStore {
         workspaces.first { $0.pane(pane) != nil }
     }
 
-    private func newPane(_ start: StartCommand? = nil) -> Pane {
+    private var currentDirectory: String { active.focusedPane?.directory ?? active.folder }
+
+    private func newPane(in directory: String? = nil, running start: StartCommand? = nil) -> Pane {
         let id = UUID()
-        let directory = active.focusedPane?.directory ?? active.folder
+        let directory = directory ?? currentDirectory
         let pane = Pane(id: id, directory: directory, session: makeSession(id, directory, start))
         connect(pane)
         return pane

@@ -48,4 +48,22 @@ struct UsageTests {
         #expect(second.memory == 300)
         #expect(second.ports.map(\.number) == [8080])
     }
+
+    @Test(arguments: [
+        (5173, "vite", true), (3000, "next-server", true), (49151, "node", true),
+        // A number that macOS chose, the channel of an agent, a database and the debugger of Node.
+        (49152, "node", false), (51168, "claude", false), (8123, "gemini", false),
+        (5433, "postgres", false), (6379, "docker", false), (9229, "node", false),
+    ] as [(UInt16, String, Bool)])
+    func onlyPortsForPeopleCountAsPages(number: UInt16, program: String, isPage: Bool) {
+        #expect(Usage.Port(number: number, program: program).isPage == isPage)
+    }
+
+    @Test func aLoadIsMeasuredAgainstTheWholeMac() {
+        let gigabyte: UInt64 = 1 << 30
+        #expect([100, 200, 500].map { Usage.Load(cpu: $0, cores: 10) } == [.low, .medium, .high])
+        #expect(Usage.Load(cpu: 200, cores: 4) == .high)
+        #expect([1, 2, 4].map { Usage.Load(memory: $0 * gigabyte, installed: 16 * gigabyte) } == [.low, .medium, .high])
+        #expect(Usage.Load(memory: 4 * gigabyte, installed: 64 * gigabyte) == .low)
+    }
 }

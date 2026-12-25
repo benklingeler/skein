@@ -61,6 +61,12 @@ final class AppSettings {
     /// Changed shortcuts by the name of the menu command. An empty text removes the shortcut.
     var shortcuts: [String: String] { didSet { save(shortcuts, "shortcuts") } }
 
+    // MARK: Detail
+
+    var detailLevel: DetailLevel { didSet { save(detailLevel.rawValue, "detailLevel") } }
+    /// What differs from the level, by the name of the detail.
+    var detailChanges: [String: Bool] { didSet { save(detailChanges, "detailChanges") } }
+
     @ObservationIgnored private let defaults: UserDefaults?
 
     static let fontSizes = 8 ... 32
@@ -94,6 +100,8 @@ final class AppSettings {
         assistant = choice("assistant", .automatic)
         hasHotkey = value("hasHotkey", false)
         shortcuts = value("shortcuts", [:])
+        detailLevel = choice("detailLevel", .engineer)
+        detailChanges = value("detailChanges", [:])
     }
 
     private static let prefix = "setting."

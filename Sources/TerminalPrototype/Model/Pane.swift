@@ -8,6 +8,7 @@ final class Pane: Identifiable {
     let id: UUID
     @ObservationIgnored let session: TerminalSession
     @ObservationIgnored let shell: PaneShell
+    @ObservationIgnored let settings: AppSettings
     private(set) var title = ""
     private(set) var directory: String
     private(set) var agent: AgentStatus?
@@ -41,10 +42,12 @@ final class Pane: Identifiable {
         self.id = id
         self.directory = directory
         self.session = session
+        settings = services.settings
         shell = PaneShell(services: services) { [weak session] in session?.send($0) }
     }
 
     init(_ saved: Saved, session: TerminalSession, services: ShellServices = ShellServices()) {
+        settings = services.settings
         shell = PaneShell(services: services) { [weak session] in session?.send($0) }
         id = saved.id
         directory = saved.directory

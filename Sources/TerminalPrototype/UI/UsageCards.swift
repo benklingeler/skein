@@ -34,17 +34,21 @@ struct TerminalCard: View {
                         ? "Paused. \(pane.agentKind.name) continues when you open it." : "Starts when you open it."
                 )
             } else {
-                Figures(cpu: usage?.cpu, memory: usage?.memory, started: usage?.started)
-                if let usage, usage.programs.count > 1 { programs(usage) }
-                PortList(ports: usage?.ports ?? [])
+                Figures(
+                    cpu: usage?.cpu, memory: usage?.memory, started: usage?.started,
+                    isExact: pane.settings.shows(.exactUsage)
+                )
+                if let usage, usage.programs.count > 1, pane.settings.shows(.programs) { programs(usage) }
+                PortList(ports: usage?.ports ?? [], settings: pane.settings)
             }
         }
         .task { await monitor.run() }
     }
 
     private var place: String {
-        let folder = pane.title.isEmpty ? nil : pane.directory.abbreviatingHome
-        return [folder, GitBranch.current(in: pane.directory)].compactMap { $0 }.joined(separator: ", ")
+        let folder = pane.title.isEmpty ? nil : pane.folderLabel
+        let branch = pane.settings.shows(.gitBranch) ? GitBranch.current(in: pane.directory) : nil
+        return [folder, branch].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func programs(_ usage: Usage) -> some View {
@@ -53,7 +57,8 @@ struct TerminalCard: View {
             rows: sorted.prefix(Self.visiblePrograms).map {
                 .init(id: "\($0.id)", name: $0.name, cpu: $0.cpu, memory: $0.memory)
             },
-            more: max(0, sorted.count - Self.visiblePrograms), noun: "program"
+            more: max(0, sorted.count - Self.visiblePrograms), noun: "program",
+            isExact: pane.settings.shows(.exactUsage)
         )
     }
 }
@@ -63,10 +68,12 @@ struct WorkspaceCard: View {
     private static let visibleTerminals = 8
 
     let workspace: Workspace
+    let settings: AppSettings
     @State private var monitor: UsageMonitor
 
-    init(workspace: Workspace) {
+    init(workspace: Workspace, settings: AppSettings) {
         self.workspace = workspace
+        self.settings = settings
         _monitor = State(initialValue: UsageMonitor { workspace.panes })
     }
 
@@ -74,7 +81,9 @@ struct WorkspaceCard: View {
         let running = workspace.panes.compactMap { monitor.usage[$0.id] }
         let cpu = running.compactMap(\.cpu)
         CardLayout {
-            CardHeader(title: workspace.name, place: workspace.folder.abbreviatingHome)
+            CardHeader(
+                title: workspace.name, place: settings.shows(.folderPaths) ? workspace.folder.abbreviatingHome : ""
+            )
         } details: {
             if workspace.panes.isEmpty {
                 CardNote(text: "No terminals.")
@@ -83,7 +92,8 @@ struct WorkspaceCard: View {
                     Figures(
                         cpu: cpu.isEmpty ? nil : cpu.reduce(0, +),
                         memory: running.isEmpty ? nil : running.reduce(0) { $0 + $1.memory },
-                        started: running.compactMap(\.started).min()
+                        started: running.compactMap(\.started).min(),
+                        isExact: settings.shows(.exactUsage)
                     )
                 }
                 UsageTable(
@@ -94,9 +104,10 @@ struct WorkspaceCard: View {
                             note: pane.session.device != nil ? nil : pane.isPaused ? "Paused" : "Not started"
                         )
                     },
-                    more: max(0, workspace.panes.count - Self.visibleTerminals), noun: "terminal"
+                    more: max(0, workspace.panes.count - Self.visibleTerminals), noun: "terminal",
+                    isExact: settings.shows(.exactUsage)
                 )
-                PortList(ports: running.flatMap(\.ports).sorted { $0.number < $1.number })
+                PortList(ports: running.flatMap(\.ports).sorted { $0.number < $1.number }, settings: settings)
             }
         }
         .task { await monitor.run() }
@@ -153,11 +164,17 @@ private struct Figures: View {
     let cpu: Double?
     let memory: UInt64?
     let started: Date?
+    let isExact: Bool
 
     var body: some View {
         HStack(spacing: 0) {
-            figure("CPU", cpu?.percentLabel)
-            figure("Memory", memory?.memoryLabel)
+            if isExact {
+                figure("CPU", cpu?.percentLabel)
+                figure("Memory", memory?.memoryLabel)
+            } else {
+                figure("Processor", cpu.map { Usage.Load(cpu: $0).rawValue })
+                figure("Memory", memory.map { Usage.Load(memory: $0).rawValue })
+            }
             figure("Open for", started?.ageLabel)
         }
         .padding(.horizontal, 8)
@@ -185,11 +202,19 @@ private struct UsageTable: View {
         let memory: UInt64?
         /// Stands in for the numbers.
         var note: String?
+
+        /// Only what is worth a look. Most rows use little and say nothing.
+        var words: String {
+            let isBusy = cpu.map { Usage.Load(cpu: $0) == .high } ?? false
+            let isLarge = memory.map { Usage.Load(memory: $0) == .high } ?? false
+            return isBusy && isLarge ? "Busy, high memory" : isBusy ? "Busy" : isLarge ? "High memory" : ""
+        }
     }
 
     let rows: [Row]
     let more: Int
     let noun: String
+    let isExact: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -199,7 +224,7 @@ private struct UsageTable: View {
                         .truncationMode(.tail)
                     Spacer(minLength: 8)
                     Group {
-                        if let note = row.note {
+                        if let note = row.note ?? (isExact ? nil : row.words) {
                             Text(note).fixedSize()
                         } else {
                             Text(row.cpu?.percentLabel ?? "").frame(width: 48, alignment: .trailing)
@@ -223,15 +248,19 @@ private struct UsageTable: View {
 
 private struct PortList: View {
     let ports: [Usage.Port]
+    let settings: AppSettings
 
     var body: some View {
-        if !ports.isEmpty {
+        let shown = settings.shows(.allPorts) ? ports : ports.filter(\.isPage)
+        if !shown.isEmpty {
             VStack(spacing: 0) {
-                ForEach(Array(ports.enumerated()), id: \.offset) { _, port in
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, port in
                     HoverRow(action: { open(port) }) {
-                        Text(verbatim: "localhost:\(port.number)")
+                        let address = "localhost:\(port.number)"
+                        let namesTools = settings.shows(.toolNames)
+                        Text(verbatim: namesTools ? address : "Open page")
                         Spacer(minLength: 8)
-                        Text(port.program).foregroundStyle(Color.brandMuted)
+                        Text(verbatim: namesTools ? port.program : address).foregroundStyle(Color.brandMuted)
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(Color.brandMuted)

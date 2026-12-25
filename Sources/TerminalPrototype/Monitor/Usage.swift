@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SkeinLink
 
 /// What the programs in one terminal use at one moment.
 nonisolated struct Usage: Equatable, Sendable {
@@ -17,6 +18,42 @@ nonisolated struct Usage: Equatable, Sendable {
         let number: UInt16
         let program: String
         var id: UInt16 { number }
+
+        /// macOS hands out these numbers to programs that do not care which one they get. A server for people
+        /// has a number that can be typed again.
+        private static let automatic: ClosedRange<UInt16> = 49152 ... 65535
+        /// SSH, databases, queues, caches and the debugger of Node.
+        private static let services: Set<UInt16> = [
+            22, 1433, 1521, 2181, 3306, 4222, 5432, 5672, 6379, 9042, 9092, 9229, 9230, 11211, 27017,
+        ]
+        private static let servicePrograms: Set<String> = [
+            "memcached", "mongod", "mysqld", "postgres", "redis-server", "ssh", "sshd", "valkey-server",
+        ]
+
+        /// Whether a browser probably shows a page there. Asking the port would tell for sure, but a program
+        /// that waits for one single request, such as a sign-in, would take the question for it.
+        var isPage: Bool {
+            !Self.automatic.contains(number) && !Self.services.contains(number)
+                && !Self.servicePrograms.contains(program) && Agent(rawValue: program) == nil
+        }
+    }
+
+    /// What a number means for this Mac, for people who do not compare numbers.
+    enum Load: String {
+        case low = "Low", medium = "Medium", high = "High"
+
+        private init(share: Double, medium: Double, high: Double) {
+            self = share < medium ? .low : share < high ? .medium : .high
+        }
+
+        /// The percentage counts one core, so it can exceed 100.
+        init(cpu: Double, cores: Int = ProcessInfo.processInfo.activeProcessorCount) {
+            self.init(share: cpu / 100 / Double(max(1, cores)), medium: 0.15, high: 0.5)
+        }
+
+        init(memory: UInt64, installed: UInt64 = ProcessInfo.processInfo.physicalMemory) {
+            self.init(share: Double(memory) / Double(max(1, installed)), medium: 0.1, high: 0.25)
+        }
     }
 
     private(set) var programs: [Program]

@@ -19,7 +19,8 @@ struct StatusGlyph: View {
             }
         }
         .frame(width: 16, height: 16)
-        .animation(.snappy(duration: 0.25), value: icon)
+        .fades(with: color)
+        .moves(with: icon)
     }
 
     private var change: AnyTransition {
@@ -64,11 +65,11 @@ private struct Wave: ViewModifier {
 }
 
 extension AgentStatus {
-    var label: String {
+    func label(namesTools: Bool) -> String {
         switch phase {
         case .idle: "Ready"
         case .working: "Working"
-        case let .waiting(.permission(tool)): "Allow \(Self.toolLabel(tool))?"
+        case let .waiting(.permission(tool)): namesTools ? "Allow \(Self.toolLabel(tool))?" : Self.request(for: tool)
         case .waiting(.question): "Has a question"
         case .waiting(.plan): "Plan to review"
         case .waiting(.input): "Needs your input"
@@ -85,10 +86,22 @@ extension AgentStatus {
         }
     }
 
-    func label(at date: Date) -> String {
+    func label(at date: Date, namesTools: Bool) -> String {
+        let label = label(namesTools: namesTools)
         let minutes = Int(date.timeIntervalSince(since) / 60)
         guard minutes > 0, phase != .idle else { return label }
         return "\(label), \(minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h")"
+    }
+
+    /// What a tool would do, for people who do not know its name.
+    private static func request(for tool: String) -> String {
+        switch tool {
+        case "Bash", "Shell": "Wants to run a command"
+        case "Edit", "MultiEdit", "NotebookEdit", "Write": "Wants to change a file"
+        case "Read": "Wants to read a file"
+        case "WebFetch", "Web Fetch", "WebSearch": "Wants to look something up online"
+        default: "Needs your permission"
+        }
     }
 
     /// "mcp__calendar__list_events" becomes "list_events".

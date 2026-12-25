@@ -70,7 +70,9 @@ struct WindowPictureTests {
         try await saveSidebar(of: store, in: window.appearance, "sidebar-\(theme)")
         try await saveSidebar(of: store, width: 60, in: window.appearance, "rail-\(theme)")
 
-        first[1].session.paste("python3 -c 'import socket,time; s=[socket.create_server((\"127.0.0.1\",0)) for _ in range(2)]; time.sleep(60)'")
+        // One port for a page and one that macOS chooses, which only shows with all ports.
+        let port = theme == "dark" ? 18081 : 18080
+        first[1].session.paste("python3 -c 'import socket,time; s=[socket.create_server((\"127.0.0.1\",p)) for p in (\(port),0)]; time.sleep(60)'")
         first[1].session.view.keyDown(with: try #require(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
             context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
@@ -79,8 +81,21 @@ struct WindowPictureTests {
         try await saveCard(TerminalCard(pane: first[1]), in: window.appearance, "card-terminal-\(theme)")
         try await saveCard(TerminalCard(pane: first[0]), in: window.appearance, "card-idle-\(theme)")
         try await saveCard(TerminalCard(pane: second[1]), in: window.appearance, "card-finished-\(theme)")
-        try await saveCard(WorkspaceCard(workspace: store.workspaces[0]),in: window.appearance, "card-workspace-\(theme)")
-        try await saveCard(WorkspaceCard(workspace: store.workspaces[1]), in: window.appearance, "card-long-\(theme)")
+        let settings = store.services.settings
+        func workspaceCard(_ index: Int) -> WorkspaceCard {
+            WorkspaceCard(workspace: store.workspaces[index], settings: settings)
+        }
+        try await saveCard(workspaceCard(0), in: window.appearance, "card-workspace-\(theme)")
+        try await saveCard(workspaceCard(1), in: window.appearance, "card-long-\(theme)")
+
+        for level in DetailLevel.allCases {
+            settings.choose(level)
+            if level == .engineer { settings.set(.allPorts, to: true) }
+            try await saveSidebar(of: store, in: window.appearance, "level-\(level)-sidebar-\(theme)")
+            try await saveCard(TerminalCard(pane: first[1]), in: window.appearance, "level-\(level)-terminal-\(theme)")
+            try await saveCard(workspaceCard(0), in: window.appearance, "level-\(level)-workspace-\(theme)")
+        }
+        settings.choose(.engineer)
 
         store.saveForQuit()
         let restarted = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
@@ -88,6 +103,20 @@ struct WindowPictureTests {
         }
         try await saveSidebar(of: restarted, in: window.appearance, "sidebar-restarted-\(theme)")
         try await saveCard(TerminalCard(pane: restarted.panes[0]), in: window.appearance, "card-paused-\(theme)")
+    }
+
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func theDetailPageIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let settings = AppSettings()
+        for (name, level) in [("simple", DetailLevel.simple), ("changed", .engineer)] {
+            settings.choose(level)
+            if name == "changed" { settings.set(.allPorts, to: true) }
+            try await saveCard(
+                DetailPage(settings: settings).frame(width: 520, height: 460),
+                in: NSAppearance(named: theme == "dark" ? .darkAqua : .aqua), "settings-detail-\(name)-\(theme)"
+            )
+        }
     }
 
     private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {

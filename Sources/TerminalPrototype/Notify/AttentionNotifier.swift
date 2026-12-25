@@ -132,9 +132,10 @@ final class AttentionNotifier {
         else { return }
         requests[id]?.isShown = true
         programNotices.remove(id)
+        let label = agent.label(namesTools: pane.settings.shows(.toolNames))
         presenter.show(Notice(
             pane: id, title: pane.displayTitle, subtitle: workspaceName(of: id),
-            body: [agent.label, agent.detail].compactMap(\.self).joined(separator: "\n"), playsSound: agent.isStuck
+            body: [label, agent.detail].compactMap(\.self).joined(separator: "\n"), playsSound: agent.isStuck
         ))
     }
 

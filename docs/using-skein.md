@@ -22,7 +22,23 @@ Cmd+F searches the terminal and its scrollback. Return goes to the next match, f
 
 ## What is running
 
-Rest the pointer on a terminal or workspace in the sidebar to see its CPU share, memory, programs, open ports and Git branch. A click on a port opens it in the browser. CPU is in percent of one core, as in Activity Monitor. The numbers are read only while the card is open. They include everything started from the terminal, except programs of other users, such as commands under `sudo`, and programs that detached themselves.
+Rest the pointer on a terminal or workspace in the sidebar to see its CPU share, memory, programs, open ports and Git branch. A click on a port opens it in the browser. Ports that show no page there are left out: the channels of the agents themselves, databases, the debugger of Node, and all numbers from 49152 up, which macOS hands out to programs that did not ask for one. If your own server uses such a number, turn on "Ports without a web page" in the settings. CPU is in percent of one core, as in Activity Monitor. The numbers are read only while the card is open. They include everything started from the terminal, except programs of other users, such as commands under `sudo`, and programs that detached themselves.
+
+## How much Skein shows
+
+The Detail page of the settings has three levels:
+
+| | Simple | Builder | Engineer |
+|---|---|---|---|
+| CPU and memory | Low, Medium, High | Low, Medium, High | numbers |
+| Programs in each terminal | no | no | yes |
+| An agent asks for a tool | "Wants to run a command" | "Allow Bash?" | "Allow Bash?" |
+| Folders | name | path | path |
+| Git branch | no | yes | yes |
+
+Skein starts with Engineer. Below the levels you can turn each of these on or off alone, and the ports without a web page too. Choosing a level again takes these changes back.
+
+The words compare a terminal with your whole Mac. CPU is medium from 15% of all cores and high from 50%, memory from 10% and 25% of what is installed. In the list of a workspace, only terminals with a high value say so.
 
 ## Notifications
 

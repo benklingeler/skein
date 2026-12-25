@@ -1,59 +1,88 @@
 import Foundation
 import Observation
 
-/// A named folder with its panes.
+/// A named folder with its tabs. A tab fills the window with one pane, or with several after a split.
 @Observable
 final class Workspace: Identifiable {
+    struct Tab: Codable, Equatable {
+        var tree: SplitTree
+        var focusedPaneID: UUID
+    }
+
     let id = UUID()
     var name: String
     var folder: String
-    private(set) var tree: SplitTree?
-    private(set) var panes: [Pane] = []
-    private(set) var focusedPaneID: UUID?
+    private(set) var tabs: [Tab]
+    private(set) var selectedIndex: Int
+    /// All panes in the order of the tabs.
+    private(set) var panes: [Pane]
 
-    init(name: String, folder: String) {
+    init(name: String, folder: String, tabs: [Tab] = [], selectedIndex: Int = 0, panes: [Pane] = []) {
         self.name = name
         self.folder = folder
+        self.tabs = tabs
+        self.selectedIndex = tabs.indices.contains(selectedIndex) ? selectedIndex : 0
+        self.panes = panes
+        sortPanes()
     }
 
+    var selectedTab: Tab? { tabs.indices.contains(selectedIndex) ? tabs[selectedIndex] : nil }
+    var tree: SplitTree? { selectedTab?.tree }
+    var focusedPaneID: UUID? { selectedTab?.focusedPaneID }
     var focusedPane: Pane? { pane(focusedPaneID) }
 
     func pane(_ id: UUID?) -> Pane? {
         panes.first { $0.id == id }
     }
 
-    func add(_ pane: Pane, splitting axis: SplitTree.Axis) {
-        if let tree, let target = focusedPaneID {
-            self.tree = tree.splitting(target, along: axis, adding: pane.id)
-        } else {
-            tree = .pane(pane.id)
-        }
+    func addTab(with pane: Pane) {
+        tabs.append(Tab(tree: .pane(pane.id), focusedPaneID: pane.id))
+        selectedIndex = tabs.count - 1
         panes.append(pane)
-        sortPanes()
-        focusedPaneID = pane.id
     }
 
-    /// Removes a pane and focuses the one that takes its place.
+    func split(_ axis: SplitTree.Axis, adding pane: Pane) {
+        guard var tab = selectedTab else { return addTab(with: pane) }
+        tab.tree = tab.tree.splitting(tab.focusedPaneID, along: axis, adding: pane.id)
+        tab.focusedPaneID = pane.id
+        tabs[selectedIndex] = tab
+        panes.append(pane)
+        sortPanes()
+    }
+
+    /// Removes a pane and focuses the one that takes its place, or the neighboring tab after the last one.
     func remove(_ id: UUID) {
-        guard let index = panes.firstIndex(where: { $0.id == id }) else { return }
-        tree = tree?.removing(id)
-        panes.remove(at: index)
-        if focusedPaneID == id {
-            focusedPaneID = panes.isEmpty ? nil : panes[min(index, panes.count - 1)].id
+        guard let index = tabIndex(of: id) else { return }
+        let siblings = tabs[index].tree.paneIDs
+        panes.removeAll { $0.id == id }
+        if let tree = tabs[index].tree.removing(id) {
+            tabs[index].tree = tree
+            if tabs[index].focusedPaneID == id, let position = siblings.firstIndex(of: id) {
+                tabs[index].focusedPaneID = tree.paneIDs[min(position, tree.paneIDs.count - 1)]
+            }
+        } else {
+            tabs.remove(at: index)
+            if index < selectedIndex || selectedIndex == tabs.count { selectedIndex = max(0, selectedIndex - 1) }
         }
     }
 
     func focus(_ id: UUID) {
-        guard focusedPaneID != id, pane(id) != nil else { return }
-        focusedPaneID = id
+        guard focusedPaneID != id, let index = tabIndex(of: id) else { return }
+        tabs[index].focusedPaneID = id
+        selectedIndex = index
     }
 
     func resize(_ splitID: UUID, to fraction: CGFloat) {
-        tree = tree?.resizing(splitID, to: fraction)
+        guard let tree else { return }
+        tabs[selectedIndex].tree = tree.resizing(splitID, to: fraction)
+    }
+
+    private func tabIndex(of pane: UUID) -> Int? {
+        tabs.firstIndex { $0.tree.paneIDs.contains(pane) }
     }
 
     private func sortPanes() {
-        let order = tree?.paneIDs ?? []
+        let order = tabs.flatMap(\.tree.paneIDs)
         panes.sort { (order.firstIndex(of: $0.id) ?? 0) < (order.firstIndex(of: $1.id) ?? 0) }
     }
 }

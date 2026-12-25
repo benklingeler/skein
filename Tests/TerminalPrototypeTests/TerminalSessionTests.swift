@@ -86,6 +86,61 @@ struct TerminalSessionTests {
         #expect(sizes[0][1] > sizes[1][1])
     }
 
+    @Test func aFileOpensInTheEditorAtItsLine() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "it's a file \(UUID().uuidString).txt")
+        let lines = (1 ... 200).map { "line number \($0)" }.joined(separator: "\n")
+        try Data(lines.utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let harness = try await PaneHarness(start: .edit(FileReference(path: file.path, line: 150)))
+        defer { harness.close() }
+        try await harness.wait { harness.pane.session.text.contains("line number 150") }
+        #expect(!harness.pane.session.text.contains("line number 20\n"))
+        harness.type(":q")
+        harness.press(.return)
+        try await harness.wait { harness.pane.session.text.contains("➜") }
+        #expect(try await harness.output(of: "print -r -- ${TERMINAL_FILE-unset}") == "unset")
+    }
+
+    /// A program that takes mouse clicks itself, as Claude Code does in full screen, needs Shift as well.
+    @Test(arguments: [false, true])
+    func aClickedPathOpensInANewTab(programTakesClicks: Bool) async throws {
+        let mouseMode = programTakesClicks ? "\\e[?1000h\\e[?1006h" : ""
+        let modifiers: NSEvent.ModifierFlags = programTakesClicks ? [.command, .shift] : .command
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        try Data("content".utf8).write(to: harness.folder.appending(path: "notes.txt"))
+        let size = try await harness.output(of: "print -r -- $COLUMNS $LINES").split(separator: " ").compactMap { Int($0) }
+        harness.type("clear; printf '\(mouseMode)./notes.txt:3\\n'; sleep 5")
+        harness.press(.return)
+        try await Task.sleep(for: .milliseconds(700))
+        try harness.click(row: 0, column: 4, grid: (size[0], size[1]), modifiers: modifiers)
+        try await harness.wait(seconds: 2) { harness.store.active.tabs.count == 2 }
+    }
+
+    @Test func theFocusedHalfKeepsTheFocusAfterARestart() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-focus-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func makeStore() -> WorkspaceStore {
+            WorkspaceStore(file: folder.appending(path: "workspaces.json")) { _, directory, _ in
+                TerminalSession(directory: directory, environment: [:])
+            }
+        }
+        let store = makeStore()
+        store.addTab()
+        store.split(.sideBySide)
+        let focused = store.active.focusedPaneID
+        store.saveForQuit()
+
+        let restarted = makeStore()
+        let controller = MainWindowController(store: restarted)
+        controller.window?.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        restarted.open(restarted.active)
+        controller.showWindow(nil)
+        defer { controller.window?.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(restarted.active.focusedPaneID == focused)
+    }
+
     @Test func leavingTheShellClosesThePane() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

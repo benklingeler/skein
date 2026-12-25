@@ -1,12 +1,12 @@
 import CoreGraphics
 import Foundation
 
-/// The arrangement of panes in a workspace: a pane, or two halves that are split again.
-indirect enum SplitTree: Equatable {
+/// The arrangement of panes in a tab: a pane, or two halves that are split again.
+indirect enum SplitTree: Codable, Equatable {
     case pane(UUID)
     case split(Split)
 
-    enum Axis: Equatable {
+    enum Axis: Codable, Equatable {
         case sideBySide
         case stacked
     }
@@ -15,7 +15,7 @@ indirect enum SplitTree: Equatable {
         case left, right, up, down
     }
 
-    struct Split: Equatable {
+    struct Split: Codable, Equatable {
         let id: UUID
         let axis: Axis
         var fraction: CGFloat

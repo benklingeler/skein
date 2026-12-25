@@ -8,7 +8,7 @@ enum MainMenu {
             shellMenu(controller),
             editMenu(controller),
             viewMenu(controller),
-            workspaceMenu(controller),
+            goMenu(controller),
             windowMenu(),
         ] {
             let item = NSMenuItem()
@@ -32,6 +32,9 @@ enum MainMenu {
 
     private static func shellMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "Shell")
+        menu.addItem(item("New Tab", #selector(MainWindowController.newTab), "t", target: controller))
+        menu.addItem(item("Open File…", #selector(MainWindowController.openFile), "o", target: controller))
+        menu.addItem(.separator())
         menu.addItem(item("Split Right", #selector(MainWindowController.splitRight), "d", target: controller))
         menu.addItem(item(
             "Split Down", #selector(MainWindowController.splitDown), "d", [.command, .shift], target: controller
@@ -67,12 +70,30 @@ enum MainMenu {
         return menu
     }
 
-    private static func workspaceMenu(_ controller: MainWindowController) -> NSMenu {
-        let menu = NSMenu(title: "Workspace")
+    private static func goMenu(_ controller: MainWindowController) -> NSMenu {
+        let menu = NSMenu(title: "Go")
+        menu.addItem(item(
+            "Next Terminal", #selector(MainWindowController.nextPane), "\t", .control, target: controller
+        ))
+        // Shift turns Tab into a character of its own.
+        let backTab = UnicodeScalar(NSBackTabCharacter).map { String(Character($0)) } ?? ""
+        menu.addItem(item(
+            "Previous Terminal", #selector(MainWindowController.previousPane), backTab, [.control, .shift],
+            target: controller
+        ))
+        menu.addItem(.separator())
+        for index in 0 ..< 9 {
+            let entry = item(
+                "Terminal \(index + 1)", #selector(MainWindowController.openPane), "\(index + 1)", target: controller
+            )
+            entry.tag = index
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
         for index in 0 ..< 2 {
             let entry = item(
                 "Workspace \(index + 1)", #selector(MainWindowController.openWorkspace), "\(index + 1)",
-                target: controller
+                [.command, .option], target: controller
             )
             entry.tag = index
             menu.addItem(entry)

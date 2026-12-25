@@ -57,6 +57,23 @@ struct LiveClaudeTests {
         print("phases: \(harness.phases)")
     }
 
+    /// Quits in the middle of a session and starts again with what was saved.
+    @Test(.enabled(if: folder != nil)) func aSessionContinuesAfterARestart() async throws {
+        let first = try await PaneHarness(directory: Self.folder)
+        first.type("claude --model haiku 'Reply with the word pineapple and nothing else.'")
+        first.press(.return)
+        try await first.wait(seconds: 45) { first.pane.agent?.phase == .finished }
+        let session = try #require(first.pane.claudeSession)
+        first.quit()
+
+        let second = try await PaneHarness(restarting: first.folder)
+        defer { second.close() }
+        try await second.wait(seconds: 30) { second.pane.agent?.phase == .idle }
+        try await second.wait(seconds: 5) { second.pane.session.text.contains("pineapple") }
+        #expect(second.pane.claudeSession == session)
+        savePicture(of: second, named: "continued")
+    }
+
     private func savePicture(of harness: PaneHarness, named name: String) {
         guard let folder = Self.environment["LIVE_CLAUDE_PICTURES"] else { return }
         do {

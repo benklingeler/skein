@@ -1,7 +1,7 @@
 import AppKit
 
-/// Lays out the panes of the open workspace. Panes of the other workspace stay attached but hidden,
-/// so their shells keep running without drawing.
+/// Lays out the panes of the open tab. Panes opened before stay attached but hidden, so their shells keep
+/// running without drawing. A pane from before a restart starts its shell when its tab is first opened.
 final class PaneAreaView: NSView {
     private static let gap: CGFloat = 8
     private static let minimumPaneLength: CGFloat = 120
@@ -40,23 +40,23 @@ final class PaneAreaView: NSView {
 
     private func sync() {
         let open = store.active
-        let panes = store.workspaces.flatMap(\.panes)
+        let panes = store.panes
+        let visibleIDs = Set(open.tree?.paneIDs ?? [])
         let liveIDs = Set(panes.map(\.id))
         for (id, card) in cards where !liveIDs.contains(id) {
             card.removeFromSuperview()
             cards[id] = nil
         }
-        for pane in panes where cards[pane.id] == nil {
+        for pane in panes where cards[pane.id] == nil && visibleIDs.contains(pane.id) {
             let card = PaneCardView(content: pane.session.view)
             cards[pane.id] = card
             addSubview(card)
         }
 
-        let visibleIDs = Set(open.panes.map(\.id))
-        for pane in panes {
+        for pane in panes where cards[pane.id] != nil {
             let isVisible = visibleIDs.contains(pane.id)
             cards[pane.id]?.isHidden = !isVisible
-            cards[pane.id]?.isMarked = isVisible && open.panes.count > 1 && open.focusedPaneID == pane.id
+            cards[pane.id]?.isMarked = visibleIDs.count > 1 && open.focusedPaneID == pane.id
             pane.session.setVisible(isVisible)
         }
         emptyView.isHidden = open.tree != nil

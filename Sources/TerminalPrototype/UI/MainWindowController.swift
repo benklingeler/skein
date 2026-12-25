@@ -16,7 +16,7 @@ final class MainWindowController: NSWindowController {
         )
         super.init(window: window)
 
-        let paneArea = PaneAreaView(store: store) { [weak self] in self?.splitRight(nil) }
+        let paneArea = PaneAreaView(store: store) { [weak self] in self?.newTab(nil) }
         self.paneArea = paneArea
         splitController.splitView = PlainSplitView()
         splitController.splitView.isVertical = true
@@ -40,6 +40,12 @@ final class MainWindowController: NSWindowController {
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("not used") }
+
+    /// Without a first responder, the window would give the keyboard to the first terminal it finds.
+    override func showWindow(_ sender: Any?) {
+        store.active.focusedPane?.session.focus()
+        super.showWindow(sender)
+    }
 
     private func sidebarItem() -> NSSplitViewItem {
         let sidebar = NSHostingView(rootView: SidebarView(store: store))
@@ -84,8 +90,28 @@ final class MainWindowController: NSWindowController {
 
     // MARK: - Actions
 
-    @objc func splitRight(_: Any?) { store.addPane(splitting: .sideBySide) }
-    @objc func splitDown(_: Any?) { store.addPane(splitting: .stacked) }
+    @objc func newTab(_: Any?) { store.addTab() }
+    @objc func splitRight(_: Any?) { store.split(.sideBySide) }
+    @objc func splitDown(_: Any?) { store.split(.stacked) }
+    @objc func nextPane(_: Any?) { store.focusPane(offset: 1) }
+    @objc func previousPane(_: Any?) { store.focusPane(offset: -1) }
+
+    @objc func openPane(_ sender: NSMenuItem) {
+        let panes = store.panes
+        if panes.indices.contains(sender.tag) { store.focus(panes[sender.tag]) }
+    }
+
+    @objc func openFile(_: Any?) {
+        guard let window else { return }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.showsHiddenFiles = true
+        panel.directoryURL = URL(filePath: store.active.focusedPane?.directory ?? store.active.folder)
+        panel.beginSheetModal(for: window) { [store] response in
+            guard response == .OK else { return }
+            for url in panel.urls { store.openFile(FileReference(path: url.path(percentEncoded: false))) }
+        }
+    }
 
     @objc func closePane(_: Any?) {
         guard let pane = store.active.focusedPane else { return }
@@ -115,7 +141,7 @@ final class MainWindowController: NSWindowController {
         guard let current = store.active.focusedPaneID,
               let neighbor = paneArea?.currentLayout.neighbor(of: current, toward: direction)
         else { return }
-        store.focus(neighbor, in: store.active)
+        store.active.focus(neighbor)
     }
 
     @objc func increaseFontSize(_: Any?) { store.active.focusedPane?.session.perform(.increaseFontSize) }
@@ -141,11 +167,19 @@ extension MainWindowController: NSMenuItemValidation {
             item.title = workspace.name
             item.state = workspace === store.active ? .on : .off
             return true
+        case #selector(openPane):
+            let panes = store.panes
+            let pane = panes.indices.contains(item.tag) ? panes[item.tag] : nil
+            item.title = pane?.displayTitle ?? "Terminal \(item.tag + 1)"
+            item.state = pane != nil && pane?.id == store.active.focusedPaneID ? .on : .off
+            return pane != nil
+        case #selector(nextPane), #selector(previousPane):
+            return store.panes.count > 1
         case #selector(closePane), #selector(clearTerminal),
              #selector(increaseFontSize), #selector(decreaseFontSize), #selector(resetFontSize):
             return store.active.focusedPane != nil
         case #selector(focusLeft), #selector(focusRight), #selector(focusUp), #selector(focusDown):
-            return store.active.panes.count > 1
+            return (store.active.tree?.paneIDs.count ?? 0) > 1
         default:
             return true
         }
@@ -163,11 +197,15 @@ extension MainWindowController: NSWindowDelegate {
 }
 
 extension MainWindowController: NSToolbarDelegate {
+    private static let newTabItem = NSToolbarItem.Identifier("newTab")
     private static let splitRightItem = NSToolbarItem.Identifier("splitRight")
     private static let splitDownItem = NSToolbarItem.Identifier("splitDown")
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.splitRightItem, Self.splitDownItem]
+        [
+            .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace,
+            Self.splitRightItem, Self.splitDownItem, Self.newTabItem,
+        ]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -178,6 +216,8 @@ extension MainWindowController: NSToolbarDelegate {
         _: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
         switch identifier {
+        case Self.newTabItem:
+            item(identifier, "New Tab", symbol: "plus", action: #selector(newTab))
         case Self.splitRightItem:
             item(identifier, "Split Right", symbol: "square.split.2x1", action: #selector(splitRight))
         case Self.splitDownItem:

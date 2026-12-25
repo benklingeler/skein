@@ -5,11 +5,15 @@ import GhosttyTerminal
 final class TerminalSession {
     let view: NSView
 
+    /// The shell starts when the view first enters a window.
+    var onStart: (() -> Void)?
     var onTitleChange: ((String) -> Void)?
     var onDirectoryChange: ((String) -> Void)?
     var onFocus: (() -> Void)?
     var onCommandFinish: (() -> Void)?
     var onExit: (() -> Void)?
+    /// A clicked link that is no web address, such as a file path.
+    var onOpenFile: ((String) -> Void)?
 
     private let terminal: TerminalView
 
@@ -58,6 +62,7 @@ final class TerminalSession {
 extension TerminalSession: TerminalSurfaceLifecycleDelegate {
     func terminalDidAttachSurface(_ surface: TerminalSurface) {
         self.surface = surface
+        onStart?()
     }
 
     func terminalDidDetachSurface() {
@@ -92,11 +97,14 @@ extension TerminalSession: TerminalSurfaceCommandFinishedDelegate {
 }
 
 extension TerminalSession: TerminalSurfaceOpenURLHandlingDelegate {
-    func terminalShouldHandleOpenURL(_ url: String, kind _: TerminalOpenURLKind) -> Bool {
-        guard let url = URL(string: url),
-              ["http", "https", "mailto"].contains(url.scheme?.lowercased())
-        else { return false }
-        return NSWorkspace.shared.open(url)
+    /// Always handled here: Ghostty would open anything else with its default app, scripts included.
+    func terminalShouldHandleOpenURL(_ text: String, kind _: TerminalOpenURLKind) -> Bool {
+        if let url = URL(string: text), ["http", "https", "mailto"].contains(url.scheme?.lowercased()) {
+            NSWorkspace.shared.open(url)
+        } else {
+            onOpenFile?(text)
+        }
+        return true
     }
 }
 

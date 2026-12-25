@@ -8,6 +8,9 @@ final class AgentIntegration {
         static let token = "TERMINAL_HOOK_TOKEN"
         static let settings = "TERMINAL_CLAUDE_SETTINGS"
         static let userZdotdir = "TERMINAL_USER_ZDOTDIR"
+        static let resume = "TERMINAL_RESUME"
+        static let file = "TERMINAL_FILE"
+        static let line = "TERMINAL_LINE"
     }
 
     private let server: HookServer
@@ -32,7 +35,7 @@ final class AgentIntegration {
         server.stop()
     }
 
-    func environment(for pane: UUID) -> [String: String] {
+    func environment(for pane: UUID, start: StartCommand? = nil) -> [String: String] {
         var environment = [
             Variable.pane: pane.uuidString,
             Variable.token: server.token,
@@ -40,6 +43,15 @@ final class AgentIntegration {
             "ZDOTDIR": zshFolder.path,
         ]
         environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
+        switch start {
+        case let .resume(session):
+            environment[Variable.resume] = session.uuidString.lowercased()
+        case let .edit(file):
+            environment[Variable.file] = file.path
+            environment[Variable.line] = file.line.map(String.init)
+        case nil:
+            break
+        }
         return environment
     }
 
@@ -101,6 +113,33 @@ final class AgentIntegration {
         }
         typeset -ga precmd_functions
         precmd_functions+=(_terminal_define_claude)
+
+        if [[ -n "$\(Variable.resume)$\(Variable.file)" ]]; then
+            typeset -g _terminal_resume="$\(Variable.resume)"
+            typeset -g _terminal_file="$\(Variable.file)"
+            typeset -g _terminal_line="$\(Variable.line)"
+            function _terminal_prepare_start {
+                precmd_functions=(${precmd_functions:#_terminal_prepare_start})
+                builtin unfunction _terminal_prepare_start
+                autoload -Uz add-zle-hook-widget
+                add-zle-hook-widget line-init _terminal_start
+            }
+            # Types the command at the first prompt, so it lands in the history like any other.
+            function _terminal_start {
+                add-zle-hook-widget -d line-init _terminal_start
+                if [[ -n "$_terminal_resume" ]]; then
+                    BUFFER="claude --resume $_terminal_resume"
+                else
+                    local editor="${VISUAL:-${EDITOR:-vim}}"
+                    [[ "${${editor%% *}:t}" == (vi|vim|nvim|nano|emacs|less|micro) ]] || _terminal_line=
+                    BUFFER="$editor ${_terminal_line:++$_terminal_line }${(q-)_terminal_file}"
+                fi
+                builtin unset _terminal_resume _terminal_file _terminal_line
+                zle accept-line
+            }
+            precmd_functions+=(_terminal_prepare_start)
+        fi
+        builtin unset \(Variable.resume) \(Variable.file) \(Variable.line)
     fi
 
     """

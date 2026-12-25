@@ -13,7 +13,9 @@ struct WindowPictureTests {
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
     func everyStateIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
-        let store = WorkspaceStore(defaults: UserDefaults(suiteName: "terminal-tests") ?? .standard) { _, directory in
+        let state = FileManager.default.temporaryDirectory.appending(path: "terminal-window-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: state) }
+        let store = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
             TerminalSession(directory: directory, environment: [:])
         }
         let controller = MainWindowController(store: store)
@@ -28,9 +30,11 @@ struct WindowPictureTests {
         try await save(window, "empty-\(theme)")
 
         store.open(store.workspaces[1])
-        for _ in 0 ..< 3 { store.addPane(splitting: .stacked) }
+        for _ in 0 ..< 4 { store.addTab() }
         store.open(store.workspaces[0])
-        for axis in [SplitTree.Axis.sideBySide, .stacked, .stacked] { store.addPane(splitting: axis) }
+        store.addTab()
+        store.split(.sideBySide)
+        store.addTab()
         try await Task.sleep(for: .seconds(2))
 
         let first = store.workspaces[0].panes
@@ -44,15 +48,25 @@ struct WindowPictureTests {
         show(.init(.permissionRequest, tool: "mcp__calendar__list_events"), "Check dates", in: second[3])
         try await save(window, "states-\(theme)")
 
+        try await saveSidebar(of: store, in: window.appearance, "sidebar-\(theme)")
+
+        store.saveForQuit()
+        let restarted = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        try await saveSidebar(of: restarted, in: window.appearance, "sidebar-restarted-\(theme)")
+    }
+
+    private func saveSidebar(of store: WorkspaceStore, in appearance: NSAppearance?, _ name: String) async throws {
         let sidebar = NSWindow(
-            contentRect: NSRect(x: -4000, y: -4000, width: 220, height: 520),
+            contentRect: NSRect(x: -4000, y: -4000, width: 220, height: 560),
             styleMask: [.titled], backing: .buffered, defer: false
         )
         sidebar.isReleasedWhenClosed = false
-        sidebar.appearance = window.appearance
+        sidebar.appearance = appearance
         sidebar.contentView = NSHostingView(rootView: SidebarView(store: store).background(.background))
         sidebar.orderBack(nil)
-        try await save(sidebar, "sidebar-\(theme)")
+        try await save(sidebar, name)
         sidebar.close()
     }
 
@@ -73,6 +87,6 @@ struct WindowPictureTests {
 
 private extension HookEvent {
     init(_ name: Name, tool: String? = nil, error: String? = nil) {
-        self.init(name: name.rawValue, sessionID: "s", toolName: tool, error: error)
+        self.init(name: name.rawValue, sessionID: UUID().uuidString, toolName: tool, error: error)
     }
 }

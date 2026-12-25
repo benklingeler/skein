@@ -9,11 +9,40 @@ final class Pane: Identifiable {
     private(set) var title = ""
     private(set) var directory: String
     private(set) var agent: AgentStatus?
+    /// The Claude session to continue after a restart. A session without a prompt cannot be continued.
+    private(set) var claudeSession: UUID?
+    private var hasStarted = false
+
+    struct Saved: Codable {
+        let id: UUID
+        let directory: String
+        let title: String
+        let claudeSession: UUID?
+    }
 
     init(id: UUID, directory: String, session: TerminalSession) {
         self.id = id
         self.directory = directory
         self.session = session
+    }
+
+    init(_ saved: Saved, session: TerminalSession) {
+        id = saved.id
+        directory = saved.directory
+        title = saved.title
+        claudeSession = saved.claudeSession
+        self.session = session
+    }
+
+    var saved: Saved {
+        Saved(id: id, directory: directory, title: claudeSession == nil ? "" : title, claudeSession: claudeSession)
+    }
+
+    /// A Claude session from before the restart that continues once its tab is opened.
+    var isPaused: Bool { claudeSession != nil && !hasStarted }
+
+    func started() {
+        hasStarted = true
     }
 
     func directoryChanged(to path: String) {
@@ -36,6 +65,16 @@ final class Pane: Identifiable {
         let next = AgentStatus.next(after: agent, event: event, now: now)
         if next != agent { agent = next }
         if isWatched { markSeen() }
+        let session = Self.resumableSession(after: event)
+        if session != claudeSession { claudeSession = session }
+    }
+
+    private static func resumableSession(after event: HookEvent) -> UUID? {
+        switch HookEvent.Name(rawValue: event.name) {
+        case .sessionEnd: nil
+        case .sessionStart where ["startup", "clear"].contains(event.source): nil
+        default: UUID(uuidString: event.sessionID)
+        }
     }
 
     func markSeen() {
@@ -45,7 +84,9 @@ final class Pane: Identifiable {
 
     /// Claude Code reports no end when it is killed; the shell prompt coming back shows it.
     func commandFinished() {
-        if agent != nil { agent = nil }
+        guard agent != nil else { return }
+        agent = nil
+        claudeSession = nil
     }
 }
 

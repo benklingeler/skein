@@ -10,33 +10,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        let busy = store?.workspaces.flatMap(\.panes).count { $0.agent?.isBusy == true } ?? 0
+        let busy = store?.panes.count { $0.agent?.isBusy == true } ?? 0
         guard busy > 0 else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "Quit and stop Claude?"
         alert.informativeText = busy == 1
-            ? "1 Claude session is still working."
-            : "\(busy) Claude sessions are still working."
+            ? "1 Claude session is still working. You can continue it after the next start."
+            : "\(busy) Claude sessions are still working. You can continue them after the next start."
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_: Notification) {
+        store?.saveForQuit()
         integration?.stop()
     }
+
+    private static let folder = URL.applicationSupportDirectory
+        .appending(path: Bundle.main.bundleIdentifier ?? "dev.local.terminal-prototype")
 
     private func start() async {
         let integration = await startIntegration()
         self.integration = integration
-        let store = WorkspaceStore { pane, directory in
-            TerminalSession(directory: directory, environment: integration?.environment(for: pane) ?? [:])
+        let store = WorkspaceStore(file: Self.folder.appending(path: "workspaces.json")) { pane, directory, start in
+            TerminalSession(directory: directory, environment: integration?.environment(for: pane, start: start) ?? [:])
         }
         self.store = store
         let controller = MainWindowController(store: store)
         windowController = controller
         NSApp.mainMenu = MainMenu.make(appName: "Terminal Prototype", controller: controller)
-        store.open(store.workspaces[0])
+        store.open(store.active)
         controller.showWindow(nil)
         NSApp.activate()
     }
@@ -44,10 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The terminals work without the integration; only the Claude status is missing then.
     private func startIntegration() async -> AgentIntegration? {
         do {
-            let folder = try FileManager.default
-                .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                .appending(path: Bundle.main.bundleIdentifier ?? "dev.local.terminal-prototype")
-            let integration = try AgentIntegration(folder: folder) { [weak self] pane, event in
+            let integration = try AgentIntegration(folder: Self.folder) { [weak self] pane, event in
                 self?.store?.received(event, for: pane)
             }
             try await integration.start()

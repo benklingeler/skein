@@ -32,7 +32,8 @@ private struct WorkspaceSection: View {
                 PaneRow(
                     pane: pane,
                     isSelected: isOpen && workspace.focusedPaneID == pane.id,
-                    select: { store.focus(pane.id, in: workspace) }
+                    shortcut: store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? "⌘\($0 + 1)" : nil },
+                    select: { store.focus(pane) }
                 )
             }
         }
@@ -74,7 +75,7 @@ private struct WorkspaceSection: View {
         panel.prompt = "Choose"
         panel.message = "New terminals in \(workspace.name) start in this folder."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        store.setFolder(url.path, for: workspace)
+        workspace.folder = url.path
     }
 }
 
@@ -101,33 +102,41 @@ private struct RenameField: View {
 private struct PaneRow: View {
     let pane: Pane
     let isSelected: Bool
+    let shortcut: String?
     let select: () -> Void
-
-    private var title: String {
-        pane.title.isEmpty ? pane.directory.abbreviatingHome : pane.title
-    }
 
     var body: some View {
         HoverRow(isSelected: isSelected, action: select) {
-            StatusSymbol(agent: pane.agent)
+            StatusSymbol(agent: pane.agent, isPaused: pane.isPaused)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title)
+                Text(pane.displayTitle)
                     .font(.system(size: 13))
-                    .truncationMode(.tail)
+                    .truncationMode(pane.title.isEmpty ? .head : .tail)
                 if let agent = pane.agent {
                     StatusText(agent: agent)
+                } else if pane.isPaused {
+                    Text("Paused")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                 }
             }
             .lineLimit(1)
             Spacer(minLength: 0)
+            if let shortcut {
+                Text(shortcut)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
         }
-        .help(title)
+        .help(pane.isPaused ? "\(pane.displayTitle)\nContinues when you open it" : pane.displayTitle)
     }
 }
 
 private struct StatusSymbol: View {
     let agent: AgentStatus?
+    let isPaused: Bool
 
     var body: some View {
         if let agent {
@@ -138,6 +147,9 @@ private struct StatusSymbol: View {
                 Image(systemName: agent.symbol)
                     .foregroundStyle(agent.color)
             }
+        } else if isPaused {
+            Image(systemName: "pause.circle")
+                .foregroundStyle(.secondary)
         } else {
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .semibold))
@@ -193,10 +205,10 @@ extension AgentStatus {
         switch phase {
         case .idle: "Ready"
         case .working: "Working"
-        case let .waiting(.permission(tool)): "Waiting: allow \(Self.toolLabel(tool))?"
-        case .waiting(.question): "Waiting: has a question"
-        case .waiting(.plan): "Waiting: plan to review"
-        case .waiting(.input): "Waiting for your input"
+        case let .waiting(.permission(tool)): "Allow \(Self.toolLabel(tool))?"
+        case .waiting(.question): "Has a question"
+        case .waiting(.plan): "Plan to review"
+        case .waiting(.input): "Needs your input"
         case .finished: "Finished"
         case let .failed(reason): reason
         }
@@ -224,6 +236,10 @@ extension AgentStatus {
         case .failed: .red
         }
     }
+}
+
+extension Pane {
+    var displayTitle: String { title.isEmpty ? directory.abbreviatingHome : title }
 }
 
 extension String {

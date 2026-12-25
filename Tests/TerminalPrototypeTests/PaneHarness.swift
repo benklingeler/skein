@@ -20,16 +20,21 @@ final class PaneHarness {
     private(set) var phases: [AgentStatus.Phase?] = [nil]
     /// Every distinct title the programs in the pane set, as sent.
     private(set) var titles: [String] = []
-    private let store: WorkspaceStore
+    let store: WorkspaceStore
     private let integration: AgentIntegration
     private let window: NSWindow
     private var outputCount = 0
 
-    init(directory: String? = nil, size: NSSize = NSSize(width: 900, height: 600)) async throws {
+    /// Pass the folder of a harness that quit to start again with what it saved.
+    init(
+        directory: String? = nil, start: StartCommand? = nil, restarting previous: URL? = nil,
+        size: NSSize = NSSize(width: 900, height: 600)
+    ) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         // "swift test" sets it when its output is not a terminal; the shells would inherit it.
         unsetenv("NO_COLOR")
-        let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-pane-\(UUID().uuidString)")
+        let folder = previous
+            ?? FileManager.default.temporaryDirectory.appending(path: "terminal-pane-\(UUID().uuidString)")
         self.folder = folder
 
         var receive: HookServer.Handler = { _, _ in }
@@ -39,13 +44,15 @@ final class PaneHarness {
         try await integration.start()
         self.integration = integration
 
-        store = WorkspaceStore(defaults: UserDefaults(suiteName: "terminal-tests") ?? .standard) { pane, _ in
-            var environment = integration.environment(for: pane)
+        store = WorkspaceStore(file: folder.appending(path: "workspaces.json")) { pane, directory, start in
+            var environment = integration.environment(for: pane, start: start)
             environment["HISTFILE"] = folder.appending(path: "history").path
-            return TerminalSession(directory: directory ?? folder.path, environment: environment)
+            return TerminalSession(directory: directory, environment: environment)
         }
         relay.store = store
-        store.open(store.workspaces[0])
+        if previous == nil { store.active.folder = directory ?? folder.path }
+        if start != nil { store.addTab(running: start) }
+        store.open(store.active)
         pane = store.active.panes[0]
 
         window = NSWindow(
@@ -61,6 +68,7 @@ final class PaneHarness {
         window.contentView = pane.session.view
         window.orderBack(nil)
         pane.session.focus()
+        guard start == nil, previous == nil else { return }
         try await wait { pane.session.text.contains("➜") || pane.session.text.contains("%") }
     }
 
@@ -71,10 +79,42 @@ final class PaneHarness {
     }
 
     func close() {
+        quit()
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Ends the shell like quitting the app does and keeps the saved workspaces.
+    func quit() {
+        store.saveForQuit()
         integration.stop()
         window.contentView = nil
         window.close()
-        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Clicks into the character at a row and column of the visible screen, counted from 0.
+    func click(row: Int, column: Int, grid: (columns: Int, rows: Int), modifiers: NSEvent.ModifierFlags) throws {
+        let view = pane.session.view
+        let cell = NSSize(
+            width: (view.bounds.width - 24) / Double(grid.columns), height: (view.bounds.height - 20) / Double(grid.rows)
+        )
+        let point = view.convert(
+            NSPoint(
+                x: 12 + (Double(column) + 0.5) * cell.width,
+                y: view.bounds.height - 10 - (Double(row) + 0.5) * cell.height
+            ),
+            to: nil
+        )
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            guard let event = NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: modifiers,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1
+            ) else { throw Timeout(description: "no mouse event") }
+            return event
+        }
+        view.mouseMoved(with: try event(.mouseMoved))
+        view.mouseDown(with: try event(.leftMouseDown))
+        view.mouseUp(with: try event(.leftMouseUp))
     }
 
     /// Types a command and returns what it printed.

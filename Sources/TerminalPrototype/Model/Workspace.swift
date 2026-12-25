@@ -11,7 +11,10 @@ final class Workspace: Identifiable {
 
     let id = UUID()
     var name: String
-    var folder: String
+    var folder: String { didSet { if folder != oldValue { findIcon() } } }
+    /// The icon of the project in the folder, if it has one.
+    private(set) var icon: ProjectIcon?
+    @ObservationIgnored private(set) var iconSearch: Task<Void, Never>?
     /// Whether the sidebar shows only the name and not the terminals.
     var isFolded: Bool
     private(set) var tabs: [Tab]
@@ -30,6 +33,15 @@ final class Workspace: Identifiable {
         self.selectedIndex = tabs.indices.contains(selectedIndex) ? selectedIndex : 0
         self.panes = panes
         sortPanes()
+        findIcon()
+    }
+
+    private func findIcon() {
+        iconSearch?.cancel()
+        iconSearch = Task { [weak self, folder] in
+            let icon = await ProjectIcon.find(for: folder)
+            if !Task.isCancelled { self?.icon = icon }
+        }
     }
 
     var selectedTab: Tab? { tabs.indices.contains(selectedIndex) ? tabs[selectedIndex] : nil }

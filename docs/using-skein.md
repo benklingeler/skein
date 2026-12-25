@@ -6,9 +6,11 @@ Click a workspace to open it. Click the open one to fold its terminals away, and
 
 Double-click a workspace to rename it. Right-click it to choose its folder or close it. Its first terminal starts in that folder.
 
+A workspace shows the icon of the project in its folder: a favicon, app icon or logo, such as `public/favicon.svg` or `AppIcon.icns`. To choose another one, put it at `.idea/icon.svg` or `.idea/icon.png`, where JetBrains editors look too. Skein looks when it starts and when the folder of the workspace changes. Without an icon you see the first letters of the name.
+
 Right-click a terminal in the sidebar to show its folder in the Finder, copy the path of the folder or close the terminal.
 
-In a window narrower than 820 points the sidebar folds by itself. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. Even Out Splits in the Shell menu gives every terminal in a row or column the same share. A double-click on the gap between two halves makes just these two equal.
+In a window narrower than 820 points the sidebar folds by itself into a rail with the project icons, and with the state and number of each terminal. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. Even Out Splits in the Shell menu gives every terminal in a row or column the same share. A double-click on the gap between two halves makes just these two equal.
 
 ## Find
 

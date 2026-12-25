@@ -69,11 +69,17 @@ private struct WorkspaceSection: View {
         }
     }
 
+    /// The digit that opens a terminal together with Command.
+    private func number(of pane: Pane) -> Int? {
+        store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? $0 + 1 : nil }
+    }
+
     private func row(for pane: Pane) -> some View {
         PaneRow(
             pane: pane,
             isSelected: isOpen && workspace.focusedPaneID == pane.id,
-            number: store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? $0 + 1 : nil },
+            number: number(of: pane),
+            hasNumbers: workspace.panes.first.flatMap(number) != nil,
             isRail: isRail,
             select: { store.focus(pane) }
         )
@@ -94,26 +100,28 @@ private struct WorkspaceSection: View {
     private var header: some View {
         HoverRow(isSelected: isOpen && (isFolded || workspace.panes.isEmpty), action: click) {
             if isRail {
-                VStack(spacing: 2) {
-                    Text(workspace.initials)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(isOpen ? Color.brandText : .brandMuted)
-                    if isFolded {
+                WorkspaceIcon(workspace: workspace, size: 28, letters: 2)
+                    .modifier(Badge(isShown: isFolded) {
                         if let pane = workspace.stuckPanes.first ?? workspace.newlyFinishedPanes.first {
                             StatusGlyph(pane: pane)
                         } else {
                             count
                         }
-                    }
-                }
-                .frame(maxWidth: .infinity)
+                    })
+                    .frame(maxWidth: .infinity)
             } else {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .rotationEffect(.degrees(isFolded ? 0 : 90))
-                    .foregroundStyle(Color.brandMuted)
-                    .opacity(workspace.panes.isEmpty ? 0 : 1)
-                    .frame(width: 16, height: 16)
+                // The arrow says what a click does, so it shows only under the pointer.
+                let showsArrow = isHovered && !workspace.panes.isEmpty
+                ZStack {
+                    WorkspaceIcon(workspace: workspace, size: 20, letters: 1)
+                        .opacity(showsArrow ? 0 : 1)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .rotationEffect(.degrees(isFolded ? 0 : 90))
+                        .foregroundStyle(Color.brandMuted)
+                        .opacity(showsArrow ? 1 : 0)
+                }
+                .frame(width: 16, height: 16)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(workspace.name)
                         .font(.system(size: 12, weight: .semibold))
@@ -216,6 +224,41 @@ private struct WorkspaceSection: View {
     }
 }
 
+/// A small sign on the lower right corner, with a gap cut around it so that it stays readable on any icon.
+private struct Badge<Sign: View>: ViewModifier {
+    let isShown: Bool
+    @ViewBuilder let sign: Sign
+
+    private static var size: CGSize { CGSize(width: 16, height: 16) }
+    private static var offset: CGSize { CGSize(width: 7, height: 5) }
+
+    func body(content: Content) -> some View {
+        content
+            .mask(Gap(size: isShown ? Self.size : .zero, offset: Self.offset).fill(style: FillStyle(eoFill: true)))
+            .overlay(alignment: .bottomTrailing) {
+                if isShown { sign.frame(width: Self.size.width, height: Self.size.height).offset(Self.offset) }
+            }
+    }
+
+    /// Everything but the place of the sign and 2 points around it.
+    private nonisolated struct Gap: Shape {
+        let size: CGSize
+        let offset: CGSize
+
+        func path(in rect: CGRect) -> Path {
+            var path = Path(rect)
+            guard size != .zero else { return path }
+            let sign = CGRect(
+                x: rect.maxX - size.width + offset.width, y: rect.maxY - size.height + offset.height,
+                width: size.width, height: size.height
+            ).insetBy(dx: -2, dy: -2)
+            // Only the part on the icon: what lies outside would be filled.
+            path.addPath(Path(roundedRect: sign, cornerRadius: 10).intersection(path))
+            return path
+        }
+    }
+}
+
 /// One outline around the terminals that share a tab, as they share the window.
 private struct SplitFrame: ViewModifier {
     let count: Int
@@ -238,15 +281,18 @@ private struct PaneRow: View {
     let pane: Pane
     let isSelected: Bool
     let number: Int?
+    /// Whether any terminal of the workspace has a number.
+    let hasNumbers: Bool
     let isRail: Bool
     let select: () -> Void
 
     var body: some View {
         HoverRow(isSelected: isSelected, action: select) {
             if isRail {
-                VStack(spacing: 2) {
+                HStack(spacing: 4) {
                     StatusGlyph(pane: pane)
-                    if let number { shortcut("\(number)") }
+                    // The terminals after the ninth have none, but their symbols stay below the others.
+                    if hasNumbers { shortcut(number.map(String.init) ?? "").frame(width: 7) }
                 }
                 .frame(maxWidth: .infinity)
             } else {
@@ -268,7 +314,7 @@ private struct PaneRow: View {
     private func shortcut(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11).monospacedDigit())
-            .foregroundStyle(Color.brandMuted)
+            .foregroundStyle(isRail && pane.isStuck ? Color.brandCoral : .brandMuted)
             .fixedSize()
     }
 
@@ -301,13 +347,6 @@ extension Workspace {
         if stuck > 0 { return stuck == 1 ? "1 needs you" : "\(stuck) need you" }
         let finished = newlyFinishedPanes.count
         return finished > 0 ? "\(finished) finished" : nil
-    }
-}
-
-private extension Workspace {
-    /// "Client work" becomes "CW", "Workspace 2" becomes "W2".
-    var initials: String {
-        name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 }
 

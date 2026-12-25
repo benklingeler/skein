@@ -84,6 +84,9 @@ struct SitePictureTests {
             try FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
             try Data("ref: refs/heads/\(branch)\n".utf8).write(to: git.appending(path: "HEAD"))
         }
+        for (project, icon) in icons {
+            try Data(icon.utf8).write(to: home.appending(path: "code/\(project)/favicon.svg"))
+        }
         try Data(claudeText.utf8).write(to: home.appending(path: "claude.txt"))
         try Data(serverText.utf8).write(to: home.appending(path: "server.txt"))
         try Data(serverProgram.utf8).write(to: home.appending(path: "vite"))
@@ -99,6 +102,20 @@ struct SitePictureTests {
         """.utf8).write(to: home.appending(path: ".zshrc"))
         return home
     }
+
+    /// A shopping bag and a receipt. The third project has no icon, so its workspace shows a letter.
+    private static let icons = [
+        "storefront": """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1E7B5B"/>
+        <path d="M8 12h16l-1.200 13H9.200z" fill="#fff"/>
+        <path d="M12 14v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#fff" stroke-width="2.200"/></svg>
+        """,
+        "billing-api": """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#4B4FC4"/>
+        <path d="M9 7h14v18l-3.500-2.500L16 25l-3.500-2.500L9 25z" fill="#fff"/>
+        <path d="M12.500 12h7M12.500 16.500h7" stroke="#4B4FC4" stroke-width="2.200"/></svg>
+        """,
+    ]
 
     /// Restores one session from a file, so that it shows as paused.
     private static func makeStore(home: URL) async throws -> WorkspaceStore {

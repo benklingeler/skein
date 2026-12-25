@@ -18,7 +18,7 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 - **Notifications that lead back.** They show the command an agent wants to run, its question or the first line of its answer. A click opens that terminal, and Shift+Cmd+U goes from one to the next.
 - **What runs in there.** Rest the pointer on a terminal for its CPU share, memory, programs, open ports and Git branch.
 - **Sessions survive a restart.** Tabs, splits, folders and agent sessions come back. A session continues when you open its tab.
-- **Workspaces, tabs and splits** that adapt to the width of the window, down to a narrow rail.
+- **Workspaces with the icon of their project**, with tabs and splits that adapt to the width of the window, down to a narrow rail.
 
 ## Install
 

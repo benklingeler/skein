@@ -2,7 +2,7 @@
 
 <img src="docs/icon.png" width="96" alt="The Skein icon">
 
-**Name:** Skein, a flock flying in a V: many sessions, one direction. The storage keeps the first name (bundle ID `dev.local.terminal-prototype`, data folder, Swift module), so saved workspaces carry over.
+**Name:** Skein, a flock flying in a V: many sessions, one direction. The bundle ID and the data folder are `dev.synode.skein`. Only the Swift module keeps the first name, `TerminalPrototype`.
 
 **Mark:** Slipstream, lines of terminal output lifted by a wing you do not see. The middle line is coral: the session that needs you. Lines swell and thin with the space between them and never touch. The mark is the app icon and never appears in the window, where it would read as one more status symbol.
 
@@ -33,6 +33,8 @@ The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. 
 
 **Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port and the arrow and plus at a workspace are the system's own (SF Symbols).
 
+**Project icons** ([WorkspaceIcon.swift](Sources/TerminalPrototype/UI/WorkspaceIcon.swift)): a workspace shows the icon of its project, the only place for colors that are not ours. It is a square with round corners, 20 points in the list and 28 in the rail. A drawing without a background gets a white or black one, whichever shows it. Without an icon, the first letters of the name stand on a neutral square. In the rail, a folded workspace carries its state or its number of terminals on the lower right corner, with a gap of 2 points around it.
+
 **Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
 
 **Layout:** one flat frame with the terminals as sheets, 8 points apart. The buttons in the title bar end where the terminals end. The layout follows the window:
@@ -40,7 +42,7 @@ The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. 
 | Window | Sidebar | Splits |
 |---|---|---|
 | 820 points or wider | list, or rail if you fold it | as you made them |
-| narrower | rail with symbol and number | halves below 220 points go on top of each other |
+| narrower | rail with project icons, symbols and numbers | halves below 220 points go on top of each other |
 | too small for all halves | rail | only the focused half |
 
 **Motion:** only when something changed, and short: 0.12 to 0.25 seconds. The hand waves once when a session starts to wait. Besides the system's spinner, nothing in the window moves all the time. The website shows more, but there too every movement means something: the coral line goes to the session that needs you. Reduced motion shows the last state at once.

@@ -449,7 +449,7 @@ td { width: 58%; }
 dl > div + div { margin-top: 36px; }
 dt { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
 dd { max-width: 38rem; margin-top: 8px; color: var(--muted); }
-dd code { color: var(--ink); }
+dd code, dd kbd { color: var(--ink); }
 
 /* The lines thicken until they close, and the page turns to ink. */
 .dusk { position: relative; height: clamp(260px, 36vw, 520px); overflow: clip; }

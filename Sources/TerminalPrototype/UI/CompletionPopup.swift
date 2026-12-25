@@ -278,8 +278,8 @@ struct CompletionList: View {
         let rows = completions.prefix(50)
         let label = min(rows.map { width($0.label, font) }.max() ?? 0, 320)
         let note = min(rows.map { width($0.note, noteFont) }.max() ?? 0, 280)
-        // The space between the two has a gap on each side.
-        let space = note > 0 ? noteDistance + 2 * gap : 0
+        // The space between the two has a gap on each side, and rows keep it without a note too.
+        let space = noteDistance + 2 * gap
         return max(180, labelInset + label + space + note + rowInset + padding + 4)
     }
 
@@ -289,7 +289,6 @@ struct CompletionList: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(completions.enumerated()), id: \.element.id) { index, completion in
                         row(completion, isSelected: index == selected)
-                            .id(index)
                             .onTapGesture { accept(completion) }
                     }
                 }
@@ -297,9 +296,11 @@ struct CompletionList: View {
             }
             .scrollIndicators(completions.count > Self.maximumRows ? .automatic : .never)
             .onChange(of: selected) { _, selected in
-                if let selected { scroller.scrollTo(selected) }
+                if let selected { scroller.scrollTo(completions[selected].id) }
             }
-            .onChange(of: completions.first?.id) { scroller.scrollTo(selected ?? 0, anchor: .top) }
+            .onChange(of: completions.first?.id) {
+                if !completions.isEmpty { scroller.scrollTo(completions[selected ?? 0].id, anchor: .top) }
+            }
         }
         .frame(width: width)
         .background(Color.brandSelection, in: .rect(cornerRadius: 8))

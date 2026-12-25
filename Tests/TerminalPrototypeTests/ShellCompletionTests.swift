@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import TerminalPrototype
 
@@ -96,6 +97,41 @@ struct ShellCompletionTests {
         harness.press(.tab)
         try await harness.wait { labels(harness) == ["apples", "pears"] }
         #expect(harness.pane.shell.menu.selected == 0)
+    }
+
+    /// Its rows change with every key, so none may stay behind from the entries before.
+    @Test func theMenuShowsOnlyTheNewEntries() async throws {
+        func list(_ labels: [String], before: Int) -> CompletionList {
+            CompletionList(completions: labels.map {
+                Completion(text: $0, label: $0, note: "", kind: .folder, end: "/", before: before, after: 0)
+            }, selected: nil, width: 220) { _ in }
+        }
+        func picture(of view: NSView) async throws -> Data {
+            try await Task.sleep(for: .milliseconds(200))
+            view.layoutSubtreeIfNeeded()
+            let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: picture)
+            return try #require(picture.tiffRepresentation)
+        }
+        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        func show(_ list: CompletionList) -> NSHostingView<CompletionList> {
+            let view = NSHostingView(rootView: list)
+            window.contentView = view
+            window.setContentSize(NSSize(width: 220, height: 100))
+            window.orderBack(nil)
+            return view
+        }
+
+        let new = list(["SkeinLink", "TerminalPrototype", "sk"], before: 0)
+        let expected = try await picture(of: show(new))
+        let view = show(list(["Sources"], before: 3))
+        let old = try await picture(of: view)
+        view.rootView = new
+        let changed = try await picture(of: view)
+        #expect(old != expected)
+        #expect(changed == expected)
     }
 
     @Test func theMenuStandsUnderTheWord() async throws {

@@ -60,9 +60,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func start() async {
         guard takeOverEarlierData() else { return NSApp.terminate(nil) }
+        let settings = AppSettings(defaults: .standard)
         let integration = await startIntegration()
         self.integration = integration
-        let store = WorkspaceStore(file: Self.folder.appending(path: "workspaces.json")) { pane, directory, start in
+        observe(settings) { integration?.apply(settings) }
+        let services = ShellServices(settings: settings, history: CommandHistory(
+            file: Self.folder.appending(path: "commands.jsonl"), isSaving: settings.keepsHistory
+        ))
+        observe(settings) { services.history.isSaving = settings.keepsHistory }
+        let store = WorkspaceStore(
+            file: Self.folder.appending(path: "workspaces.json"), services: services
+        ) { pane, directory, start in
             TerminalSession(directory: directory, environment: integration?.environment(for: pane, start: start) ?? [:])
         }
         self.store = store
@@ -79,6 +87,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("The sk command cannot reach the app: %@", error.localizedDescription)
         }
         if let damage = store.damage, let window = controller.window { show(damage, in: window) }
+    }
+
+    /// Applies settings now and again whenever one that it read changes.
+    private func observe(_ settings: AppSettings, _ apply: @escaping @MainActor @Sendable () -> Void) {
+        withObservationTracking(apply) { [weak self] in
+            Task { @MainActor in self?.observe(settings, apply) }
+        }
     }
 
     /// Without a bundle, as with "swift run", macOS has no notifications for the app.
@@ -137,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let integration = try AgentIntegration(folder: Self.folder) { [weak self] request in
                 self?.store?.open(request)
             } message: { [weak self] pane, message in
+                self?.store?.received(message, for: pane)
+            } shell: { [weak self] pane, message in
                 self?.store?.received(message, for: pane)
             } handler: { [weak self] pane, event in
                 self?.store?.received(event, for: pane)

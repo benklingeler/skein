@@ -7,6 +7,7 @@ import SkeinLink
 final class Pane: Identifiable {
     let id: UUID
     @ObservationIgnored let session: TerminalSession
+    @ObservationIgnored let shell: PaneShell
     private(set) var title = ""
     private(set) var directory: String
     private(set) var agent: AgentStatus?
@@ -36,13 +37,15 @@ final class Pane: Identifiable {
         var session: AgentSession? { claudeSession.map { AgentSession(agent: agent ?? .claude, id: $0) } }
     }
 
-    init(id: UUID, directory: String, session: TerminalSession) {
+    init(id: UUID, directory: String, session: TerminalSession, services: ShellServices = ShellServices()) {
         self.id = id
         self.directory = directory
         self.session = session
+        shell = PaneShell(services: services) { [weak session] in session?.send($0) }
     }
 
-    init(_ saved: Saved, session: TerminalSession) {
+    init(_ saved: Saved, session: TerminalSession, services: ShellServices = ShellServices()) {
+        shell = PaneShell(services: services) { [weak session] in session?.send($0) }
         id = saved.id
         directory = saved.directory
         title = saved.title

@@ -7,6 +7,7 @@ nonisolated final class HookServer: Sendable {
     typealias Handler = @MainActor @Sendable (UUID, HookEvent) -> Void
     typealias OpenHandler = @MainActor @Sendable (OpenRequest) -> Void
     typealias MessageHandler = @MainActor @Sendable (UUID, PaneMessage) -> Void
+    typealias ShellHandler = @MainActor @Sendable (UUID, ShellMessage) -> Void
 
     let token = UUID().uuidString
     private let listener: NWListener
@@ -14,14 +15,16 @@ nonisolated final class HookServer: Sendable {
     private let handler: Handler
     private let open: OpenHandler
     private let message: MessageHandler
+    private let shell: ShellHandler
     private static let maximumRequestSize = 64 * 1024 * 1024
 
     init(
         open: @escaping OpenHandler = { _ in }, message: @escaping MessageHandler = { _, _ in },
-        handler: @escaping Handler
+        shell: @escaping ShellHandler = { _, _ in }, handler: @escaping Handler
     ) throws {
         self.open = open
         self.message = message
+        self.shell = shell
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
@@ -87,6 +90,11 @@ nonisolated final class HookServer: Sendable {
         if request.path == PaneLink.messagePath {
             guard let text = try? JSONDecoder().decode(PaneMessage.self, from: request.body) else { return false }
             Task { @MainActor [message] in message(pane, text) }
+            return true
+        }
+        if request.path == ShellMessage.path {
+            guard let text = ShellMessage(request.body) else { return false }
+            Task { @MainActor [shell] in shell(pane, text) }
             return true
         }
         guard let agent = request.agent else { return false }

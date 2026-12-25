@@ -12,30 +12,38 @@ final class AgentIntegration {
         static let command = "TERMINAL_COMMAND"
         static let file = "TERMINAL_FILE"
         static let line = "TERMINAL_LINE"
+        static let shell = "TERMINAL_SHELL"
+        static let shellSettings = "TERMINAL_SHELL_SETTINGS"
     }
 
     private let server: HookServer
     private let folder: URL
     private let plugin: URL?
     private let sk: URL?
+    private let shellScript: URL?
 
     private var port: UInt16 = 0
 
     init(
-        folder: URL, plugin: URL? = bundledPlugin, sk: URL? = bundledCommand,
+        folder: URL, plugin: URL? = bundledPlugin, sk: URL? = bundledCommand, shellScript: URL? = bundledShellScript,
         open: @escaping HookServer.OpenHandler = { _ in },
-        message: @escaping HookServer.MessageHandler = { _, _ in }, handler: @escaping HookServer.Handler
+        message: @escaping HookServer.MessageHandler = { _, _ in },
+        shell: @escaping HookServer.ShellHandler = { _, _ in }, handler: @escaping HookServer.Handler
     ) throws {
         self.folder = folder
         self.plugin = plugin
         self.sk = sk
-        server = try HookServer(open: open, message: message, handler: handler)
+        self.shellScript = shellScript
+        server = try HookServer(open: open, message: message, shell: shell, handler: handler)
     }
 
+    private static var bundledPlugin: URL? { bundled("agents/claude/plugins/skein") }
+    private static var bundledShellScript: URL? { bundled("shell/skein.zsh") }
+
     /// In the app, or in the repository after "swift run" there.
-    private static var bundledPlugin: URL? {
+    private static func bundled(_ path: String) -> URL? {
         [Bundle.main.resourceURL, URL(filePath: "Bundle")]
-            .compactMap { $0?.appending(path: "agents/claude/plugins/skein") }
+            .compactMap { $0?.appending(path: path) }
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
@@ -56,6 +64,17 @@ final class AgentIntegration {
         try Data(Self.zshStartup.utf8).write(to: zshFolder.appending(path: ".zshenv"), options: .atomic)
     }
 
+    private var shellSettings: URL { zshFolder.appending(path: "settings.zsh") }
+
+    /// The open terminals read the settings again at their next prompt.
+    func apply(_ settings: AppSettings) {
+        do {
+            try Data(settings.shellScript.utf8).write(to: shellSettings, options: .atomic)
+        } catch {
+            NSLog("The settings for the shells could not be written: %@", error.localizedDescription)
+        }
+    }
+
     func stop() {
         Connection.remove(from: folder)
         server.stop()
@@ -70,6 +89,8 @@ final class AgentIntegration {
         ]
         environment[Variable.plugin] = plugin?.path
         environment[Variable.sk] = sk?.path
+        environment[Variable.shell] = shellScript?.path
+        environment[Variable.shellSettings] = shellSettings.path
         environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
         switch start {
         case let .resume(session):
@@ -129,6 +150,7 @@ final class AgentIntegration {
                     command claude "$@"
                 fi
             }
+            [[ ! -r "$\(Variable.shell)" ]] || builtin source -- "$\(Variable.shell)"
         }
         typeset -ga precmd_functions
         precmd_functions+=(_terminal_define_commands)

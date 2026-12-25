@@ -7,7 +7,7 @@ import IOSurface
 /// One pane of a real workspace store in its own off-screen window, driven with key events.
 final class PaneHarness {
     enum Key {
-        case `return`, endOfInput, escape, backspace, left, right
+        case `return`, endOfInput, escape, backspace, left, right, up, down, tab
     }
 
     struct Timeout: Error, CustomStringConvertible {
@@ -15,9 +15,10 @@ final class PaneHarness {
     }
 
     /// What the app brings for the agents, as it is in the repository.
-    nonisolated static let agents = URL(filePath: #filePath)
+    nonisolated static let agents = repository.appending(path: "Bundle/agents")
+    nonisolated static let shellScript = repository.appending(path: "Bundle/shell/skein.zsh")
+    private nonisolated static let repository = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: "Bundle/agents")
     nonisolated static let plugin = agents.appending(path: "claude/plugins/skein")
     /// The sk command that was built with the tests.
     nonisolated static let command = Bundle(for: PaneHarness.self).bundleURL.deletingLastPathComponent().appending(path: "sk")
@@ -38,7 +39,7 @@ final class PaneHarness {
     /// Pass the folder of a harness that quit to start again with what it saved.
     init(
         directory: String? = nil, start: StartCommand? = nil, restarting previous: URL? = nil,
-        size: NSSize = NSSize(width: 900, height: 600)
+        size: NSSize = NSSize(width: 900, height: 600), services: ShellServices = ShellServices()
     ) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         // "swift test" sets it when its output is not a terminal; the shells would inherit it.
@@ -51,14 +52,18 @@ final class PaneHarness {
         let relay = Relay()
         receive = { pane, event in relay.store?.received(event, for: pane) }
         let integration = try AgentIntegration(
-            folder: folder, plugin: Self.plugin, sk: Self.command,
-            message: { pane, message in relay.store?.received(message, for: pane) }, handler: receive
+            folder: folder, plugin: Self.plugin, sk: Self.command, shellScript: Self.shellScript,
+            message: { pane, message in relay.store?.received(message, for: pane) },
+            shell: { pane, message in relay.store?.received(message, for: pane) }, handler: receive
         )
         try await integration.start()
+        integration.apply(services.settings)
         try Self.keepHistory(in: folder)
         self.integration = integration
 
-        store = WorkspaceStore(file: folder.appending(path: "workspaces.json")) { pane, directory, start in
+        store = WorkspaceStore(
+            file: folder.appending(path: "workspaces.json"), services: services
+        ) { pane, directory, start in
             TerminalSession(directory: directory, environment: integration.environment(for: pane, start: start))
         }
         relay.store = store
@@ -194,6 +199,9 @@ final class PaneHarness {
         case .backspace: send("\u{7F}", plain: "\u{7F}", keyCode: 51, modifiers: modifiers)
         case .left: send("\u{F702}", plain: "\u{F702}", keyCode: 123, modifiers: arrow)
         case .right: send("\u{F703}", plain: "\u{F703}", keyCode: 124, modifiers: arrow)
+        case .up: send("\u{F700}", plain: "\u{F700}", keyCode: 126, modifiers: arrow)
+        case .down: send("\u{F701}", plain: "\u{F701}", keyCode: 125, modifiers: arrow)
+        case .tab: send("\t", plain: "\t", keyCode: 48, modifiers: modifiers)
         }
     }
 

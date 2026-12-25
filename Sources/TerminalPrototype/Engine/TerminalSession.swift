@@ -18,10 +18,17 @@ final class TerminalSession {
     var onNotification: ((String, String) -> Void)?
     var onBell: (() -> Void)?
 
-    private let terminal: TerminalView
+    /// Looks at a key before the terminal gets it, and returns whether it took it.
+    var onKey: ((NSEvent) -> Bool)? {
+        get { terminal.onKey }
+        set { terminal.onKey = newValue }
+    }
+
+    private let terminal: KeyedTerminalView
+    private var cellSize = CGSize.zero
 
     init(directory: String, environment: [String: String]) {
-        terminal = TerminalView(frame: .zero)
+        terminal = KeyedTerminalView(frame: .zero)
         view = terminal
         terminal.configuration = TerminalSurfaceOptions(
             workingDirectory: directory,
@@ -51,6 +58,27 @@ final class TerminalSession {
         terminal.paste(text: text)
     }
 
+    /// Sends characters as they are, control characters too, as if they came from the keyboard.
+    func send(_ characters: String) {
+        let escaped = characters.unicodeScalars.map { character in
+            switch character {
+            case "\\": "\\\\"
+            case _ where character.value < 32 || character.value == 127:
+                "\\x" + (character.value < 16 ? "0" : "") + String(character.value, radix: 16)
+            default: String(character)
+            }
+        }
+        _ = surface?.performBindingAction("text:" + escaped.joined())
+    }
+
+    /// The cell of the cursor in the coordinates of the view.
+    var cursorFrame: CGRect? {
+        guard let window = terminal.window, cellSize.width > 0 else { return nil }
+        let onScreen = terminal.firstRect(forCharacterRange: NSRange(), actualRange: nil)
+        let origin = terminal.convert(window.convertPoint(fromScreen: onScreen.origin), from: nil)
+        return CGRect(origin: origin, size: cellSize)
+    }
+
     func perform(_ action: Action) {
         _ = surface?.performBindingAction(action.rawValue)
     }
@@ -75,6 +103,13 @@ extension TerminalSession: TerminalSurfaceLifecycleDelegate {
 
     func terminalDidDetachSurface() {
         surface = nil
+    }
+}
+
+extension TerminalSession: TerminalSurfaceGridResizeDelegate {
+    func terminalDidResize(_ size: TerminalGridMetrics) {
+        let scale = terminal.window?.backingScaleFactor ?? 2
+        cellSize = CGSize(width: CGFloat(size.cellWidthPixels) / scale, height: CGFloat(size.cellHeightPixels) / scale)
     }
 }
 

@@ -33,8 +33,12 @@ final class WorkspaceStore {
     @ObservationIgnored private var isSaving = true
     @ObservationIgnored private var lastSaved: Data?
 
-    init(file: URL, makeSession: @escaping SessionFactory) {
+    /// What the terminals share about commands.
+    @ObservationIgnored let services: ShellServices
+
+    init(file: URL, services: ShellServices = ShellServices(), makeSession: @escaping SessionFactory) {
         self.file = file
+        self.services = services
         self.makeSession = makeSession
         let saved: Saved
         do {
@@ -201,6 +205,10 @@ final class WorkspaceStore {
         }
     }
 
+    func received(_ message: ShellMessage, for paneID: UUID) {
+        workspace(of: paneID)?.pane(paneID)?.shell.received(message)
+    }
+
     /// Whether the user has the pane in front of them.
     func isWatched(_ pane: Pane) -> Bool { isWindowActive && active.focusedPaneID == pane.id }
 
@@ -213,7 +221,9 @@ final class WorkspaceStore {
     private func newPane(in directory: String? = nil, running start: StartCommand? = nil) -> Pane {
         let id = UUID()
         let directory = directory ?? currentDirectory
-        let pane = Pane(id: id, directory: directory, session: makeSession(id, directory, start))
+        let pane = Pane(
+            id: id, directory: directory, session: makeSession(id, directory, start), services: services
+        )
         connect(pane)
         return pane
     }
@@ -234,6 +244,7 @@ final class WorkspaceStore {
             if let pane { self?.onNotification?(pane, title, text) }
         }
         session.onBell = { [weak self] in self?.onBell?() }
+        session.onKey = { [weak pane] in pane?.shell.handle($0) ?? false }
         session.onExit = { [weak self, id = pane.id] in self?.workspace(of: id)?.remove(id) }
     }
 
@@ -334,7 +345,7 @@ final class WorkspaceStore {
     private func restore(_ entry: Saved.Entry) -> Workspace {
         let panes = entry.panes.map { saved in
             let start = saved.session.map { StartCommand.resume($0) }
-            let pane = Pane(saved, session: makeSession(saved.id, saved.directory, start))
+            let pane = Pane(saved, session: makeSession(saved.id, saved.directory, start), services: services)
             connect(pane)
             return pane
         }

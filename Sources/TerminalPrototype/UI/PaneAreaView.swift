@@ -53,7 +53,7 @@ final class PaneAreaView: NSView {
             cards[id] = nil
         }
         for pane in panes where cards[pane.id] == nil && openIDs.contains(pane.id) {
-            let card = PaneCardView(session: pane.session)
+            let card = PaneCardView(pane: pane)
             cards[pane.id] = card
             addSubview(card)
         }
@@ -126,6 +126,7 @@ private final class PaneCardView: NSView {
             guard isVisible != oldValue else { return }
             isHidden = !isVisible
             session.setVisible(isVisible)
+            if !isVisible { completionMenu.close() }
         }
     }
 
@@ -135,8 +136,13 @@ private final class PaneCardView: NSView {
     private let session: TerminalSession
     private var findBar: NSView?
 
-    init(session: TerminalSession) {
-        self.session = session
+    private let completionMenu: CompletionMenu
+    private let completionPopup: CompletionPopup
+
+    init(pane: Pane) {
+        session = pane.session
+        completionMenu = pane.shell.menu
+        completionPopup = CompletionPopup(session: pane.session, menu: pane.shell.menu)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 10
@@ -184,6 +190,8 @@ private final class PaneCardView: NSView {
 
     override func layout() {
         super.layout()
+        // The word that the menu belongs to moves with the size.
+        if session.view.frame != bounds { completionMenu.close() }
         session.view.frame = bounds
         let width = min(Self.findBarWidth, bounds.width - 2 * Self.findBarMargin)
         findBar?.frame = CGRect(

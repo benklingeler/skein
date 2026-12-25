@@ -20,7 +20,7 @@ mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" build
 cp .build/release/TerminalPrototype .build/release/sk "$stage/Contents/MacOS/"
 cp Bundle/Info.plist "$stage/Contents/Info.plist"
 if [ "$name" = SkeinTest ]; then
-    plutil -replace CFBundleIdentifier -string dev.local.terminal-prototype.test "$stage/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string dev.synode.skein.test "$stage/Contents/Info.plist"
     plutil -replace CFBundleName -string "$name" "$stage/Contents/Info.plist"
     plutil -replace CFBundleDisplayName -string "$name" "$stage/Contents/Info.plist"
 fi

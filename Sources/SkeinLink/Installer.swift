@@ -28,14 +28,13 @@ public struct Installer {
         }
         var failed = 0
         attempt("sk", &failed) {
-            try link(commandFile, to: AppLink.command(in: folder), ours: "/Contents/MacOS/sk")
+            try linkCommand()
             return isOnPath(commandFile.deletingLastPathComponent())
                 ? tilde(commandFile) : "\(tilde(commandFile)), but that folder is not in your PATH"
         }
         if named != [.claude] {
             attempt("Skill", &failed) {
-                let skill = AppLink.integrations(in: folder).appending(path: "claude/plugins/skein/skills/skein")
-                try link(skillFile, to: skill, ours: "/skills/skein")
+                try linkSkill()
                 return tilde(skillFile)
             }
         }
@@ -64,8 +63,10 @@ public struct Installer {
     }
 
     /// Codex and Copilot have copies of the hooks. This brings those that are installed up to date with the app;
-    /// the other agents read everything from the app.
+    /// the other agents read everything from the app. Links to the folder of an earlier version lead to the new one.
     public func refresh() throws {
+        if isOurs(commandFile, "/Contents/MacOS/sk") { try linkCommand() }
+        if isOurs(skillFile, "/skills/skein") { try linkSkill() }
         if try codexHooks().hasOurs { try installCodexHooks() }
         if FileManager.default.fileExists(atPath: copilotHooks.path) { try installCopilotHooks() }
     }
@@ -207,6 +208,15 @@ public struct Installer {
     /// Read by Gemini, Codex, Copilot, Cursor and opencode. Claude Code gets the skill with its plugin.
     private var skillFile: URL { home.appending(path: ".agents/skills/skein") }
 
+    private func linkCommand() throws {
+        try link(commandFile, to: AppLink.command(in: folder), ours: "/Contents/MacOS/sk")
+    }
+
+    private func linkSkill() throws {
+        let skill = AppLink.integrations(in: folder).appending(path: "claude/plugins/skein/skills/skein")
+        try link(skillFile, to: skill, ours: "/skills/skein")
+    }
+
     private func link(_ file: URL, to target: URL, ours: String) throws {
         guard try !exists(file) || isOurs(file, ours) else {
             throw Command.Failure(description: "\(tilde(file)) exists and is something else")
@@ -225,8 +235,9 @@ public struct Installer {
     private func isOurs(_ file: URL, _ ending: String) -> Bool {
         guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: file.withoutTrailingSlash)
         else { return false }
-        return target.hasSuffix(ending)
-            && (target.contains("/Skein.app/") || target.hasPrefix(AppLink.file(in: folder).withoutTrailingSlash + "/"))
+        let folders = [folder, EarlierData.folder(beside: folder)]
+        return target.hasSuffix(ending) && (target.contains("/Skein.app/")
+            || folders.contains { target.hasPrefix(AppLink.file(in: $0).withoutTrailingSlash + "/") })
     }
 
     private func exists(_ file: URL) throws -> Bool {

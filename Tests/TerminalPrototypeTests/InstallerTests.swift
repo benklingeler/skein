@@ -180,6 +180,42 @@ nonisolated struct InstallerTests {
         #expect(target(of: ".local/bin/sk") == "\(support.path)/app/Contents/MacOS/sk")
     }
 
+    /// The app moves its data and then refreshes, both at the start.
+    @Test func dataOfTheEarlierIDMovesAndEverythingFollows() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = folder.appending(path: EarlierData.bundleIdentifier)
+        try addAll()
+        try Installer(app: app, folder: old, environment: ["HOME": home.path, "PATH": "\(folder.path)/bin"]).install(for: [])
+        try Data("saved".utf8).write(to: old.appending(path: "workspaces.json"))
+        // What "sk install" of the new version leaves behind.
+        try AppLink.point(to: app, in: support)
+
+        #expect(EarlierData.exists(beside: support))
+        try EarlierData.move(to: support)
+        #expect(!EarlierData.exists(beside: support))
+        try AppLink.point(to: app, in: support)
+        try installer().refresh()
+        #expect(try String(contentsOf: support.appending(path: "workspaces.json"), encoding: .utf8) == "saved")
+        #expect(target(of: ".local/bin/sk") == "\(support.path)/app/Contents/MacOS/sk")
+        #expect(target(of: ".agents/skills/skein")?.hasPrefix("\(support.path)/app/") == true)
+        let plugin = "app/Contents/Resources/agents/claude/plugins/skein/skills/skein/SKILL.md"
+        #expect(FileManager.default.fileExists(atPath: old.appending(path: plugin).path))
+        // A second start finds nothing to do.
+        try EarlierData.move(to: support)
+        #expect(FileManager.default.fileExists(atPath: support.appending(path: "workspaces.json").path))
+    }
+
+    @Test func earlierSettingsDoNotReplaceNewOnes() throws {
+        let (old, new) = ("skein-old-\(UUID().uuidString)", "skein-new-\(UUID().uuidString)")
+        let defaults = try #require(UserDefaults(suiteName: new))
+        defer { [old, new].forEach { defaults.removePersistentDomain(forName: $0) } }
+        defaults.setPersistentDomain(["a": 1, "b": 1], forName: old)
+        defaults.set(2, forKey: "b")
+        EarlierData.copySettings(to: defaults, from: old)
+        #expect(defaults.integer(forKey: "a") == 1)
+        #expect(defaults.integer(forKey: "b") == 2)
+    }
+
     @Test func uninstallingLeavesNothing() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try addAll()

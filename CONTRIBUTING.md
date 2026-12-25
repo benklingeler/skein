@@ -10,7 +10,7 @@ scripts/bundle.sh
 
 This builds `build/Skein.app`. `scripts/bundle.sh test` builds `build/SkeinTest.app`, which runs beside Skein with data of its own, to try a change. Start it from there: macOS refuses notifications to an app in the temporary folder.
 
-The Swift module and the bundle ID still have the first name of the app, `TerminalPrototype`. `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar.
+The Swift module still has the first name of the app, `TerminalPrototype`. `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar.
 
 ## Test
 

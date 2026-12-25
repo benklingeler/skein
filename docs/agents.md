@@ -15,7 +15,7 @@ It also links a skill into `~/.agents/skills`, which tells agents when to use `s
 
 `sk uninstall` takes everything out again, or only the agents that you name.
 
-Everything is part of the app and is read from there, through the link `~/Library/Application Support/dev.local.terminal-prototype/app`. Skein sets that link at each start, so a new version brings its hooks and skill along, also when you move the app. Codex and Copilot need copies of the hooks, which Skein renews at its start. When the hooks of Codex change, allow them again. Outside Skein the hooks do nothing.
+Everything is part of the app and is read from there, through the link `~/Library/Application Support/dev.synode.skein/app`. Skein sets that link at each start, so a new version brings its hooks and skill along, also when you move the app. Codex and Copilot need copies of the hooks, which Skein renews at its start. When the hooks of Codex change, allow them again. Outside Skein the hooks do nothing.
 
 ## How the status works
 
@@ -37,6 +37,6 @@ Hooks are silent between your approval of a tool and the end of that tool. In th
 
 ## Files
 
-The app writes its zsh startup file and the saved workspaces to `~/Library/Application Support/dev.local.terminal-prototype/`.
+The app writes its zsh startup file and the saved workspaces to `~/Library/Application Support/dev.synode.skein/`. The first builds used `dev.local.terminal-prototype` instead. Skein moves that folder at its first start and leaves a link in its place.
 
 `sk` uses the same local server as the hooks. The app leaves its port and token in `connection.json` in that folder, readable only for you, and removes the file when it quits.

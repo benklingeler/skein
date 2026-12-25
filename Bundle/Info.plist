@@ -11,7 +11,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.local.terminal-prototype</string>
+	<string>dev.synode.skein</string>
 	<key>CFBundleName</key>
 	<string>Skein</string>
 	<key>CFBundlePackageType</key>

@@ -32,9 +32,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static let folder = URL.applicationSupportDirectory
-        .appending(path: Bundle.main.bundleIdentifier ?? "dev.local.terminal-prototype")
+        .appending(path: Bundle.main.bundleIdentifier ?? Connection.bundleIdentifier)
+
+    /// False if the app cannot start now, because one with the earlier ID still uses the workspaces.
+    private func takeOverEarlierData() -> Bool {
+        guard Bundle.main.bundleIdentifier == Connection.bundleIdentifier, EarlierData.exists() else { return true }
+        let alert = NSAlert()
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: EarlierData.bundleIdentifier).isEmpty else {
+            alert.messageText = "An earlier version of Skein is still running"
+            alert.informativeText = "Quit it, then open this one again. It takes over your workspaces."
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+            return false
+        }
+        do {
+            try EarlierData.move()
+            EarlierData.copySettings()
+            return true
+        } catch {
+            alert.messageText = "Your workspaces could not be taken over from the earlier version"
+            alert.informativeText = error.localizedDescription
+            alert.addButton(withTitle: "Quit")
+            alert.runModal()
+            return false
+        }
+    }
 
     private func start() async {
+        guard takeOverEarlierData() else { return NSApp.terminate(nil) }
         let integration = await startIntegration()
         self.integration = integration
         let store = WorkspaceStore(file: Self.folder.appending(path: "workspaces.json")) { pane, directory, start in

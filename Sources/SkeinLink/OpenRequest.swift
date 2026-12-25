@@ -26,7 +26,7 @@ public struct OpenRequest: Codable, Equatable, Sendable {
 /// Where the running app listens. The app writes this file when it is ready and removes it when it quits.
 /// Only the user can read it, because the token lets a program open tabs.
 public struct Connection: Codable, Sendable {
-    public static let bundleIdentifier = "dev.local.terminal-prototype"
+    public static let bundleIdentifier = "dev.synode.skein"
     public static let tokenHeader = "x-terminal-token"
     public static let path = "/open"
 

@@ -1,40 +1,43 @@
 import Foundation
+import SkeinLink
 
 /// What closing panes or quitting would stop.
 struct RunningWork: Equatable {
-    let busyAgents: Int
+    /// One for each busy session.
+    let busyAgents: [Agent]
     let programs: [String]
 
-    init(busyAgents: Int, programs: [String]) {
+    init(busyAgents: [Agent], programs: [String]) {
         self.busyAgents = busyAgents
         self.programs = programs
     }
 
     init(in panes: [Pane], table: ProcessTable = .current()) {
-        busyAgents = panes.count { $0.agent?.isBusy == true }
+        busyAgents = panes.filter { $0.agent?.isBusy == true }.map(\.agentKind)
         var seen: Set<String> = []
         programs = panes.flatMap { pane -> [String] in
             guard let device = pane.session.device, let terminal = ProcessTable.terminal(at: device) else { return [] }
-            // In a pane with a Claude session the foreground job is Claude, which counts as busy agent.
+            // In a pane with an agent session the foreground job is the agent, which counts as busy agent.
             return table.runningPrograms(in: terminal, includingForeground: pane.agent == nil)
         }
         .filter { seen.insert($0).inserted }
     }
 
-    var isEmpty: Bool { busyAgents == 0 && programs.isEmpty }
+    var isEmpty: Bool { busyAgents.isEmpty && programs.isEmpty }
 
     var closeText: String {
         text(
-            agents: busyAgents == 0 ? nil : "Claude is still working in it and will be stopped.",
+            agents: busyAgents.first.map { "\($0.name) is still working in it and will be stopped." },
             place: " in it"
         )
     }
 
     var quitText: String {
-        let agents: String? = switch busyAgents {
+        let name = Set(busyAgents).count == 1 ? busyAgents[0].name : "agent"
+        let agents: String? = switch busyAgents.count {
         case 0: nil
-        case 1: "1 Claude session is still working. You can continue it after the next start."
-        default: "\(busyAgents) Claude sessions are still working. You can continue them after the next start."
+        case 1: "1 \(name) session is still working. You can continue it after the next start."
+        default: "\(busyAgents.count) \(name) sessions are still working. You can continue them after the next start."
         }
         return text(agents: agents, place: "")
     }

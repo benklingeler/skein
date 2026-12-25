@@ -4,7 +4,7 @@ import Testing
 @testable import TerminalPrototype
 
 struct AgentIntegrationTests {
-    private func temporaryFolder() throws -> URL {
+    private nonisolated func temporaryFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
@@ -16,7 +16,12 @@ struct AgentIntegrationTests {
         #expect(HookRequest.parse(Data("POST /hook HTT".utf8)) == .incomplete)
         #expect(HookRequest.parse(Data((head + "ab").utf8)) == .incomplete)
         #expect(HookRequest.parse(Data((head + "abcd").utf8))
-            == .complete(HookRequest(path: "/hook", pane: pane, token: "t", body: Data("abcd".utf8))))
+            == .complete(HookRequest(path: "/hook", pane: pane, token: "t", agent: .claude, body: Data("abcd".utf8))))
+        for (name, agent) in [("gemini", Agent.gemini), ("later", nil)] {
+            let request = "POST /hook HTTP/1.1\r\nX-Terminal-Agent: \(name)\r\nContent-Length: 0\r\n\r\n"
+            #expect(HookRequest.parse(Data(request.utf8))
+                == .complete(HookRequest(path: "/hook", pane: nil, token: nil, agent: agent, body: Data())))
+        }
         #expect(HookRequest.parse(Data("GET / HTTP/1.1\r\n\r\n".utf8)) == .invalid)
         #expect(HookRequest.parse(Data("POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n".utf8)) == .invalid)
     }
@@ -105,6 +110,8 @@ struct AgentIntegrationTests {
 
         let payload = #"{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"Done"}"#
         #expect(try await run(hook, environment: environment, input: payload) == (0, ""))
+        let gemini = #"{"hook_event_name":"AfterAgent","session_id":"g","prompt_response":"Ready"}"#
+        #expect(try await run("\(sk) hook gemini", environment: environment, input: gemini) == (0, ""))
         #expect(try await run("\(sk) status 'Deploying,  2 of 3'", environment: environment) == (0, ""))
         #expect(try await run("\(sk) status --clear", environment: environment) == (0, ""))
         #expect(try await run("\(sk) notify It is live", environment: environment) == (0, ""))
@@ -113,8 +120,9 @@ struct AgentIntegrationTests {
 
         var received: [(UUID, HookEvent)] = []
         for await event in events { received.append(event) }
-        #expect(received.map(\.0) == [pane])
-        #expect(received.map(\.1.lastAnswer) == ["Done"])
+        #expect(received.map(\.0) == [pane, pane])
+        #expect(received.map(\.1.lastAnswer) == ["Done", "Ready"])
+        #expect(received.map(\.1.agent) == [.claude, .gemini])
         var told: [(UUID, PaneMessage)] = []
         for await message in messages { told.append(message) }
         #expect(told.allSatisfy { $0.0 == pane })
@@ -148,25 +156,35 @@ struct AgentIntegrationTests {
         #expect(try input("[1]")?.summary == nil)
     }
 
-    /// Runs a real interactive zsh with a stand-in `claude` that prints its arguments.
+    /// Runs a real interactive zsh with stand-ins for the agents that print their arguments.
     @Test(arguments: [
         ("claude --model haiku", "--plugin-dir PLUGIN --model haiku"),
         ("claude --settings mine.json", "--plugin-dir PLUGIN --settings mine.json"),
-    ])
-    func zshPassesThePluginToClaude(command: String, expected: String) throws {
+        ("codex resume 1", "--no-daemon resume 1"),
+        ("codex --remote box", "--remote box"),
+        ("CODEX_HOME=/nowhere codex", ""),
+        ("whence sk", nil),
+    ] as [(String, String?)])
+    nonisolated func zshPreparesTheAgents(command: String, expected: String?) throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let home = folder.appending(path: "home")
         let bin = folder.appending(path: "bin")
         let startup = folder.appending(path: "zsh")
-        for directory in [home, bin, startup] {
+        for directory in [home.appending(path: ".codex"), bin, startup] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         try Data(AgentIntegration.zshStartup.utf8).write(to: startup.appending(path: ".zshenv"))
         try Data("USER_FILE=loaded\n".utf8).write(to: home.appending(path: ".zshrc"))
-        let claude = bin.appending(path: "claude")
-        try Data("#!/bin/sh\necho \"args: $*\"\n".utf8).write(to: claude)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
+        try FileManager.default.copyItem(
+            at: PaneHarness.agents.appending(path: "codex/hooks.json"), to: home.appending(path: ".codex/hooks.json")
+        )
+        for name in ["claude", "codex"] {
+            let program = bin.appending(path: name)
+            let script = "#!/bin/sh\n[ \"$1\" = --help ] && echo '  --no-daemon' && exit\necho \"args: $*;\"\n"
+            try Data(script.utf8).write(to: program)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        }
 
         let process = Process()
         process.executableURL = URL(filePath: "/bin/zsh")
@@ -176,6 +194,7 @@ struct AgentIntegrationTests {
             "PATH": "\(bin.path):/usr/bin:/bin",
             "ZDOTDIR": startup.path,
             "TERMINAL_CLAUDE_PLUGIN": PaneHarness.plugin.path,
+            "TERMINAL_SK": PaneHarness.command.path,
         ]
         let input = Pipe(), output = Pipe()
         process.standardInput = input
@@ -187,7 +206,8 @@ struct AgentIntegrationTests {
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
 
-        #expect(text.contains("args: " + expected.replacingOccurrences(of: "PLUGIN", with: PaneHarness.plugin.path)))
+        let printed = expected.map { "args: \($0);".replacingOccurrences(of: "PLUGIN", with: PaneHarness.plugin.path) }
+        #expect(text.contains(printed ?? PaneHarness.command.path))
         #expect(text.contains("user file: loaded"))
     }
 }

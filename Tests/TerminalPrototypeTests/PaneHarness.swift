@@ -14,17 +14,17 @@ final class PaneHarness {
         let description: String
     }
 
-    /// The marketplace with the Claude Code plugin, as it is in the repository.
-    static let marketplace = URL(filePath: #filePath)
+    /// What the app brings for the agents, as it is in the repository.
+    nonisolated static let agents = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: "Bundle/claude")
-    static let plugin = marketplace.appending(path: "plugins/skein")
+        .appending(path: "Bundle/agents")
+    nonisolated static let plugin = agents.appending(path: "claude/plugins/skein")
     /// The sk command that was built with the tests.
-    static let command = Bundle(for: PaneHarness.self).bundleURL.deletingLastPathComponent().appending(path: "sk")
+    nonisolated static let command = Bundle(for: PaneHarness.self).bundleURL.deletingLastPathComponent().appending(path: "sk")
 
     let folder: URL
     let pane: Pane
-    /// Every phase of the Claude session so far, nil when there is none.
+    /// Every phase of the agent session so far, nil when there is none.
     private(set) var phases: [AgentStatus.Phase?] = [nil]
     /// Every distinct title the programs in the pane set, as sent.
     private(set) var titles: [String] = []

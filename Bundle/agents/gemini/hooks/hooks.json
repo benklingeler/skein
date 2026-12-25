@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }],
+    "BeforeAgent": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }],
+    "BeforeTool": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }],
+    "Notification": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }],
+    "AfterTool": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }],
+    "AfterAgent": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }],
+    "SessionEnd": [{ "hooks": [{ "name": "skein", "type": "command", "command": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook gemini || true", "timeout": 2000 }] }]
+  }
+}

@@ -29,7 +29,10 @@ struct TerminalCard: View {
             }
         } details: {
             if pane.session.device == nil {
-                CardNote(text: pane.isPaused ? "Paused. Claude continues when you open it." : "Starts when you open it.")
+                CardNote(
+                    text: pane.isPaused
+                        ? "Paused. \(pane.agentKind.name) continues when you open it." : "Starts when you open it."
+                )
             } else {
                 Figures(cpu: usage?.cpu, memory: usage?.memory, started: usage?.started)
                 if let usage, usage.programs.count > 1 { programs(usage) }

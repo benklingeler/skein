@@ -1,6 +1,7 @@
 import Foundation
+import SkeinLink
 
-/// The fields of a Claude Code hook payload that the status needs.
+/// The fields of a Claude Code hook payload that the status needs. Those of other agents are translated to it.
 nonisolated struct HookEvent: Decodable, Equatable, Sendable {
     enum Name: String, CaseIterable, Sendable {
         case sessionStart = "SessionStart"
@@ -31,6 +32,11 @@ nonisolated struct HookEvent: Decodable, Equatable, Sendable {
     var backgroundTasks: [BackgroundTask]?
     var taskID: String?
     var taskSubject: String?
+    var agent = Agent.claude
+    /// Only from an agent whose window title does not say what the session is about.
+    var prompt: String?
+    /// What the agent says it does now.
+    var topic: String?
 
     enum CodingKeys: String, CodingKey {
         case name = "hook_event_name"
@@ -76,8 +82,13 @@ nonisolated struct HookEvent: Decodable, Equatable, Sendable {
             let question: String
         }
 
-        init(command: String? = nil, question: String? = nil, taskID: String? = nil, status: String? = nil) {
+        init(
+            command: String? = nil, filePath: String? = nil, url: String? = nil, question: String? = nil,
+            taskID: String? = nil, status: String? = nil
+        ) {
             self.command = command
+            self.filePath = filePath
+            self.url = url
             self.question = question
             self.taskID = taskID
             self.status = status

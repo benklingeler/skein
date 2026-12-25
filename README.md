@@ -2,7 +2,7 @@
 
 # Skein
 
-A native Mac terminal with workspaces that shows in its sidebar what Claude Code is doing in every pane: working, waiting for you, finished or failed. Ghostty's engine draws the terminals.
+A native Mac terminal with workspaces that shows in its sidebar what Claude Code, Gemini CLI and other coding agents are doing in every pane: working, waiting for you, finished or failed. Ghostty's engine draws the terminals.
 
 You need macOS 15 or later and Xcode.
 
@@ -16,7 +16,11 @@ open build/Skein.app
 
 ## Open from other terminals
 
-`scripts/install-sk.sh` links the `sk` command into `~/.local/bin`. It starts Skein if needed and brings it to the front.
+```bash
+build/Skein.app/Contents/MacOS/sk install
+```
+
+This links the `sk` command into `~/.local/bin` and connects your [coding agents](#agents). `sk` starts Skein if needed and brings it to the front.
 
 | Command | Action |
 | --- | --- |
@@ -28,15 +32,34 @@ open build/Skein.app
 
 Tabs open in the current workspace.
 
-Two more commands work only inside a Skein terminal, for your scripts and for Claude:
+Two more commands work only inside a Skein terminal, for your scripts and for agents:
 
 | Command | Action |
 | --- | --- |
-| `sk status <text>` | Show what runs here in the sidebar, until the command or Claude's turn ends |
+| `sk status <text>` | Show what runs here in the sidebar, until the command or the agent's turn ends |
 | `sk status --clear` | Remove that text |
 | `sk notify <text>` | Send a notification that leads to this terminal |
 
-A folder with such a name opens with `sk ./status`.
+A folder with the name of a command opens with `sk ./status`.
+
+## Agents
+
+```bash
+sk install
+```
+
+This connects every agent below that it finds on your Mac. `sk install gemini` connects only that one, and `sk uninstall` takes everything out again, or only what you name.
+
+| Agent | What it changes | Tested with |
+| --- | --- | --- |
+| Claude Code | Adds the plugin `skein` to your settings. In a Skein pane it works without this. | 2.1.358 |
+| Gemini CLI | Links the extension `skein` | 0.46.0 |
+| Codex | Adds hooks to `~/.codex/hooks.json`. Open `/hooks` in Codex once to allow them. | Not yet, written after the source of 0.180.0 |
+| Copilot CLI | Adds `~/.copilot/hooks/skein.json` | Not yet, written after the documentation of 1.0.129 |
+
+It also links a skill into `~/.agents/skills`, which tells agents when to use `sk status` and `sk notify`. Cursor and opencode read that folder too, but Skein does not show their state.
+
+Everything is part of the app and is read from there, through the link `~/Library/Application Support/dev.local.terminal-prototype/app`. Skein sets that link at each start, so a new version brings its hooks and skill along, also when you move the app. Codex and Copilot need copies of the hooks, which Skein renews at its start. When the hooks of Codex change, allow them again. Outside Skein the hooks do nothing.
 
 ## Keys
 
@@ -85,30 +108,29 @@ Cmd+click a path in a terminal to open the file in a new tab, at the line if the
 
 ## After a restart
 
-Tabs, splits, folders and Claude sessions come back. A Claude session shows as "Paused" and continues with `claude --resume` when you open its tab, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs and the scrollback are not restored.
+Tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs and the scrollback are not restored.
 
 If the file with the saved workspaces cannot be read, Skein says so, keeps it under a new name and starts with new workspaces.
 
-## How the Claude status works
+## How the status works
 
-Skein brings a Claude Code plugin, in `Bundle/claude`. Each pane starts zsh with a `claude` function that adds `--plugin-dir` with this plugin, so there is nothing to install and `~/.claude/settings.json` is not changed. The plugin holds:
+`Bundle/agents` holds what Skein brings for each agent: hooks that call `sk hook`, which reports to the app on `127.0.0.1` with a token per app start. They run next to your own hooks. The app puts the events of every agent in the words of Claude Code, in `AgentEvents.swift`.
 
-- Hooks that report to the app on `127.0.0.1` with a token per app start. They run next to your own hooks.
-- The skill `/skein:tab`, which tells Claude when to use `sk status` and `sk notify`. Claude Code may ask once before the first use.
+Each pane starts zsh with a `claude` function that adds `--plugin-dir` with the plugin, so Claude Code needs no install there. The plugin also holds the skill, as `/skein:skein`. Claude Code may ask once before the first use.
 
 While Claude works, the sidebar shows its own `sk status` text, else its task list as "2/5 Fix the login", else "Working". A turn that ends while background agents still run shows as "Waiting for 2 agents", not as finished. A `claude` that Claude itself starts in the same terminal does not change the status.
 
-The function covers `claude` typed in zsh, not calls by full path, from scripts or from other shells. To cover those too, install the plugin for all your sessions:
+The function covers `claude` typed in zsh, not calls by full path, from scripts or from other shells. `sk install` covers those too. In a sandboxed Claude session the hooks still work, but `sk` needs `sandbox.network.allowLocalBinding` in the Claude Code settings.
 
-```bash
-scripts/install-claude-plugin.sh
-```
+The other agents differ in some points:
 
-This changes your Claude Code settings. `--remove` takes the plugin out again. Outside Skein the hooks do nothing. In a sandboxed Claude session the hooks still work, but `sk` needs `sandbox.network.allowLocalBinding` in the Claude Code settings.
+- Gemini has no window title of its own for a session, so the first line of your first prompt names the tab. While it works, the sidebar shows the topic that it reports.
+- Codex keeps a server in the background with the environment of the terminal that started it, which would mix up the tabs. Once its hooks are installed, a `codex` function in the panes adds `--no-daemon`. The sandbox of Codex blocks `sk status` and `sk notify`, but not the hooks.
+- Copilot does not name the tool that waits for your approval, so the sidebar shows "Needs your input". It reports nothing when you interrupt it, so the tab shows "Working" until the next turn ends.
 
 The app writes its zsh startup file and the saved workspaces to `~/Library/Application Support/dev.local.terminal-prototype/`.
 
-Hooks are silent between your approval of a tool and the end of that tool. In that gap the spinner in Claude's window title switches the status back to working.
+Hooks are silent between your approval of a tool and the end of that tool. In that gap the spinner in the window title of Claude, Gemini and Codex switches the status back to working.
 
 `sk` uses the same local server. The app leaves its port and token in `connection.json` in the folder above, readable only for you, and removes the file when it quits.
 
@@ -118,7 +140,7 @@ Hooks are silent between your approval of a tool and the end of that tool. In th
 scripts/test.sh
 ```
 
-Three suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `WindowPictureTests` saves pictures of every sidebar state, `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
+Four suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
 
 `scripts/bundle.sh test` builds `build/SkeinTest.app`, which runs beside Skein with data of its own. Start it from there: macOS refuses notifications to an app in the temporary folder.
 

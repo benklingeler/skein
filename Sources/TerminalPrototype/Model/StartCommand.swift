@@ -1,10 +1,17 @@
 import AppKit
+import SkeinLink
 import UniformTypeIdentifiers
 
 /// What a new terminal runs once its shell is ready.
 enum StartCommand: Equatable {
-    case resume(session: UUID)
+    case resume(AgentSession)
     case edit(FileReference)
+}
+
+/// A session that its agent can continue.
+struct AgentSession: Equatable {
+    let agent: Agent
+    let id: UUID
 }
 
 /// An existing file and the line to show.

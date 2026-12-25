@@ -1,7 +1,8 @@
 import Foundation
 import Observation
+import SkeinLink
 
-/// One terminal in a workspace and the Claude Code session that may run in it.
+/// One terminal in a workspace and the agent session that may run in it.
 @Observable
 final class Pane: Identifiable {
     let id: UUID
@@ -12,17 +13,27 @@ final class Pane: Identifiable {
     private(set) var tasks = TaskList()
     /// What a program says it is doing, with "sk status".
     private(set) var note: String?
+    /// Whose session the status is about.
+    private(set) var agentKind = Agent.claude
     /// The session that the status is about.
-    @ObservationIgnored private var agentSession: String?
-    /// The Claude session to continue after a restart. A session without a prompt cannot be continued.
-    private(set) var claudeSession: UUID?
+    @ObservationIgnored private var statusSession: String?
+    /// The session to continue after a restart. A session without a prompt cannot be continued.
+    private(set) var resumable: AgentSession?
     private var hasStarted = false
+    /// The shell sets titles of its own before a restored session runs again.
+    @ObservationIgnored private var keepsTitle = false
+    @ObservationIgnored private var titleShowsSpinner = false
 
     struct Saved: Codable {
         let id: UUID
         let directory: String
         let title: String
+        /// The session of any agent. The name is from the time when Claude was the only one.
         let claudeSession: UUID?
+        /// Nil for Claude.
+        var agent: Agent?
+
+        var session: AgentSession? { claudeSession.map { AgentSession(agent: agent ?? .claude, id: $0) } }
     }
 
     init(id: UUID, directory: String, session: TerminalSession) {
@@ -35,16 +46,21 @@ final class Pane: Identifiable {
         id = saved.id
         directory = saved.directory
         title = saved.title
-        claudeSession = saved.claudeSession
+        resumable = saved.session
+        agentKind = saved.session?.agent ?? .claude
+        keepsTitle = saved.session != nil
         self.session = session
     }
 
     var saved: Saved {
-        Saved(id: id, directory: directory, title: claudeSession == nil ? "" : title, claudeSession: claudeSession)
+        Saved(
+            id: id, directory: directory, title: resumable == nil ? "" : title, claudeSession: resumable?.id,
+            agent: resumable.flatMap { $0.agent == .claude ? nil : $0.agent }
+        )
     }
 
-    /// A Claude session from before the restart that continues once its tab is opened.
-    var isPaused: Bool { claudeSession != nil && !hasStarted }
+    /// A session from before the restart that continues once its tab is opened.
+    var isPaused: Bool { resumable != nil && !hasStarted }
 
     func started() {
         hasStarted = true
@@ -56,37 +72,55 @@ final class Pane: Identifiable {
 
     func titleChanged(to raw: String, now: Date = .now) {
         let parsed = TerminalTitle(raw)
+        follow(parsed, now: now)
+        guard !parsed.isOnlyStatus, !keepsTitle || parsed.hasSymbol else { return }
         // Many zsh setups show "user@host:folder" at the prompt; the sidebar shows the folder itself.
         guard !parsed.text.hasPrefix("\(NSUserName())@") else { return title = "" }
         // Claude redraws its title several times a second while it works.
         if parsed.text != title { title = parsed.text }
-        if parsed.showsSpinner, let agent {
-            let next = agent.afterTitleSpinnerStarted(now: now)
-            if next != agent { self.agent = next }
+    }
+
+    private func follow(_ title: TerminalTitle, now: Date) {
+        // The spinner of Codex goes on while its hooks run, so only one that starts again ends the waiting.
+        let isRunningAgain = title.showsSpinner && (agentKind == .claude || !titleShowsSpinner)
+        titleShowsSpinner = title.showsSpinner
+        guard let agent else { return }
+        let next = if isRunningAgain {
+            agent.afterTitleSpinnerStarted(now: now)
+        } else if title.showsReady {
+            agent.afterTitleShowedReady(now: now)
+        } else {
+            agent
         }
+        if next != agent { self.agent = next }
     }
 
     func received(_ event: HookEvent, isWatched: Bool, now: Date = .now) {
         guard !isFromNestedSession(event) else { return }
+        keepsTitle = false
+        if event.agent != agentKind { agentKind = event.agent }
         let next = AgentStatus.next(after: agent, event: event, now: now)
         if next != agent { agent = next }
-        agentSession = next == nil ? nil : event.sessionID
+        statusSession = next == nil ? nil : event.sessionID
         if isWatched { markSeen() }
         var tasks = tasks
         tasks.received(event)
         if tasks != self.tasks { self.tasks = tasks }
         if Self.endsNote(event) { noteChanged(to: "") }
+        if let topic = event.topic?.firstLine { noteChanged(to: topic) }
         let session = Self.resumableSession(after: event)
-        if session != claudeSession { claudeSession = session }
+        // The first prompt names a session that has no title of its own.
+        if resumable == nil, session != nil, let name = event.prompt?.firstLine { title = name }
+        if session != resumable { resumable = session }
     }
 
-    /// Claude can start another `claude`, for example in a script. It has the same pane but is not what the user sees.
+    /// An agent can start another one, for example in a script. It has the same pane but is not what the user sees.
     private func isFromNestedSession(_ event: HookEvent) -> Bool {
-        guard agent != nil, let agentSession, agentSession != event.sessionID else { return false }
+        guard agent != nil, let statusSession, statusSession != event.sessionID else { return false }
         return event.name != HookEvent.Name.sessionStart.rawValue || event.source == "startup"
     }
 
-    /// What Claude said about its work holds for one turn.
+    /// What an agent said about its work holds for one turn.
     private static func endsNote(_ event: HookEvent) -> Bool {
         switch HookEvent.Name(rawValue: event.name) {
         case .userPromptSubmit, .stop, .stopFailure, .interrupt, .sessionEnd: true
@@ -99,11 +133,11 @@ final class Pane: Identifiable {
         if note != self.note { self.note = note }
     }
 
-    private static func resumableSession(after event: HookEvent) -> UUID? {
+    private static func resumableSession(after event: HookEvent) -> AgentSession? {
         switch HookEvent.Name(rawValue: event.name) {
         case .sessionEnd: nil
         case .sessionStart where ["startup", "clear"].contains(event.source): nil
-        default: UUID(uuidString: event.sessionID)
+        default: UUID(uuidString: event.sessionID).map { AgentSession(agent: event.agent, id: $0) }
         }
     }
 
@@ -112,38 +146,50 @@ final class Pane: Identifiable {
         agent?.isSeen = true
     }
 
-    /// Claude Code reports no end when it is killed; the shell prompt coming back shows it.
+    /// An agent reports no end when it is killed; the shell prompt coming back shows it.
     func commandFinished() {
         noteChanged(to: "")
+        keepsTitle = false
         guard agent != nil else { return }
         agent = nil
-        agentSession = nil
+        statusSession = nil
         tasks = TaskList()
-        claudeSession = nil
+        resumable = nil
     }
 }
 
-/// A terminal title without the status symbol Claude Code puts in front of it.
+/// A terminal title without the status that an agent puts in front of it.
 struct TerminalTitle: Equatable {
-    let text: String
-    let showsSpinner: Bool
+    /// Empty for a title that only shows the status.
+    private(set) var text: String
+    private(set) var showsSpinner = false
+    private(set) var showsReady = false
+    /// Whether it starts like the titles of an agent.
+    private(set) var hasSymbol = false
+
+    var isOnlyStatus: Bool { hasSymbol && text.isEmpty }
 
     init(_ raw: String) {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let symbol = trimmed.unicodeScalars.first,
-              Self.isSpinner(symbol) || Self.idleSymbols.contains(symbol)
-        else {
-            text = trimmed
-            showsSpinner = false
-            return
+        text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let symbol = text.unicodeScalars.first else { return }
+        if Self.isSpinner(symbol) || symbol == "✳" {
+            hasSymbol = true
+            showsSpinner = Self.isSpinner(symbol)
+            text = String(text.dropFirst()).trimmingCharacters(in: .whitespaces)
+        } else if text.contains(/^[◇✦✋⏲]\x{FE0F}?  \S/) {
+            // Gemini: "✦  Working… (folder)", "⏲  Working…", "✋  Action Required", "◇  Ready".
+            hasSymbol = true
+            showsSpinner = symbol == "✦" || symbol == "⏲"
+            showsReady = symbol == "◇"
+            text = ""
+        } else if text.contains(/^\[ [!.] \] Action Required/) {
+            // Codex, blinking.
+            hasSymbol = true
+            text = ""
         }
-        text = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
-        showsSpinner = Self.isSpinner(symbol)
     }
 
-    private static let idleSymbols: Set<Unicode.Scalar> = ["✳"]
-
-    /// Claude Code 2.1.358 alternates ◐ and ◑; other versions use braille dots.
+    /// Claude Code 2.1.358 alternates ◐ and ◑; other versions and Codex use braille dots.
     private static func isSpinner(_ symbol: Unicode.Scalar) -> Bool {
         ("◐" ... "◓").contains(symbol) || ("\u{2801}" ... "\u{28FF}").contains(symbol)
     }

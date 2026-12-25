@@ -40,13 +40,18 @@ struct CommandTests {
         #expect(try Command(["status", "--clear"], in: directory) == .tell(.status("")))
         #expect(try Command(["notify", "Done"], in: directory) == .tell(.notify("Done")))
         #expect(try Command(["notify", "--help"], in: directory) == .help)
-        #expect(try Command(["hook"], in: directory) == .hook)
+        #expect(try Command(["hook"], in: directory) == .hook(.claude))
+        #expect(try Command(["hook", "gemini"], in: directory) == .hook(.gemini))
+        #expect(try Command(["install"], in: directory) == .install([]))
+        #expect(try Command(["install", "Codex", "codex", "gemini"], in: directory) == .install([.codex, .gemini]))
+        #expect(try Command(["uninstall", "claude"], in: directory) == .uninstall([.claude]))
+        #expect(try Command(["install", "--help"], in: directory) == .help)
         #expect(try opened("./status") == OpenRequest(path: "\(directory)/status"))
     }
 
     @Test(arguments: [
         ["missing"], ["my site:3"], ["-w", "notes.md"], ["-n", "Site"], ["-w", "-n"], ["-x"], ["notes.md", "my site"],
-        ["--", "-w"], ["status"], ["notify", " "],
+        ["--", "-w"], ["status"], ["notify", " "], ["install", "vim"],
     ])
     func mistakesAreReported(arguments: [String]) {
         defer { try? FileManager.default.removeItem(at: folder) }

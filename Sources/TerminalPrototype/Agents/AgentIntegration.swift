@@ -1,10 +1,11 @@
 import Foundation
 import SkeinLink
 
-/// Connects the Claude Code sessions in the panes to the app, without touching the user's Claude settings:
+/// Connects the agent sessions in the panes to the app. For Claude Code that needs no change to the user's settings:
 /// a `claude` function in each pane's zsh passes the Skein plugin, whose hooks and skill talk to the app through sk.
+/// The other agents cannot take a plugin per start and get theirs with "sk install".
 final class AgentIntegration {
-    private enum Variable {
+    private nonisolated enum Variable {
         static let plugin = "TERMINAL_CLAUDE_PLUGIN"
         static let sk = "TERMINAL_SK"
         static let userZdotdir = "TERMINAL_USER_ZDOTDIR"
@@ -34,7 +35,7 @@ final class AgentIntegration {
     /// In the app, or in the repository after "swift run" there.
     private static var bundledPlugin: URL? {
         [Bundle.main.resourceURL, URL(filePath: "Bundle")]
-            .compactMap { $0?.appending(path: "claude/plugins/skein") }
+            .compactMap { $0?.appending(path: "agents/claude/plugins/skein") }
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
@@ -72,7 +73,7 @@ final class AgentIntegration {
         environment[Variable.userZdotdir] = ProcessInfo.processInfo.environment["ZDOTDIR"]
         switch start {
         case let .resume(session):
-            environment[Variable.resume] = session.uuidString.lowercased()
+            environment[Variable.resume] = session.agent.resumeCommand(for: session.id)
         case let .edit(file):
             environment[Variable.file] = file.path
             environment[Variable.line] = file.line.map(String.init)
@@ -82,8 +83,8 @@ final class AgentIntegration {
         return environment
     }
 
-    /// Runs Ghostty's startup file, which runs the user's own files, and defines the function after them.
-    static let zshStartup = """
+    /// Runs Ghostty's startup file, which runs the user's own files, and defines the functions after them.
+    nonisolated static let zshStartup = """
     if [[ -n "${\(Variable.userZdotdir)+set}" ]]; then
         export ZDOTDIR="$\(Variable.userZdotdir)"
         export GHOSTTY_ZSH_ZDOTDIR="$ZDOTDIR"
@@ -99,9 +100,25 @@ final class AgentIntegration {
     fi
 
     if [[ -o interactive ]]; then
-        function _terminal_define_claude {
-            precmd_functions=(${precmd_functions:#_terminal_define_claude})
-            builtin unfunction _terminal_define_claude
+        function _terminal_define_commands {
+            precmd_functions=(${precmd_functions:#_terminal_define_commands})
+            builtin unfunction _terminal_define_commands
+            if [[ -x "$\(Variable.sk)" ]] && (( ! $+commands[sk] )); then
+                path+=("${\(Variable.sk):h}")
+            fi
+            if (( $+commands[codex] )); then
+                # The server that Codex keeps in the background has the environment of the terminal that started
+                # it, so the hooks of every other terminal would report to that one.
+                function codex {
+                    local hooks="${CODEX_HOME:-$HOME/.codex}/hooks.json"
+                    if [[ -r "$hooks" && "$(<"$hooks")" == *\(Variable.sk)* && " $* " != *" --remote"* &&
+                        "$(command codex --help 2>/dev/null)" == *--no-daemon* ]]; then
+                        command codex --no-daemon "$@"
+                    else
+                        command codex "$@"
+                    fi
+                }
+            fi
             function claude {
                 if [[ -d "$\(Variable.plugin)" ]]; then
                     command claude --plugin-dir "$\(Variable.plugin)" "$@"
@@ -111,7 +128,7 @@ final class AgentIntegration {
             }
         }
         typeset -ga precmd_functions
-        precmd_functions+=(_terminal_define_claude)
+        precmd_functions+=(_terminal_define_commands)
 
         if [[ -n "$\(Variable.resume)$\(Variable.file)" ]]; then
             typeset -g _terminal_resume="$\(Variable.resume)"
@@ -127,7 +144,7 @@ final class AgentIntegration {
             function _terminal_start {
                 add-zle-hook-widget -d line-init _terminal_start
                 if [[ -n "$_terminal_resume" ]]; then
-                    BUFFER="claude --resume $_terminal_resume"
+                    BUFFER="$_terminal_resume"
                 else
                     local editor="${VISUAL:-${EDITOR:-vim}}"
                     [[ "${${editor%% *}:t}" == (vi|vim|nvim|nano|emacs|less|micro) ]] || _terminal_line=

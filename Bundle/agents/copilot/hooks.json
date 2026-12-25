@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "SessionStart": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "UserPromptSubmit": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "PreToolUse": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "PostToolUse": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "PostToolUseFailure": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "notification": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "Stop": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "ErrorOccurred": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }],
+    "SessionEnd": [{ "type": "command", "bash": "[ -z \"$TERMINAL_SK\" ] || \"$TERMINAL_SK\" hook copilot || true", "timeoutSec": 2 }]
+  }
+}

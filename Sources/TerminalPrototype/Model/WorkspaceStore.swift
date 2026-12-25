@@ -290,7 +290,7 @@ final class WorkspaceStore {
 
     private func restore(_ entry: Saved.Entry) -> Workspace {
         let panes = entry.panes.map { saved in
-            let start = saved.claudeSession.map { StartCommand.resume(session: $0) }
+            let start = saved.session.map { StartCommand.resume($0) }
             let pane = Pane(saved, session: makeSession(saved.id, saved.directory, start))
             connect(pane)
             return pane

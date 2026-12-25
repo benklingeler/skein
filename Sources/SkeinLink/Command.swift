@@ -5,8 +5,11 @@ public enum Command: Equatable, Sendable {
     case help
     case open(OpenRequest)
     case tell(PaneMessage)
-    /// Passes on the event of a Claude Code hook from standard input. Only the Skein plugin calls it.
-    case hook
+    /// Passes on the event of an agent's hook from standard input. Only the hooks of the app call it.
+    case hook(Agent)
+    /// Without names, for all agents that are on this Mac.
+    case install([Agent])
+    case uninstall([Agent])
 
     public static let usage = """
     Opens a tab or a workspace in Skein.
@@ -19,11 +22,17 @@ public enum Command: Equatable, Sendable {
 
     Starts Skein if it is not running.
 
-    Inside a Skein terminal, for scripts and for Claude:
+    Inside a Skein terminal, for scripts and for agents:
 
       sk status <text>      show what runs here in the sidebar, until it ends
       sk status --clear     remove that text
       sk notify <text>      send a notification that leads to this terminal
+
+    Setup:
+
+      sk install [agent]    add this command, the skill and the hooks for Claude,
+                            Gemini, Codex and Copilot, or only for the named ones
+      sk uninstall [agent]  take them out again
 
     A folder or file with such a name opens as ./status.
     """
@@ -38,6 +47,10 @@ public enum Command: Equatable, Sendable {
 
     public init(_ arguments: [String], in directory: String) throws(Failure) {
         if let command = try Self.message(arguments) {
+            self = command
+            return
+        }
+        if let command = try Self.setup(arguments) {
             self = command
             return
         }
@@ -77,14 +90,32 @@ public enum Command: Equatable, Sendable {
     }
 
     private static func message(_ arguments: [String]) throws(Failure) -> Command? {
-        guard let name = arguments.first, ["status", "notify", "hook"].contains(name) else { return nil }
-        if name == "hook" { return .hook }
+        guard let name = arguments.first, ["status", "notify"].contains(name) else { return nil }
         let rest = arguments.dropFirst()
         if ["-h", "--help"].contains(rest.first) { return .help }
         if name == "status", Array(rest) == ["--clear"] { return .tell(.status("")) }
         let text = rest.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !text.isEmpty else { throw Failure(description: "\(name) needs a text, see sk --help") }
         return .tell(name == "status" ? .status(text) : .notify(text))
+    }
+
+    private static func setup(_ arguments: [String]) throws(Failure) -> Command? {
+        guard let name = arguments.first, ["hook", "install", "uninstall"].contains(name) else { return nil }
+        let rest = arguments.dropFirst()
+        if ["-h", "--help"].contains(rest.first) { return .help }
+        var agents: [Agent] = []
+        for text in rest {
+            guard let agent = Agent(rawValue: text.lowercased()) else {
+                let known = Agent.allCases.map(\.rawValue).joined(separator: ", ")
+                throw Failure(description: "\(name) does not know \(text), only \(known)")
+            }
+            if !agents.contains(agent) { agents.append(agent) }
+        }
+        return switch name {
+        case "hook": .hook(agents.first ?? .claude)
+        case "install": .install(agents)
+        default: .uninstall(agents)
+        }
     }
 
     private static func request(for path: String, in directory: String) throws(Failure) -> OpenRequest {

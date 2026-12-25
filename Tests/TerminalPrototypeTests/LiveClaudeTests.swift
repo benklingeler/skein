@@ -63,14 +63,14 @@ struct LiveClaudeTests {
         defer { harness.close() }
         var notices: [String] = []
         harness.store.onNotify = { notices.append($1) }
-        let prompt = "Use the skein:tab skill. Show the status \"Probing, 1 of 2\", then send me the notification "
+        let prompt = "Use the skein:skein skill. Show the status \"Probing, 1 of 2\", then send me the notification "
             + "\"Half done\", each with one Bash call. Then count from 1 to 40 in words."
         // An sk installed from an older build would come first.
         harness.type("path=('\(PaneHarness.command.deletingLastPathComponent().path)' $path)")
         harness.press(.return)
         // Claude Code asks once before it uses a skill that brings permissions of its own.
         harness.type(
-            "claude --allowedTools 'Skill(skein:tab)' --model haiku --permission-mode default '\(prompt)'"
+            "claude --allowedTools 'Skill(skein:skein)' --model haiku --permission-mode default '\(prompt)'"
         )
         harness.press(.return)
 
@@ -89,14 +89,14 @@ struct LiveClaudeTests {
         first.type("claude --model haiku 'Reply with the word pineapple and nothing else.'")
         first.press(.return)
         try await first.wait(seconds: 45) { first.pane.agent?.phase == .finished }
-        let session = try #require(first.pane.claudeSession)
+        let session = try #require(first.pane.resumable)
         first.quit()
 
         let second = try await PaneHarness(restarting: first.folder)
         defer { second.close() }
         try await second.wait(seconds: 30) { second.pane.agent?.phase == .idle }
         try await second.wait(seconds: 5) { second.pane.session.text.contains("pineapple") }
-        #expect(second.pane.claudeSession == session)
+        #expect(second.pane.resumable == session)
         savePicture(of: second, named: "continued")
     }
 

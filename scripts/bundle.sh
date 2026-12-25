@@ -25,8 +25,8 @@ if [ "$name" = SkeinTest ]; then
     plutil -replace CFBundleDisplayName -string "$name" "$stage/Contents/Info.plist"
 fi
 cp Bundle/AppIcon.icns Bundle/Credits.html "$stage/Contents/Resources/"
-# The Claude Code plugin, in a marketplace of its own so it can be installed.
-cp -R Bundle/claude "$stage/Contents/Resources/"
+# The hooks and the skill for Claude Code and other agents, which "sk install" makes known to them.
+cp -R Bundle/agents "$stage/Contents/Resources/"
 # Ghostty's terminal description and shell integration.
 cp -R .build/release/GhosttyKit_GhosttyTerminal.bundle "$stage/Contents/Resources/"
 plutil -lint -s "$stage/Contents/Info.plist"

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Claude Code session in a pane is doing.
+/// What the agent session in a pane is doing.
 struct AgentStatus: Equatable {
     enum Phase: Equatable {
         case idle
@@ -71,10 +71,15 @@ extension AgentStatus {
         }
     }
 
-    /// Hooks stay silent between an approval and the end of the tool, but Claude's title spinner runs again.
+    /// Hooks stay silent between an approval and the end of the tool, but the spinner in the title runs again.
     func afterTitleSpinnerStarted(now: Date) -> AgentStatus {
         guard case .waiting = phase else { return self }
         return Optional(self).moved(to: .working, now: now)
+    }
+
+    /// Gemini has no hook for a turn that the user or an error stops, but its title says that it is ready.
+    func afterTitleShowedReady(now: Date) -> AgentStatus {
+        isBusy ? Optional(self).moved(to: .idle, now: now) : self
     }
 
     private static func afterRequest(_ current: AgentStatus?, event: HookEvent, now: Date) -> AgentStatus {

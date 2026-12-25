@@ -1,7 +1,7 @@
 import Foundation
 import SkeinLink
 
-/// An HTTP request from a Claude Code hook or the sk command, parsed from the bytes received so far.
+/// An HTTP request from an agent's hook or the sk command, parsed from the bytes received so far.
 nonisolated struct HookRequest: Equatable, Sendable {
     static let paneHeader = PaneLink.paneHeader
     static let tokenHeader = Connection.tokenHeader
@@ -15,6 +15,8 @@ nonisolated struct HookRequest: Equatable, Sendable {
     let path: String
     let pane: UUID?
     let token: String?
+    /// Nil for an agent that this version does not know.
+    let agent: Agent?
     let body: Data
 
     static func parse(_ data: Data) -> Progress {
@@ -42,6 +44,7 @@ nonisolated struct HookRequest: Equatable, Sendable {
             path: String(start[1]),
             pane: headers[paneHeader].flatMap(UUID.init(uuidString:)),
             token: headers[tokenHeader],
+            agent: headers[PaneLink.agentHeader].map(Agent.init(rawValue:)) ?? .claude,
             body: Data(received.prefix(length))
         ))
     }

@@ -1,4 +1,5 @@
 import AppKit
+import SkeinLink
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var integration: AgentIntegration?
@@ -86,8 +87,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The terminals work without the integration; only the Claude status is missing then.
+    /// What "sk install" added to other programs reads from here, so it follows the app that runs.
+    private func updateInstallation() {
+        let app = Bundle.main.bundleURL
+        guard app.pathExtension == "app", let identifier = Bundle.main.bundleIdentifier else { return }
+        do {
+            try AppLink.point(to: app, in: Self.folder)
+            // A test app has no part in the settings of other programs.
+            guard identifier == Connection.bundleIdentifier else { return }
+            try Installer(app: app, folder: Self.folder).refresh()
+        } catch {
+            NSLog("What sk install added could not be updated: %@", "\(error)")
+        }
+    }
+
+    /// The terminals work without the integration; only the status of the agents is missing then.
     private func startIntegration() async -> AgentIntegration? {
+        updateInstallation()
         do {
             let integration = try AgentIntegration(folder: Self.folder) { [weak self] request in
                 self?.store?.open(request)
@@ -100,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return integration
         } catch {
             let alert = NSAlert(error: error)
-            alert.messageText = "Claude status is not available"
+            alert.messageText = "The status of Claude and other agents is not available"
             alert.runModal()
             return nil
         }

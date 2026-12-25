@@ -85,14 +85,14 @@ struct PaneStatusTests {
         send(.stop, session: inner)
         send(.sessionEnd, session: inner)
         #expect(pane.agent?.phase == .working)
-        #expect(pane.claudeSession == UUID(uuidString: outer))
+        #expect(pane.resumable?.id == UUID(uuidString: outer))
 
         // "/clear" and "/resume" go on with another session in the same place.
         send(.sessionStart, session: inner, source: "resume")
         send(.userPromptSubmit, session: inner)
         send(.stop, session: inner)
         #expect(pane.agent?.phase == .finished)
-        #expect(pane.claudeSession == UUID(uuidString: inner))
+        #expect(pane.resumable?.id == UUID(uuidString: inner))
 
         pane.commandFinished()
         send(.sessionStart, session: outer, source: "startup")

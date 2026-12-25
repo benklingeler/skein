@@ -16,6 +16,8 @@ public struct PaneLink: Sendable {
     }
 
     public static let paneHeader = "x-terminal-pane"
+    /// Whose hook it is. Without it, it is Claude's.
+    public static let agentHeader = "x-terminal-agent"
     public static let hookPath = "/hook"
     public static let messagePath = "/pane"
 
@@ -39,14 +41,15 @@ public struct PaneLink: Sendable {
         }
     }
 
-    /// Passes on the payload of a Claude Code hook. A lost event must never get in Claude's way.
-    public func forward(hook payload: Data) async {
-        _ = await post(payload, to: Self.hookPath)
+    /// Passes on the payload of an agent's hook. A lost event must never get in the agent's way.
+    public func forward(hook payload: Data, of agent: Agent) async {
+        _ = await post(payload, to: Self.hookPath, headers: [Self.agentHeader: agent.rawValue])
     }
 
-    private func post(_ body: Data, to path: String) async -> Bool {
+    private func post(_ body: Data, to path: String, headers: [String: String] = [:]) async -> Bool {
         guard let url = URL(string: address + path) else { return false }
-        return await url.post(body, headers: [Self.paneHeader: pane, Connection.tokenHeader: token], timeout: 1)
+        let own = [Self.paneHeader: pane, Connection.tokenHeader: token]
+        return await url.post(body, headers: own.merging(headers) { own, _ in own }, timeout: 1)
     }
 }
 

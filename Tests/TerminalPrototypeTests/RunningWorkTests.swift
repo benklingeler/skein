@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 import Testing
 @testable import TerminalPrototype
 
@@ -88,43 +89,48 @@ struct RunningWorkTests {
     }
 
     @Test(arguments: [
-        (0, [], "", ""),
+        ([], [], "", ""),
         (
-            0, ["vite"],
+            [], ["vite"],
             "vite is still running in it and will be stopped.",
             "vite is still running and will be stopped."
         ),
         (
-            0, ["vite", "vim"],
+            [], ["vite", "vim"],
             "vite and vim are still running in it and will be stopped.",
             "vite and vim are still running and will be stopped."
         ),
         (
-            0, ["vite", "vim", "make"],
+            [], ["vite", "vim", "make"],
             "vite, vim and 1 more are still running in it and will be stopped.",
             "vite, vim and 1 more are still running and will be stopped."
         ),
         (
-            1, [],
+            [.claude], [],
             "Claude is still working in it and will be stopped.",
             "1 Claude session is still working. You can continue it after the next start."
         ),
         (
-            3, [],
+            [.claude, .claude, .claude], [],
             "Claude is still working in it and will be stopped.",
             "3 Claude sessions are still working. You can continue them after the next start."
         ),
         (
-            1, ["vite"],
+            [.gemini, .claude], [],
+            "Gemini is still working in it and will be stopped.",
+            "2 agent sessions are still working. You can continue them after the next start."
+        ),
+        (
+            [.claude], ["vite"],
             "Claude is still working in it and will be stopped. vite is still running in it and will be stopped.",
             "1 Claude session is still working. You can continue it after the next start. "
                 + "vite is still running and will be stopped."
         ),
-    ] as [(Int, [String], String, String)])
-    func theTextsSayWhatStops(agents: Int, programs: [String], close: String, quit: String) {
+    ] as [([Agent], [String], String, String)])
+    func theTextsSayWhatStops(agents: [Agent],programs: [String], close: String, quit: String) {
         let work = RunningWork(busyAgents: agents, programs: programs)
         #expect(work.closeText == close)
         #expect(work.quitText == quit)
-        #expect(work.isEmpty == (agents == 0 && programs.isEmpty))
+        #expect(work.isEmpty == (agents.isEmpty && programs.isEmpty))
     }
 }

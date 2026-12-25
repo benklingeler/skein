@@ -70,7 +70,7 @@ struct WorkspaceStoreTests {
         #expect(restarted.active.tabs == tabs)
         #expect(restarted.workspaces[1].name == "Second")
         #expect(restarted.panes[0].directory == "/usr/share")
-        #expect(starts == [nil, nil, .resume(session: session)])
+        #expect(starts == [nil, nil, .resume(AgentSession(agent: .claude, id: session))])
         let restored = try #require(restarted.active.focusedPane)
         #expect(restored.title == "Fix the login page")
         #expect(restored.isPaused)
@@ -145,15 +145,15 @@ struct WorkspaceStoreTests {
         let pane = store.panes[0]
         let session = UUID()
         pane.received(event(.sessionStart, session: session, source: "startup"), isWatched: true)
-        #expect(pane.claudeSession == nil)
+        #expect(pane.resumable == nil)
         pane.received(event(.userPromptSubmit, session: session), isWatched: true)
-        #expect(pane.claudeSession == session)
+        #expect(pane.resumable?.id == session)
         pane.received(event(.sessionStart, session: session, source: "compact"), isWatched: true)
-        #expect(pane.claudeSession == session)
+        #expect(pane.resumable?.id == session)
         pane.commandFinished()
-        #expect(pane.claudeSession == nil)
+        #expect(pane.resumable == nil)
         pane.received(HookEvent(name: "Stop", sessionID: "x; rm file"), isWatched: true)
-        #expect(pane.claudeSession == nil)
+        #expect(pane.resumable == nil)
     }
 
     @Test func theMenuShortcutsReachTabsAndTerminals() throws {

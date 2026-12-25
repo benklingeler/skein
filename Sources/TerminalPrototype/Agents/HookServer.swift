@@ -2,7 +2,7 @@ import Foundation
 import Network
 import SkeinLink
 
-/// Receives Claude Code hook events and the requests of the sk command, on this Mac only. Both need the token.
+/// Receives the hook events of the agents and the requests of the sk command, on this Mac only. Both need the token.
 nonisolated final class HookServer: Sendable {
     typealias Handler = @MainActor @Sendable (UUID, HookEvent) -> Void
     typealias OpenHandler = @MainActor @Sendable (OpenRequest) -> Void
@@ -89,9 +89,14 @@ nonisolated final class HookServer: Sendable {
             Task { @MainActor [message] in message(pane, text) }
             return true
         }
-        guard let event = try? JSONDecoder().decode(HookEvent.self, from: request.body) else { return false }
-        Task { @MainActor [handler] in handler(pane, event) }
-        return true
+        guard let agent = request.agent else { return false }
+        do {
+            guard let event = try agent.event(from: request.body) else { return true }
+            Task { @MainActor [handler] in handler(pane, event) }
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func respond(_ status: String, on connection: NWConnection) {

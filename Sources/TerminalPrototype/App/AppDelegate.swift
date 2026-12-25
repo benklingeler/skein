@@ -6,6 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var store: WorkspaceStore?
     private var windowController: MainWindowController?
     private var notifier: AttentionNotifier?
+    private var shortcuts: MenuShortcuts?
+    private var settingsController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_: Notification) {
         Task { await start() }
@@ -29,6 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openPage(_ sender: NSMenuItem) {
         if let page = sender.representedObject as? URL { NSWorkspace.shared.open(page) }
+    }
+
+    @objc func showSettings(_: Any?) {
+        guard let store, let shortcuts else { return }
+        let controller = settingsController ?? SettingsWindowController(services: store.services, shortcuts: shortcuts)
+        settingsController = controller
+        controller.showWindow(nil)
     }
 
     private static let folder = URL.applicationSupportDirectory
@@ -61,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func start() async {
         guard takeOverEarlierData() else { return NSApp.terminate(nil) }
         let settings = AppSettings(defaults: .standard)
+        observe(settings) { NSApp.appearance = settings.appearance.appearance }
+        observe(settings) { TerminalEngine.shared.apply(settings) }
         let integration = await startIntegration()
         self.integration = integration
         observe(settings) { integration?.apply(settings) }
@@ -76,7 +87,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.store = store
         let controller = MainWindowController(store: store)
         windowController = controller
-        NSApp.mainMenu = MainMenu.make(appName: "Skein", controller: controller)
+        let menu = MainMenu.make(appName: "Skein", controller: controller)
+        NSApp.mainMenu = menu
+        let shortcuts = MenuShortcuts(menu: menu, settings: settings)
+        self.shortcuts = shortcuts
+        observe(settings) { shortcuts.apply() }
         store.open(store.active)
         startNotifier(store: store, controller: controller)
         controller.showWindow(nil)

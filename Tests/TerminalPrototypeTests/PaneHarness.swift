@@ -39,7 +39,8 @@ final class PaneHarness {
     /// Pass the folder of a harness that quit to start again with what it saved.
     init(
         directory: String? = nil, start: StartCommand? = nil, restarting previous: URL? = nil,
-        size: NSSize = NSSize(width: 900, height: 600), services: ShellServices = ShellServices()
+        size: NSSize = NSSize(width: 900, height: 600), services: ShellServices = ShellServices(),
+        engine: TerminalEngine = .shared
     ) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         // "swift test" sets it when its output is not a terminal; the shells would inherit it.
@@ -64,7 +65,9 @@ final class PaneHarness {
         store = WorkspaceStore(
             file: folder.appending(path: "workspaces.json"), services: services
         ) { pane, directory, start in
-            TerminalSession(directory: directory, environment: integration.environment(for: pane, start: start))
+            TerminalSession(
+                directory: directory, environment: integration.environment(for: pane, start: start), engine: engine
+            )
         }
         relay.store = store
         if previous == nil { store.active.folder = directory ?? folder.path }
@@ -191,6 +194,11 @@ final class PaneHarness {
             let stroke = GermanKeyboard.stroke(for: character)
             send(String(character), plain: stroke.plain, keyCode: stroke.keyCode, modifiers: stroke.modifiers)
         }
+    }
+
+    /// Option and a letter, as macOS reports it: the character that Option would type is not the letter.
+    func pressAlt(_ key: String, keyCode: UInt16) {
+        send("∫", plain: key, keyCode: keyCode, modifiers: .option)
     }
 
     func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags = []) {

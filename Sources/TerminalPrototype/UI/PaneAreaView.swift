@@ -72,7 +72,7 @@ final class PaneAreaView: NSView {
             }
         }
         for pane in panes where cards[pane.id] == nil && openIDs.contains(pane.id) {
-            let card = PaneCardView(pane: pane)
+            let card = PaneCardView(pane: pane, settings: store.services.settings)
             cards[pane.id] = card
             addSubview(card)
         }
@@ -179,7 +179,11 @@ private final class PaneCardView: NSView {
     private let completionMenu: CompletionMenu
     private let completionPopup: CompletionPopup
 
-    init(pane: Pane) {
+    private let settings: AppSettings
+    private var background = NSColor.clear
+
+    init(pane: Pane, settings: AppSettings) {
+        self.settings = settings
         session = pane.session
         completionMenu = pane.shell.menu
         completionPopup = CompletionPopup(session: pane.session, shell: pane.shell)
@@ -191,6 +195,7 @@ private final class PaneCardView: NSView {
         addSubview(session.view)
         session.setVisible(true)
         observeSearch()
+        observeBackground()
     }
 
     @available(*, unavailable)
@@ -216,6 +221,15 @@ private final class PaneCardView: NSView {
             }
         } else {
             isHidden = true
+        }
+    }
+
+    private func observeBackground() {
+        withObservationTracking {
+            background = Palette.paneBackground(settings)
+            needsDisplay = true
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeBackground() }
         }
     }
 
@@ -263,7 +277,7 @@ private final class PaneCardView: NSView {
             }
         }
         drawnMark = isMarked
-        layer.backgroundColor = Palette.paneBackground.cgColor
+        layer.backgroundColor = background.cgColor
         layer.borderWidth = isMarked ? 1.5 : 1
         layer.borderColor = (isMarked ? Palette.mutedText : Palette.line).cgColor
     }

@@ -27,7 +27,7 @@ final class TerminalSession {
     private let terminal: KeyedTerminalView
     private var cellSize = CGSize.zero
 
-    init(directory: String, environment: [String: String]) {
+    init(directory: String, environment: [String: String], engine: TerminalEngine = .shared) {
         terminal = KeyedTerminalView(frame: .zero)
         view = terminal
         terminal.configuration = TerminalSurfaceOptions(
@@ -36,7 +36,7 @@ final class TerminalSession {
             context: .split
         )
         terminal.delegate = self
-        terminal.controller = TerminalEngine.controller
+        terminal.controller = engine.controller
     }
 
     func focus() {

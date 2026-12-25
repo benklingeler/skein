@@ -1,22 +1,36 @@
 import GhosttyTerminal
 
-/// Shared Ghostty instance. Only the Engine folder knows about the Ghostty package.
-enum TerminalEngine {
-    static let controller = TerminalController(
-        configuration: TerminalConfiguration { config in
-            // Ghostty's default shortcuts would swallow the app's own menu shortcuts.
-            config.withCustom("keybind", "clear")
-            for binding in lineEditing { config.withCustom("keybind", binding) }
-            config.withFontSize(13)
-            config.withCursorStyle(.block)
-            config.withCursorStyleBlink(false)
-            config.withWindowPaddingX(12)
-            config.withWindowPaddingY(10)
-            config.withCustom("window-padding-balance", "true")
-            config.withCustom("scrollback-limit", "10000000")
-        },
-        theme: TerminalTheme(light: light, dark: dark)
+/// The Ghostty instance behind terminals. Only the Engine folder knows about the Ghostty package.
+final class TerminalEngine {
+    /// The one of the app.
+    static let shared = TerminalEngine()
+
+    let controller = TerminalController(
+        configuration: TerminalEngine.fixed,
+        theme: TerminalTheme(light: TerminalColors.light.configuration, dark: TerminalColors.dark.configuration)
     )
+
+    init() { controller.setTerminalConfiguration(Self.configuration(for: AppSettings())) }
+
+    /// Changes all its terminals at once. Only the size of the scrollback waits for new ones.
+    func apply(_ settings: AppSettings) {
+        controller.setTheme(TerminalTheme(
+            light: TerminalColors.light(settings).configuration, dark: TerminalColors.dark(settings).configuration
+        ))
+        controller.setTerminalConfiguration(Self.configuration(for: settings))
+    }
+
+    /// What no setting changes.
+    private static let fixed = TerminalConfiguration { config in
+        // Ghostty's default shortcuts would swallow the app's own menu shortcuts.
+        config.withCustom("keybind", "clear")
+        for binding in lineEditing { config.withCustom("keybind", binding) }
+        config.withWindowPaddingX(12)
+        config.withWindowPaddingY(10)
+        config.withCustom("window-padding-balance", "true")
+        // The cursor has the shape from the settings at the prompt too.
+        config.withCustom("shell-integration-features", "no-cursor")
+    }
 
     /// The Mac's keys for moving by word and line, as Ghostty has them. Shells know only the characters they send.
     private static let lineEditing = [
@@ -24,33 +38,36 @@ enum TerminalEngine {
         "super+arrow_left=text:\\x01", "super+arrow_right=text:\\x05", "super+backspace=text:\\x15",
     ]
 
-    private static let light = theme(
-        background: Palette.lightBackground, foreground: "1B1F22", cursor: "1B1F22", selection: "D3DAE0",
-        colors: [
-            "#1B1F22", "#C4341D", "#1F7A4D", "#8A5A00", "#1A66C2", "#7C4BC4", "#14757D", "#66717A",
-            "#566068", "#A82A16", "#17653F", "#704900", "#14529E", "#643AA3", "#0F5F66", "#8A949C",
-        ]
-    )
-
-    private static let dark = theme(
-        background: Palette.darkBackground, foreground: "E6E9EB", cursor: "E6E9EB", selection: "3A424A",
-        colors: [
-            "#4A525A", "#FF7A66", "#6CC495", "#E0B25C", "#6FB1F5", "#C29BEF", "#5CC4CC", "#BCC5CB",
-            "#7C868E", "#FF9C8C", "#8FDBB0", "#F0CB84", "#98C9FA", "#D7B9F7", "#86DADF", "#FFFFFF",
-        ]
-    )
-
-    private static func theme(
-        background: String, foreground: String, cursor: String, selection: String, colors: [String]
-    ) -> TerminalConfiguration {
+    private static func configuration(for settings: AppSettings) -> TerminalConfiguration {
         TerminalConfiguration { config in
-            config.withBackground(background)
-            config.withForeground(foreground)
-            config.withCursorColor(cursor)
-            config.withSelectionBackground(selection)
-            for (index, color) in colors.enumerated() {
-                config.withPalette(index, color: color)
-            }
+            if let family = settings.fontFamily { config.withFontFamily(family) }
+            config.withFontSize(Float(settings.fontSize))
+            config.withCursorStyle(settings.cursorShape.style)
+            config.withCursorStyleBlink(settings.cursorBlinks)
+            config.withCustom("scrollback-limit", "\(settings.scrollbackMegabytes * 1_000_000)")
+            config.withCustom("copy-on-select", settings.copiesOnSelect ? "clipboard" : "false")
+            config.withCustom("macos-option-as-alt", settings.optionKey.value)
+        }
+    }
+}
+
+private extension AppSettings.CursorShape {
+    var style: TerminalCursorStyle {
+        switch self {
+        case .block: .block
+        case .bar: .bar
+        case .underline: .underline
+        }
+    }
+}
+
+private extension AppSettings.OptionKey {
+    var value: String {
+        switch self {
+        case .characters: "false"
+        case .left: "left"
+        case .right: "right"
+        case .both: "true"
         }
     }
 }

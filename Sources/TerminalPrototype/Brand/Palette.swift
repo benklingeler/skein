@@ -8,7 +8,6 @@ enum Palette {
 
     /// The window around the terminals.
     static let frame = color(light: "ECEFF1", dark: "1F2327")
-    static let paneBackground = color(light: lightBackground, dark: darkBackground)
     static let line = color(light: "D9DEE2", dark: "2E343A")
     static let selection = color(light: "FFFFFF", dark: "2E343A")
     /// The chosen row of a menu or list that has the color of a selection itself.
@@ -17,6 +16,11 @@ enum Palette {
     static let mutedText = color(light: "5C666E", dark: "9BA3AA")
     /// Only for what needs the user.
     static let coral = color(light: "C4341D", dark: "FF6A52")
+
+    /// What stands behind the text of a terminal with the themes from the settings.
+    static func paneBackground(_ settings: AppSettings) -> NSColor {
+        color(light: TerminalColors.light(settings).background, dark: TerminalColors.dark(settings).background)
+    }
 
     private static func color(light: String, dark: String) -> NSColor {
         NSColor(name: nil) { appearance in
@@ -35,7 +39,8 @@ extension Color {
     static let brandCoral = Color(nsColor: Palette.coral)
 }
 
-private extension NSColor {
+extension NSColor {
+    /// Six hex digits without a sign in front.
     convenience init(hex: String) {
         let value = Int(hex, radix: 16) ?? 0
         self.init(

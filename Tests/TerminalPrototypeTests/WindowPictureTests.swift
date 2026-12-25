@@ -119,6 +119,39 @@ struct WindowPictureTests {
         }
     }
 
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func theSettingsWindowIsDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let state = FileManager.default.temporaryDirectory.appending(path: "terminal-settings-\(UUID().uuidString).json")
+        let settings = AppSettings()
+        let store = WorkspaceStore(file: state, services: ShellServices(settings: settings)) { _, directory, _ in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        let main = MainWindowController(store: store)
+        let menu = MainMenu.make(appName: "Skein", controller: main)
+        let shortcuts = MenuShortcuts(menu: menu, settings: settings)
+        let split = try #require(shortcuts.commands.first)
+        shortcuts.change(split, to: Shortcut(key: "j", modifiers: [.command, .control]))
+        settings.lightTheme = "iTerm2 Solarized Light"
+        settings.darkTheme = "Dracula"
+        let controller = SettingsWindowController(services: store.services, shortcuts: shortcuts)
+        let window = try #require(controller.window)
+        let tabs = try #require(window.contentViewController as? NSTabViewController)
+        window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        for (index, item) in tabs.tabViewItems.enumerated() {
+            tabs.selectedTabViewItemIndex = index
+            try await Task.sleep(for: .milliseconds(600))
+            try await save(window, "settings-\(item.label.lowercased())-\(theme)")
+        }
+        try await saveCard(
+            ThemeList(themes: TerminalColors.all.filter { $0.isDark == (theme == "dark") }, selection: .constant("Dracula")),
+            in: window.appearance, "settings-themes-\(theme)"
+        )
+    }
+
     private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {
         let content = NSHostingView(rootView: card.background(Color.brandSelection))
         let window = NSWindow(

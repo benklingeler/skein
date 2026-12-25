@@ -78,14 +78,14 @@ final class AppSettings {
             defaults?.object(forKey: Self.prefix + key) as? Value ?? standard
         }
         func choice<Choice: RawRepresentable<String>>(_ key: String, _ standard: Choice) -> Choice {
-            defaults?.string(forKey: Self.prefix + key).flatMap(Choice.init(rawValue:)) ?? standard
+            defaults?.string(forKey: Self.prefix + key).flatMap { Choice(rawValue: $0) } ?? standard
         }
         appearance = choice("appearance", .system)
         fontFamily = value("fontFamily", nil)
         fontSize = min(max(value("fontSize", 13), Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
         lightTheme = value("lightTheme", nil)
         darkTheme = value("darkTheme", nil)
-        cursorShape = choice("cursorShape", .block)
+        cursorShape = choice("cursorShape", .bar)
         cursorBlinks = value("cursorBlinks", false)
         scrollbackMegabytes = value("scrollbackMegabytes", 10)
         optionKey = choice("optionKey", .characters)

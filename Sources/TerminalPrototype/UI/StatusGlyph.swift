@@ -19,7 +19,8 @@ struct StatusGlyph: View {
             }
         }
         .frame(width: 16, height: 16)
-        .animation(.snappy(duration: 0.25), value: icon)
+        .fades(with: color)
+        .moves(with: icon)
     }
 
     private var change: AnyTransition {

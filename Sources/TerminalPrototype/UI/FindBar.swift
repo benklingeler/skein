@@ -19,11 +19,13 @@ struct FindBar: View {
                     .foregroundStyle(Color.brandMuted)
                     .fixedSize()
                     .padding(.horizontal, 6)
+                    .transition(.opacity)
             }
             IconButton(label: "Previous Match", symbol: "chevron.down", action: search.previous)
             IconButton(label: "Next Match", symbol: "chevron.up", action: search.next)
             IconButton(label: "Close", symbol: "xmark", action: close)
         }
+        .fades(with: search.summary == nil)
         .padding(.horizontal, 5)
         .frame(height: Self.height)
         .background(Color.brandSelection, in: .rect(cornerRadius: 8))

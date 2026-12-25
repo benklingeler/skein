@@ -8,8 +8,17 @@ struct WorkspaceIcon: View {
     let letters: Int
 
     var body: some View {
+        // The stack holds the old and the new picture while one fades into the other.
+        ZStack {
+            face.id(picture).transition(.opacity)
+        }
+        .fades(with: picture)
+        .accessibilityHidden(true)
+    }
+
+    private var face: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-        Group {
+        return Group {
             if let icon = workspace.icon {
                 Image(decorative: icon.image, scale: 1)
                     .resizable()
@@ -24,7 +33,7 @@ struct WorkspaceIcon: View {
                     }
             } else {
                 Group {
-                    if let symbol = ProjectSymbol.find(name: workspace.name, folder: workspace.folder) {
+                    if let symbol {
                         Image(systemName: symbol).font(.system(size: size * 0.5, weight: .medium))
                     } else {
                         Text(initials).font(.system(size: 11, weight: .semibold)).fixedSize()
@@ -35,7 +44,13 @@ struct WorkspaceIcon: View {
                 .background(Color.brandText.opacity(0.1), in: shape)
             }
         }
-        .accessibilityHidden(true)
+    }
+
+    private var symbol: String? { ProjectSymbol.find(name: workspace.name, folder: workspace.folder) }
+
+    /// Changes when the search finds an icon, which is after the first letters are on the screen, or a name gets a symbol.
+    private var picture: AnyHashable? {
+        if let icon = workspace.icon { ObjectIdentifier(icon.image) } else { symbol.map(AnyHashable.init) }
     }
 
     private func backing(_ backing: ProjectIcon.Backing) -> Color {

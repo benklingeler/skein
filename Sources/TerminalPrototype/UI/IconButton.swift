@@ -17,6 +17,7 @@ struct IconButton: View {
                 .frame(width: Self.side, height: Self.side)
                 .background(Color.brandText.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 6))
                 .contentShape(.rect)
+                .fades(with: isHovered)
         }
         .buttonStyle(.plain)
         .focusable(false)

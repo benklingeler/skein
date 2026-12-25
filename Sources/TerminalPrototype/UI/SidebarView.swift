@@ -5,7 +5,6 @@ import SwiftUI
 struct SidebarView: View {
     let store: WorkspaceStore
     @State private var hoverCard = HoverCard()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -18,7 +17,7 @@ struct SidebarView: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: shownRows)
+                .moves(with: store.workspaces.map(Shown.init))
             }
             .scrollIndicators(isRail ? .never : .automatic)
             .scrollBounceBehavior(.basedOnSize)
@@ -26,9 +25,20 @@ struct SidebarView: View {
         .foregroundStyle(Color.brandText)
     }
 
-    /// Changes when rows come, go or fold away.
-    private var shownRows: [[UUID]] {
-        store.workspaces.map { [$0.id] + ($0.isFolded ? [] : $0.panes.map(\.id)) }
+    /// Changes when rows come, go, fold away or get a second line.
+    private struct Shown: Equatable {
+        let id: UUID
+        let news: String?
+        let rows: [UUID]
+        let rowsWithStatus: [UUID]
+
+        init(_ workspace: Workspace) {
+            let panes = workspace.isFolded ? [] : workspace.panes
+            id = workspace.id
+            news = workspace.isFolded ? workspace.news : nil
+            rows = panes.map(\.id)
+            rowsWithStatus = panes.filter { $0.statusText() != nil }.map(\.id)
+        }
     }
 }
 
@@ -43,10 +53,11 @@ private struct WorkspaceSection: View {
 
     private var isOpen: Bool { store.active === workspace }
     private var isFolded: Bool { workspace.isFolded && !workspace.panes.isEmpty }
+    private var showsField: Bool { (isRenaming || workspace.offeredName != nil) && !isRail }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if isRenaming || workspace.offeredName != nil, !isRail {
+            if showsField {
                 RenameField(
                     name: workspace.offeredName ?? workspace.name, placeholder: store.proposedName(for: workspace)
                 ) { name, isKeyboardFree in
@@ -59,6 +70,8 @@ private struct WorkspaceSection: View {
                 .padding(.leading, 26)
                 .padding(.trailing, 4)
                 .padding(.vertical, 10)
+                // The field gave up the keyboard, so it goes at once.
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
             } else {
                 header
             }
@@ -71,6 +84,7 @@ private struct WorkspaceSection: View {
                 }
             }
         }
+        .fades(with: showsField)
     }
 
     /// The digit that opens a terminal together with Command.
@@ -155,6 +169,7 @@ private struct WorkspaceSection: View {
                 IconButton(label: "New Terminal", symbol: "plus", action: addTerminal).padding(.trailing, 4)
             }
         }
+        .fades(with: [isHovered, isOpen])
         .onHover { isHovered = $0 }
         .hoverCard(hoverCard) { WorkspaceCard(workspace: workspace, settings: store.services.settings) }
         .contextMenu {
@@ -250,8 +265,13 @@ private struct Badge<Sign: View>: ViewModifier {
 
     /// Everything but the place of the sign and 2 points around it.
     private nonisolated struct Gap: Shape {
-        let size: CGSize
+        var size: CGSize
         let offset: CGSize
+
+        var animatableData: CGSize.AnimatableData {
+            get { size.animatableData }
+            set { size.animatableData = newValue }
+        }
 
         func path(in rect: CGRect) -> Path {
             var path = Path(rect)
@@ -315,6 +335,8 @@ private struct PaneRow: View {
                 if let number { shortcut("⌘\(number)") }
             }
         }
+        // Not with the text: a working session changes it all the time.
+        .fades(with: pane.agent?.phase)
         .lineLimit(1)
         .accessibilityLabel(description)
     }
@@ -332,6 +354,7 @@ private struct PaneRow: View {
                 Text(pane.statusText(at: context.date) ?? "")
                     .font(.system(size: 11, weight: pane.isStuck ? .medium : .regular))
                     .foregroundStyle(pane.isStuck ? Color.brandCoral : .brandMuted)
+                    .contentTransition(.opacity)
             }
         }
     }

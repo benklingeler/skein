@@ -15,6 +15,7 @@ struct HoverRow<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(background, in: .rect(cornerRadius: 8))
                 .contentShape(.rect)
+                .fades(with: background)
         }
         .buttonStyle(.plain)
         .focusable(false)

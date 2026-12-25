@@ -31,6 +31,11 @@ final class Workspace: Identifiable {
     var focusedPaneID: UUID? { selectedTab?.focusedPaneID }
     var focusedPane: Pane? { pane(focusedPaneID) }
 
+    /// The panes of each tab. A tab with several is a split.
+    var panesByTab: [[Pane]] {
+        tabs.map { tab in tab.tree.paneIDs.compactMap { pane($0) } }
+    }
+
     func pane(_ id: UUID?) -> Pane? {
         panes.first { $0.id == id }
     }

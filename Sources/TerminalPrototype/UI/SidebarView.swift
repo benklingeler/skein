@@ -47,17 +47,24 @@ private struct WorkspaceSection: View {
             } else {
                 header
             }
-            ForEach(workspace.panes) { pane in
-                PaneRow(
-                    pane: pane,
-                    isSelected: isOpen && workspace.focusedPaneID == pane.id,
-                    number: store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? $0 + 1 : nil },
-                    isRail: isRail,
-                    select: { store.focus(pane) }
-                )
-                .hoverCard(hoverCard) { TerminalCard(pane: pane) }
+            ForEach(workspace.panesByTab, id: \.first?.id) { panes in
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(panes) { row(for: $0) }
+                }
+                .modifier(SplitFrame(count: panes.count))
             }
         }
+    }
+
+    private func row(for pane: Pane) -> some View {
+        PaneRow(
+            pane: pane,
+            isSelected: isOpen && workspace.focusedPaneID == pane.id,
+            number: store.panes.firstIndex { $0 === pane }.flatMap { $0 < 9 ? $0 + 1 : nil },
+            isRail: isRail,
+            select: { store.focus(pane) }
+        )
+        .hoverCard(hoverCard) { TerminalCard(pane: pane) }
     }
 
     private var header: some View {
@@ -117,6 +124,24 @@ private struct WorkspaceSection: View {
         panel.message = "New terminals in \(workspace.name) start in this folder."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         workspace.folder = url.path
+    }
+}
+
+/// One outline around the terminals that share a tab, as they share the window.
+private struct SplitFrame: ViewModifier {
+    let count: Int
+
+    func body(content: Content) -> some View {
+        let isSplit = count > 1
+        content
+            .background {
+                if isSplit {
+                    RoundedRectangle(cornerRadius: 11).strokeBorder(Color.brandLine).padding(-3)
+                }
+            }
+            .padding(.vertical, isSplit ? 4 : 0)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(isSplit ? "Split with \(count) terminals" : "")
     }
 }
 

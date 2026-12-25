@@ -28,6 +28,8 @@ struct WorkspaceStoreTests {
         #expect(store.active.tabs.count == 2)
         #expect(store.active.tree?.paneIDs.count == 2)
         #expect(store.panes.count == 3)
+        #expect(store.active.panesByTab.map(\.count) == [1, 2])
+        #expect(store.active.panesByTab.flatMap { $0 }.map(\.id) == store.panes.map(\.id))
     }
 
     @Test func closingTheLastPaneOfATabShowsTheNeighbor() throws {

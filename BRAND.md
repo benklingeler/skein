@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Frame | `#ECEFF1` | `#1F2327` | the window around the terminals |
 | Sheet | `#FFFFFF` | `#14171A` | terminals |
-| Line | `#D9DEE2` | `#2E343A` | edges of a terminal |
+| Line | `#D9DEE2` | `#2E343A` | edges of a terminal, the outline around the halves of a split in the sidebar |
 | Selection | `#FFFFFF` | `#2E343A` | the open row in the sidebar, the card that opens on hover |
 | Text | `#1B1F22` | `#E6E9EB` | names and titles |
 | Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |

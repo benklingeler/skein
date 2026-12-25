@@ -58,6 +58,29 @@ struct HoverCardTests {
         #expect(!probe.isRunning)
     }
 
+    @Test func aCardOpensInItsPlaceAndMovesAlongToTheNextRow() async throws {
+        let (window, row) = makeWindow()
+        defer { window.close() }
+        let other = NSView(frame: NSRect(x: 8, y: 100, width: 200, height: 40))
+        window.contentView?.addSubview(other)
+        func place(beside row: NSView) -> CGRect {
+            let anchor = window.convertToScreen(row.convert(row.bounds, to: nil))
+            return CGRect(x: anchor.maxX + 8, y: anchor.maxY - 80, width: 200, height: 80)
+        }
+        let hoverCard = HoverCard()
+        hoverCard.pointerEntered(row) { AnyView(Card(probe: Probe())) }
+        try await wait { hoverCard.panel != nil }
+        let panel = try #require(hoverCard.panel)
+        #expect(panel.frame == place(beside: row))
+
+        hoverCard.pointerLeft()
+        hoverCard.pointerEntered(other) { AnyView(Card(probe: Probe())) }
+        try await wait { panel.frame == place(beside: other) }
+        #expect(panel.frame == place(beside: other))
+        #expect(hoverCard.panel === panel)
+        hoverCard.hide()
+    }
+
     @Test(arguments: ["light", "dark"])
     func everySidebarRowOpensItsCardBesideIt(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)

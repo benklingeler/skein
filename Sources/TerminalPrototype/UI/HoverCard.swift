@@ -2,13 +2,14 @@ import AppKit
 import SwiftUI
 
 /// Shows a card beside the row under the pointer. The card never takes the keyboard from the terminal and stays
-/// open while the pointer is on it, so its buttons can be reached.
+/// open while the pointer is on it, so its buttons can be reached. From row to row, the open card moves along.
 final class HoverCard {
     private static let delay = Duration.milliseconds(500)
     private static let grace = Duration.milliseconds(250)
     private static let distance: CGFloat = 8
 
     private(set) var panel: NSPanel?
+    private var content: NSView?
     private weak var row: NSView?
     private var next: Task<Void, Never>?
     private var clicks: Any?
@@ -31,13 +32,9 @@ final class HoverCard {
         next?.cancel()
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
-        if let panel {
-            panel.parent?.removeChildWindow(panel)
-            panel.orderOut(nil)
-            // Ends the readings of the card.
-            panel.contentView = nil
-        }
+        panel?.fadeOut()
         panel = nil
+        content = nil
         row = nil
     }
 
@@ -61,8 +58,40 @@ final class HoverCard {
     }
 
     private func show(_ card: AnyView, beside row: NSView) {
-        hide()
-        guard let window = row.window else { return }
+        guard let window = row.window else { return hide() }
+        if panel?.parent !== window { hide() }
+        let panel = panel ?? makePanel(over: window)
+        let content = CardHostingView(rootView: AnyView(
+            card
+                .background(PointerArea(entered: { [weak self] _ in self?.next?.cancel() }, left: { [weak self] in
+                    self?.pointerLeft()
+                }))
+                .fixedSize()
+                .onGeometryChange(for: CGSize.self, of: \.size) { [weak self, weak row] size in
+                    if let self, let row, row === self.row { place(size) }
+                }
+        ))
+        content.safeAreaRegions = []
+        let size = content.fittingSize
+        content.sizingOptions = []
+        let old = self.content
+        panel.contentView?.addSubview(content)
+        self.panel = panel
+        self.content = content
+        self.row = row
+        if clicks == nil { clicks = watchInput() }
+        place(size)
+        guard let old else { return panel.fadeIn(over: window) }
+        if !Motion.isReduced { content.alphaValue = 0 }
+        Motion.run(Motion.fade) {
+            old.animator().alphaValue = 0
+            content.animator().alphaValue = 1
+        } then: {
+            old.removeFromSuperview()
+        }
+    }
+
+    private func makePanel(over window: NSWindow) -> NSPanel {
         let panel = CardPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
@@ -70,49 +99,54 @@ final class HoverCard {
         panel.hasShadow = true
         panel.hidesOnDeactivate = true
         panel.appearance = window.effectiveAppearance
-        let content = CardHostingView(rootView: AnyView(
-            card
-                .background(Color.brandSelection, in: .rect(cornerRadius: 10))
-                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brandLine) }
-                .background(PointerArea(entered: { [weak self] _ in self?.next?.cancel() }, left: { [weak self] in
-                    self?.pointerLeft()
-                }))
-                .fixedSize()
-                .onGeometryChange(for: CGSize.self, of: \.size) { [weak self] in self?.place($0) }
-        ))
-        content.sizingOptions = []
-        content.safeAreaRegions = []
-        panel.contentView = content
-        self.panel = panel
-        self.row = row
-        clicks = watchInput()
-        place(content.fittingSize)
-        let appears = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if appears { panel.alphaValue = 0 }
-        window.addChildWindow(panel, ordered: .above)
-        guard appears else { return }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.12
-            panel.animator().alphaValue = 1
-        }
+        panel.contentView = CardSheet()
+        return panel
     }
 
     /// Beside the row with aligned top edges, and always completely on the screen.
     private func place(_ size: CGSize) {
         guard let panel, let row, let window = row.window, size.width > 0 else { return }
+        content?.frame = CGRect(origin: .zero, size: size)
         let anchor = window.convertToScreen(row.convert(row.bounds, to: nil))
         let screen = window.screen?.visibleFrame ?? .infinite
         var origin = CGPoint(x: anchor.maxX + Self.distance, y: anchor.maxY - size.height)
         if origin.x + size.width > screen.maxX { origin.x = anchor.minX - Self.distance - size.width }
         origin.y = max(screen.minY + Self.distance, min(origin.y, screen.maxY - Self.distance - size.height))
-        panel.setFrame(CGRect(origin: origin, size: size), display: true)
-        panel.invalidateShadow()
+        let frame = CGRect(origin: origin, size: size)
+        guard panel.parent != nil else { return panel.setFrame(frame, display: true) }
+        Motion.run(Motion.move) {
+            panel.animator().setFrame(frame, display: true)
+        } then: {
+            panel.invalidateShadow()
+        }
     }
 }
 
 private final class CardPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+}
+
+/// What a card lies on. It has the size of the panel, so a card that grows is uncovered from the top.
+private final class CardSheet: NSView {
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.borderWidth = 1
+        layer?.masksToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("not used") }
+
+    override func updateLayer() {
+        layer?.backgroundColor = Palette.selection.cgColor
+        layer?.borderColor = Palette.line.cgColor
+    }
 }
 
 /// The panel is never the key window, so its buttons have to accept the first click.

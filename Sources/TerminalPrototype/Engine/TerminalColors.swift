@@ -53,8 +53,13 @@ struct TerminalColors: Equatable, Identifiable {
             config.withForeground(foreground)
             if let cursor { config.withCursorColor(cursor) }
             if let cursorText { config.withCursorText(cursorText) }
-            if let selection { config.withSelectionBackground(selection) }
-            if let selectedText { config.withSelectionForeground(selectedText) }
+            if let selection {
+                config.withSelectionBackground(selection)
+                // Ghostty would take the color of the background, which nobody can read on most selections.
+                config.withSelectionForeground(selectedText ?? foreground)
+            } else if let selectedText {
+                config.withSelectionForeground(selectedText)
+            }
             for (index, color) in palette.enumerated() { config.withPalette(index, color: "#" + color) }
         }
     }

@@ -1,7 +1,7 @@
 import Foundation
 
-/// A command line agent that writes commands. It is the user's own program with the user's own account, and it gets
-/// no tools: all it can do is answer.
+/// A command line agent that writes commands. It is the user's own program with the user's own account. None of them
+/// may change anything: Claude gets no tools, Codex and Gemini can only read.
 nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
     /// In the order in which the app looks for them.
     case claude, codex, gemini, ollama

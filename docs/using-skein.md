@@ -12,13 +12,58 @@ Double-click a workspace to rename it. Your name stays when you choose another f
 
 A workspace shows the icon of the project in its folder: a favicon, app icon or logo, such as `public/favicon.svg` or `AppIcon.icns`. To choose another one, put it at `.idea/icon.svg` or `.idea/icon.png`, where JetBrains editors look too. Skein looks when it starts and when the folder of the workspace changes. Without an icon you see a symbol that fits the name, such as a cart for "Ticket Shop", or else the first letters.
 
-Right-click a terminal in the sidebar to show its folder in the Finder, copy the path of the folder or close the terminal.
+A terminal is called after its program or folder. Double-click it in the sidebar to give it a name of your own, which stays until you empty the field. Drag tabs and workspaces to put them in another order, also from one workspace into another. Shift+Cmd+T opens what you closed last, up to 20 terminals and workspaces back, with its folder, name and output. An agent session continues, other programs are not started again.
 
-In a window narrower than 820 points the sidebar folds by itself into a rail with the project icons, and with the state and number of each terminal. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. Even Out Splits in the Shell menu gives every terminal in a row or column the same share. A double-click on the gap between two halves makes just these two equal.
+Right-click a terminal in the sidebar to rename it, show its folder in the Finder, copy the path of the folder or close the terminal.
 
-## Find
+In a window narrower than 820 points the sidebar folds by itself into a rail with the project icons, and with the state and number of each terminal. Halves of a split that get too narrow go on top of each other, and when they do not fit at all, only the focused one shows. Even Out Splits in the Shell menu gives every terminal in a row or column the same share. A double-click on the gap between two halves makes just these two equal, and Ctrl+Cmd with an arrow moves it. Shift+Cmd+Return shows the focused half alone until you press it again. Opt+Cmd+I sends what you type to all halves, for example to work on several servers. While that is on, all of them have the outline of the focused one, and a keyboard stands in the title bar.
 
-Cmd+F searches the terminal and its scrollback. Return goes to the next match, from the newest to the oldest, and Shift+Return to the previous one. Escape closes the bar. Cmd+G opens it again with the last text.
+## Completions
+
+Tab opens a menu under the line with everything zsh can complete there: subcommands and options with their meaning, files, branches, hosts. It also opens by itself while you type. Tab and the arrows go through it, Return takes the selected entry, and Escape closes it. If nothing starts like the word, letters in the right order are enough, so `cko` finds `checkout`.
+
+Skein asks your own zsh for all of this, with your completions, functions and folder. Nothing leaves your Mac. For a program without completions the menu shows words that you used with it before. Once you have run its help yourself, such as `tool --help`, it also lists the subcommands and options from there.
+
+In gray stands the rest of the last command in the history of your zsh that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge.
+
+All of this needs zsh, the shell that macOS starts with. So do questions, the history, snippets, the return of the output after a restart, and tabs that start with a command, such as a file, an ssh link or an agent session. In bash and fish the rest of the terminal works as usual.
+
+## Questions
+
+Type `#` and what you want to do, then press Tab:
+
+```
+# show the five largest files in this folder
+```
+
+An agent on your Mac writes the command into the line, and a hint under it says what it does. It never runs by itself: Return does that. Cmd+I starts such a line. Shift+Cmd+I asks for a fix after a command that failed.
+
+Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, or the one that you choose on the Commands page of the settings, where you can also turn this off. The program runs with your own account. Claude gets no tools and Ollama has none, so they can only answer. Codex runs in its read-only sandbox and Gemini in its plan mode, where they can read files but not change them. Each gets your question, the path of the folder, and which project files are in it, such as `package.json`. For a fix it also gets the command and the end of its output, up to 60 lines. All but Ollama send this to their provider.
+
+`claude` is tested. The calls for Codex, Gemini and Ollama follow their documentation and are not yet tested with a real answer.
+
+## Search
+
+| Key | Finds |
+|---|---|
+| Shift+Cmd+P | commands of the menus, terminals and workspaces |
+| Shift+Cmd+H | commands you ran, with their folder and whether they failed |
+| Shift+Cmd+S | your snippets |
+| Shift+Cmd+F | text in the output of all terminals |
+
+Return puts a command into the terminal without running it. Cmd+Backspace takes one out of the history.
+
+Skein keeps its own list of the last 10,000 commands in a file that only you can read. What your zsh leaves out with `HISTORY_IGNORE` or `HIST_IGNORE_SPACE` is left out here too. The Commands page of the settings clears the list or keeps it only until you quit.
+
+A snippet is a command with a name. Write `{{host}}` for a part that changes, and Skein asks for it each time. Save as Snippet in the Command menu starts one from the line you are typing, or from the last command.
+
+Cmd+F searches one terminal and its scrollback. Return goes to the next match, from the newest to the oldest, and Shift+Return to the previous one. Escape closes the bar. Cmd+G opens it again with the last text.
+
+## Commands and their output
+
+Cmd+Up and Cmd+Down go from one command to the next in the output. Shift+Cmd+C copies what the last command printed, and Cmd+S saves the output of the terminal to a file. A right-click in a terminal has both too.
+
+A program that reports its progress, such as a download, shows it as a line at the upper edge of the terminal and in the sidebar. A command that took longer than 15 seconds sends a notification when it ends, if you are not looking at its terminal.
 
 ## What is running
 
@@ -52,12 +97,29 @@ macOS asks for permission when the first agent session starts. Sounds and banner
 
 Cmd+click a path in a terminal to open the file in a new tab, at the line if the path ends in one, such as `src/main.swift:12`. In programs that handle the mouse themselves, such as Claude Code in full screen, it is Shift+Cmd+click. Files open in `$VISUAL`, `$EDITOR` or vim, in this order. Pictures, PDFs, audio and video open in their default app.
 
+## From other apps
+
+The Terminal page of the settings has two entries for this:
+
+- **Show or hide Skein:** keys that work in every app. They bring Skein to the front, and hide it when it is there already.
+- **Open ssh links and .command files:** Use Skein makes it the app for both. An ssh link opens a new tab with `ssh`, a `.command` file runs in one.
+
+Drop a folder on the Skein icon in the Dock to open a tab there. In the Finder, right-click a folder and choose New Skein Tab Here or New Skein Workspace Here under Services. If they are missing, turn them on in System Settings, Keyboard, Keyboard Shortcuts, Services.
+
+Secure Keyboard Entry in the Skein menu keeps other apps from reading what you type.
+
+## Look and keys
+
+The Appearance page of the settings has themes for light and dark, the font, its size and the cursor. On the Shortcuts page, click the keys of a command and type others. Delete takes them away.
+
 ## Closing
 
 Closing a terminal or quitting asks first while an agent is busy, a program runs in the foreground, or a program in the background listens on a port. Other background jobs end without a question.
 
 ## After a restart
 
-Tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs and the scrollback are not restored.
+Tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs are not started again.
+
+The last 2,000 lines of output come back above the new prompt, in terminals with zsh. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
 
 If the file with the saved workspaces cannot be read, Skein says so, keeps it under a new name and starts with new workspaces.

@@ -39,4 +39,8 @@ Hooks are silent between your approval of a tool and the end of that tool. In th
 
 The app writes its zsh startup file and the saved workspaces to `~/Library/Application Support/dev.synode.skein/`. The first builds used `dev.local.terminal-prototype` instead. Skein moves that folder at its first start and leaves a link in its place.
 
+The same folder holds the history of commands (`commands.jsonl`), the snippets, and in `output` the last output of each terminal between a quit and the next start.
+
+When you ask for a command with `#`, the app starts the agent itself and keeps its hooks from reporting, so such a question never shows as a session in the sidebar. [Questions](using-skein.md#questions) says what the agent gets.
+
 `sk` uses the same local server as the hooks. The app leaves its port and token in `connection.json` in that folder, readable only for you, and removes the file when it quits.

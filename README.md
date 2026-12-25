@@ -17,7 +17,10 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 - **One line per session.** A row shows the current step of the task list, the question or the error. Coral only ever means that you are needed.
 - **Notifications that lead back.** They show the command an agent wants to run, its question or the first line of its answer. A click opens that terminal, and Shift+Cmd+U goes from one to the next.
 - **What runs in there.** Rest the pointer on a terminal for its CPU share, memory, programs, open ports and Git branch.
-- **Sessions survive a restart.** Tabs, splits, folders and agent sessions come back. A session continues when you open its tab.
+- **Completions from your own shell.** A menu under the line shows what zsh knows: options with their meaning, files, branches. Earlier commands show in gray while you type.
+- **Commands from your own agent.** Type `# find large files` and press Tab. Claude, Codex, Gemini or Ollama on your Mac writes the command, and you decide whether to run it.
+- **One search for everything.** Shift+Cmd+P finds commands and terminals, and there is one each for the history, your snippets and the output of all terminals.
+- **Sessions survive a restart.** Tabs, splits, folders, agent sessions and the last output come back. A session continues when you open its tab.
 - **Workspaces with the icon of their project**, with tabs and splits that adapt to the width of the window, down to a narrow rail.
 
 ## Install
@@ -56,7 +59,7 @@ Then choose **Install sk and Agent Hooks** in the Skein menu. This connects your
 | `sk -w [folder]` | New workspace for this or that folder |
 | `sk -w -n <name>` | New workspace with a name of its own |
 
-Tabs open in the current workspace. A folder with the name of a command opens with `sk ./status`.
+Tabs open in the current workspace. A folder with the name of a command opens with `sk ./status`. [Other apps](docs/using-skein.md#from-other-apps) can open folders and ssh links in Skein too, and keys of your choice show and hide it.
 
 Two more commands work only inside a Skein terminal, for your scripts and for agents:
 
@@ -68,17 +71,33 @@ Two more commands work only inside a Skein terminal, for your scripts and for ag
 
 ## Keys
 
+The Shortcuts page of the settings changes most of these.
+
 | Key | Action |
 | --- | --- |
+| Tab | Open the completions, or let an agent answer a line that starts with # |
+| Shift+Cmd+P | Search commands and terminals |
+| Shift+Cmd+H | Search the history |
+| Shift+Cmd+S | Search snippets |
+| Shift+Cmd+F | Find in all terminals |
+| Cmd+I, Shift+Cmd+I | Let an agent write a command, fix the last one |
+| Cmd+Up, Cmd+Down | Previous, next command in the output |
+| Shift+Cmd+C | Copy the output of the last command |
+| Cmd+S | Save the output to a file |
 | Shift+Cmd+U | Next terminal where an agent waits, failed or finished since you last looked |
 | Cmd+1 to Cmd+9 | Go to the terminal with that number in the sidebar |
 | Opt+Cmd+1 to Opt+Cmd+9 | Switch workspace |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous terminal |
 | Cmd+T | New tab, in the folder of the current terminal |
 | Cmd+N | New workspace for the folder of the current terminal |
-| Cmd+W | Close the terminal |
+| Cmd+W, Shift+Cmd+T | Close the terminal, open the last closed one again |
+| Shift+Cmd+R | Name the terminal |
+| Shift+Cmd+Up, Shift+Cmd+Down | Move the tab |
 | Cmd+D, Shift+Cmd+D | Split right, split down |
 | Opt+Cmd+arrows | Move between the halves of a split |
+| Ctrl+Cmd+arrows | Move the divider |
+| Shift+Cmd+Return | Show one half alone, and all again |
+| Opt+Cmd+I | Type in all halves at once |
 | Ctrl+Cmd+0 | Even out the splits. A double-click on a gap halves that one |
 | Cmd+F | Find in the terminal and its scrollback |
 | Cmd+G, Shift+Cmd+G | Next, previous match |
@@ -90,7 +109,7 @@ Two more commands work only inside a Skein terminal, for your scripts and for ag
 | Cmd+Left, Cmd+Right | Start, end of the line |
 | Opt+Backspace, Cmd+Backspace | Delete the word, the line up to the cursor |
 
-[Using Skein](docs/using-skein.md) covers the rest: workspaces, the card on hover, notifications, files, closing and restarts.
+[Using Skein](docs/using-skein.md) covers the rest: workspaces, completions, questions, search, splits, the card on hover, notifications, files, other apps, closing and restarts.
 
 ## Contributing
 

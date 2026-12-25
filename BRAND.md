@@ -29,7 +29,7 @@ The versions for 16 and 32 points show on Retina displays. Other displays scale 
 | Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |
 | Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session |
 
-The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Text has a contrast of at least 4.5 to 1.
+The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under what lies above the window: the hover card, the completion menu with its hint, and the search panel. All of them stand on Selection with an edge of Line. The colors inside a terminal come from the theme that the user chose. A theme never changes the frame around it. Text has a contrast of at least 4.5 to 1.
 
 **Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port and the arrow and plus at a workspace are the system's own (SF Symbols).
 
@@ -45,6 +45,8 @@ The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. 
 | narrower | rail with project icons, symbols and numbers | halves below 220 points go on top of each other |
 | too small for all halves | rail | only the focused half |
 
-**Motion:** only when something changed, and short. What changes in its place fades in 0.12 seconds: colors, cards, the terminal of another tab. What changes its place moves there in 0.2 seconds: halves, rows, the title. What follows the pointer or changes while you type or a program runs does so at once: the size of the window, a dragged divider, titles and numbers. The hand waves once when a session starts to wait. Besides the system's spinner, nothing in the window moves all the time. The website shows more, but there too every movement means something: the coral line goes to the session that needs you. Reduced motion shows the last state at once.
+**Over a terminal:** a line of 3 points at the upper edge for progress, in Text at 70%, in Muted while it is paused and in Coral once it failed. A scrollbar that shows while the terminal scrolls or the pointer is on it. The address of a link under the pointer at the lower left. In the sidebar, a line of 2 points shows where a dragged tab or workspace goes.
+
+**Motion:** only when something changed, and short. What changes in its place fades in 0.12 seconds: colors, cards, the terminal of another tab. What changes its place moves there in 0.2 seconds: halves, rows, the title. What follows the pointer or changes while you type or a program runs does so at once: the size of the window, a dragged divider, titles and numbers. The hand waves once when a session starts to wait. Besides the system's spinner and the line of a program that does not know how far it is, nothing in the window moves all the time. The website shows more, but there too every movement means something: the coral line goes to the session that needs you. Reduced motion shows the last state at once.
 
 **Voice:** short and literal. Say what a session needs ("Allow Bash?", "Has a question"), without exclamation marks or cheer.

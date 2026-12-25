@@ -2,7 +2,18 @@
 
 **Name:** Skein, a flock flying in a V: many sessions, one direction. The storage keeps the first name (bundle ID `dev.local.terminal-prototype`, data folder, Swift module), so saved workspaces carry over.
 
-**Mark:** two wings that form a shell prompt, the lower one coral. It is the app icon and never appears in the window, where it would read as one more status symbol. [Mark.swift](scripts/icon/Mark.swift) is its only source. [scripts/icon.sh](scripts/icon.sh) draws the app icon from it: a flat Night tile on the macOS icon grid, with the mark at 56% of the tile's height.
+**Mark:** Slipstream, lines of terminal output lifted by a wing you do not see. The middle line is coral: the session that needs you. Lines swell and thin with the space between them and never touch. The mark is the app icon and never appears in the window, where it would read as one more status symbol.
+
+[Mark.swift](scripts/icon/Mark.swift) is its only source, and [scripts/icon.sh](scripts/icon.sh) draws the app icon from it. The lines run from edge to edge of a light tile. Small icons get fewer lines, not a scaled copy:
+
+| Icon | Lines |
+|---|---|
+| 128 points and up | 11 |
+| 64 points | 7 |
+| 32 points | 5 |
+| 16 points | 3 |
+
+The versions for 16 and 32 points show on Retina displays. Other displays scale the one with 7 lines down, because macOS 27 puts a black frame around pictures that small. macOS also redraws the background of the icon, so check a changed icon in the Finder and the Dock, not only as a file.
 
 **Colors** ([Palette.swift](Sources/TerminalPrototype/Brand/Palette.swift))
 
@@ -16,7 +27,7 @@
 | Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |
 | Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session |
 
-The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Text has a contrast of at least 4.5 to 1.
+The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Text has a contrast of at least 4.5 to 1.
 
 **Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar and the arrow at a port are the system's own (SF Symbols).
 

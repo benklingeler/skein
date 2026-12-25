@@ -18,9 +18,6 @@ struct TitleView: View {
             }
         }
         .lineLimit(1)
-        .contentTransition(.opacity)
-        // Not with the text: a program may change its title all the time.
-        .fades(with: store.active.focusedPaneID)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .allowsHitTesting(false)
     }

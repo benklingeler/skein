@@ -77,6 +77,26 @@ struct SplitTreeTests {
         #expect(layout(447, 300) == .init(panes: [b: CGRect(x: 0, y: 0, width: 447, height: 300)]))
     }
 
+    @Test func aNewPaneComesFromTheOuterEdgeOfItsHalf() {
+        let layout = tree.layout(in: area, gap: 8)
+        #expect(layout.entrance(of: a) == CGRect(x: -8, y: 0, width: 0, height: 108))
+        #expect(layout.entrance(of: b) == CGRect(x: 108, y: -8, width: 100, height: 0))
+        #expect(layout.entrance(of: c) == CGRect(x: 108, y: 116, width: 100, height: 0))
+        #expect(SplitTree.pane(a).layout(in: area, gap: 8).entrance(of: a) == nil)
+    }
+
+    @Test func anotherSizeIsTheSameArrangementAndAnotherAxisIsNot() {
+        func layout(_ width: CGFloat) -> SplitTree.Layout {
+            tree.layout(
+                in: CGRect(x: 0, y: 0, width: width, height: 500), gap: 8,
+                minimum: CGSize(width: 220, height: 110), focused: b
+            )
+        }
+        #expect(layout(500).isArranged(like: layout(600)))
+        #expect(!layout(500).isArranged(like: layout(400)))
+        #expect(!layout(500).isArranged(like: SplitTree.pane(a).layout(in: area, gap: 8)))
+    }
+
     @Test func tooSmallAnAreaGivesNoNegativeSizes() {
         let layout = tree.layout(in: CGRect(x: 0, y: 0, width: 4, height: 4), gap: 8)
         #expect(layout.panes.values.allSatisfy { $0.width >= 0 && $0.height >= 0 })

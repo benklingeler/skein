@@ -164,4 +164,27 @@ extension SplitTree.Layout {
         }
         return candidates.min { ($0.distance, -$0.overlap) < ($1.distance, -$1.overlap) }?.id
     }
+
+    /// Whether the same panes are split along the same axes, at any size.
+    func isArranged(like other: Self) -> Bool {
+        panes.keys == other.panes.keys && dividers.map(\.axis) == other.dividers.map(\.axis)
+    }
+
+    /// Where a pane that joins a split comes from: the outer edge of its half, past the gap. So the gap to the other
+    /// half keeps its size while both move. Nil without a split.
+    func entrance(of pane: UUID) -> CGRect? {
+        guard let frame = panes[pane],
+              let divider = dividers.filter({ $0.area.contains(frame) })
+                  .min(by: { $0.area.width * $0.area.height < $1.area.width * $1.area.height })
+        else { return nil }
+        let gap = divider.frame
+        switch divider.axis {
+        case .sideBySide:
+            let x = frame.minX < gap.minX ? frame.minX - gap.width : frame.maxX + gap.width
+            return CGRect(x: x, y: frame.minY, width: 0, height: frame.height)
+        case .stacked:
+            let y = frame.minY < gap.minY ? frame.minY - gap.height : frame.maxY + gap.height
+            return CGRect(x: frame.minX, y: y, width: frame.width, height: 0)
+        }
+    }
 }

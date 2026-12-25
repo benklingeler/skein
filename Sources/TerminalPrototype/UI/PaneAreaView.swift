@@ -12,7 +12,12 @@ final class PaneAreaView: NSView {
     private var cards: [UUID: PaneCardView] = [:]
     private var dividers: [PaneDividerView] = []
     private let emptyView: NSView
+    private var isEmpty = true
+    /// Whether the store changed since the last sync.
+    private var isBehind = false
     private(set) var currentLayout = SplitTree.Layout()
+    /// Where the terminals were in the window before it changed around them.
+    private var oldPlaces: [UUID: CGRect] = [:]
 
     init(store: WorkspaceStore, onNewPane: @escaping () -> Void, onOpenFile: @escaping () -> Void) {
         self.store = store
@@ -32,52 +37,93 @@ final class PaneAreaView: NSView {
 
     override func layout() {
         super.layout()
-        arrange()
+        // The cards of new terminals come with the sync that is about to run, and it arranges them all.
+        if !isBehind { arrange() }
     }
+
+    /// Call it right before the area changes at once and not under the pointer. The next layout glides from there.
+    func rememberPlaces() {
+        oldPlaces = currentLayout.panes.mapValues { convert($0, to: nil) }
+    }
+
+    private var isOnScreen: Bool { window?.isVisible == true }
 
     private func observe() {
         withObservationTracking {
             sync()
         } onChange: { [weak self] in
+            MainActor.assumeIsolated { self?.isBehind = true }
             Task { @MainActor in self?.observe() }
         }
     }
 
     private func sync() {
+        isBehind = false
         let open = store.active
         let panes = store.panes
         let openIDs = Set(open.tree?.paneIDs ?? [])
         let liveIDs = Set(panes.map(\.id))
         for (id, card) in cards where !liveIDs.contains(id) {
-            card.removeFromSuperview()
             cards[id] = nil
+            if card.isVisible, isOnScreen {
+                card.fadeOut { card.removeFromSuperview() }
+            } else {
+                card.removeFromSuperview()
+            }
         }
         for pane in panes where cards[pane.id] == nil && openIDs.contains(pane.id) {
             let card = PaneCardView(pane: pane)
             cards[pane.id] = card
             addSubview(card)
         }
-        emptyView.isHidden = open.tree != nil
-        arrange()
+        showEmptyView(open.tree == nil)
+        arrange(glides: !dividers.contains(where: \.isDragged))
         open.focusedPane?.session.focus()
     }
 
-    private func arrange() {
+    private func showEmptyView(_ isShown: Bool) {
+        guard isShown != isEmpty else { return }
+        isEmpty = isShown
+        if isShown {
+            emptyView.endFade()
+            emptyView.isHidden = false
+        } else if isOnScreen {
+            emptyView.fadeOut { [weak self] in
+                if let self, !isEmpty { emptyView.isHidden = true }
+            }
+        } else {
+            emptyView.isHidden = true
+        }
+    }
+
+    /// Terminals that stay in view glide to their new places. The size of the window and a dragged divider already
+    /// move with the pointer, so there only a new arrangement glides.
+    private func arrange(glides: Bool = false) {
         // The toolbar and the sidebar already keep their distance on the other two sides.
         let area = CGRect(
             x: 0, y: 0, width: max(0, bounds.width - Self.gap), height: max(0, bounds.height - Self.gap)
         )
         emptyView.frame = area
         let open = store.active
+        let before = currentLayout
         if area.width > 0, area.height > 0 {
             currentLayout = open.focusedPaneID.flatMap {
                 open.tree?.layout(in: area, gap: Self.gap, minimum: Self.minimumPane, focused: $0)
             } ?? SplitTree.Layout()
         }
         let isSplit = currentLayout.panes.count > 1
+        let places = oldPlaces.mapValues { convert($0, from: nil) }
+        oldPlaces = [:]
+        let glides = isOnScreen && (glides || !places.isEmpty || !currentLayout.isArranged(like: before))
+        let staysInTab = !before.panes.keys.filter { currentLayout.panes[$0] != nil }.isEmpty
         for (id, card) in cards {
-            if let frame = currentLayout.panes[id] { card.frame = frame }
-            card.isVisible = currentLayout.panes[id] != nil
+            if let frame = currentLayout.panes[id] {
+                let old = before.panes[id] == nil
+                    ? (staysInTab ? currentLayout.entrance(of: id) : nil) : places[id] ?? card.frame
+                card.frame = frame
+                if glides, let old { card.glide(from: old) }
+            }
+            card.show(currentLayout.panes[id] != nil, fades: isOnScreen)
             card.isMarked = isSplit && open.focusedPaneID == id
         }
         arrangeDividers()
@@ -121,14 +167,8 @@ private final class PaneCardView: NSView {
         didSet { if isMarked != oldValue { needsDisplay = true } }
     }
 
-    var isVisible = true {
-        didSet {
-            guard isVisible != oldValue else { return }
-            isHidden = !isVisible
-            session.setVisible(isVisible)
-            if !isVisible { completionMenu.close() }
-        }
-    }
+    private(set) var isVisible = true
+    private var drawnMark: Bool?
 
     private static let findBarMargin: CGFloat = 8
     private static let findBarWidth: CGFloat = 340
@@ -156,6 +196,29 @@ private final class PaneCardView: NSView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("not used") }
 
+    /// While the card glides, its text keeps the distance to the upper edge.
+    override var isFlipped: Bool { true }
+
+    /// Hides the card with a fade over the one that takes its place, which is there at once.
+    func show(_ isShown: Bool, fades: Bool) {
+        guard isShown != isVisible else { return }
+        isVisible = isShown
+        session.setVisible(isShown)
+        if isShown {
+            endFade()
+            isHidden = false
+            return
+        }
+        completionMenu.close()
+        if fades {
+            fadeOut { [weak self] in
+                if let self, !isVisible { isHidden = true }
+            }
+        } else {
+            isHidden = true
+        }
+    }
+
     private func observeSearch() {
         withObservationTracking {
             showFindBar(session.search.isOpen)
@@ -166,9 +229,11 @@ private final class PaneCardView: NSView {
 
     private func showFindBar(_ isOpen: Bool) {
         guard isOpen != (findBar != nil) else { return }
-        findBar?.removeFromSuperview()
-        findBar = nil
-        guard isOpen else { return }
+        guard isOpen else {
+            if let findBar { findBar.fadeOut { findBar.removeFromSuperview() } }
+            findBar = nil
+            return
+        }
         let bar = NSHostingView(rootView: FindBar(search: session.search) { [session] in
             session.search.close()
             session.focus()
@@ -178,14 +243,29 @@ private final class PaneCardView: NSView {
         findBar = bar
         addSubview(bar)
         needsLayout = true
+        layoutSubtreeIfNeeded()
+        guard !Motion.isReduced else { return }
+        bar.alphaValue = 0
+        Motion.run(Motion.fade) { bar.animator().alphaValue = 1 }
+        bar.glide(from: bar.frame.offsetBy(dx: 0, dy: -Self.findBarMargin))
     }
 
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Palette.paneBackground.cgColor
-        layer?.borderWidth = isMarked ? 1.5 : 1
-        layer?.borderColor = (isMarked ? Palette.mutedText : Palette.line).cgColor
+        guard let layer else { return }
+        if let drawnMark, drawnMark != isMarked, !Motion.isReduced {
+            for (key, old) in [("borderColor", layer.borderColor as Any), ("borderWidth", layer.borderWidth)] {
+                let fade = CABasicAnimation(keyPath: key)
+                fade.fromValue = old
+                fade.duration = Motion.fade
+                layer.add(fade, forKey: key)
+            }
+        }
+        drawnMark = isMarked
+        layer.backgroundColor = Palette.paneBackground.cgColor
+        layer.borderWidth = isMarked ? 1.5 : 1
+        layer.borderColor = (isMarked ? Palette.mutedText : Palette.line).cgColor
     }
 
     override func layout() {
@@ -195,8 +275,7 @@ private final class PaneCardView: NSView {
         session.view.frame = bounds
         let width = min(Self.findBarWidth, bounds.width - 2 * Self.findBarMargin)
         findBar?.frame = CGRect(
-            x: bounds.width - Self.findBarMargin - width, y: bounds.height - Self.findBarMargin - FindBar.height,
-            width: width, height: FindBar.height
+            x: bounds.width - Self.findBarMargin - width, y: Self.findBarMargin, width: width, height: FindBar.height
         )
     }
 }
@@ -218,8 +297,15 @@ private final class PaneDividerView: NSView {
         if event.clickCount == 2, let divider { onDoubleClick?(divider) }
     }
 
+    private(set) var isDragged = false
+
     override func mouseDragged(with event: NSEvent) {
         guard let divider else { return }
+        isDragged = true
         onDrag?(divider, event.locationInWindow)
+    }
+
+    override func mouseUp(with _: NSEvent) {
+        isDragged = false
     }
 }

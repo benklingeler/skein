@@ -245,6 +245,7 @@ struct SavedOutputTests {
         let second = try await PaneHarness(restarting: folder, services: services)
         defer { second.close() }
         try await second.wait { second.isEditingLine }
+        try await second.resizeAndRunACommand()
         #expect(second.pane.session.text.contains("42 apples") == isOn)
         #expect(second.pane.session.text.contains("Restored from") == isOn)
         #expect(!FileManager.default.fileExists(atPath: SavedOutput(in: folder).file(for: second.pane.id).path))

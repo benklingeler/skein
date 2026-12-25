@@ -155,12 +155,16 @@ _skein_prompt_ends() {
     __bp_interactive_mode
 }
 
-_skein_first_prompt() {
-    if [[ -r "$_skein_output" ]]; then
+# What the terminal showed before the restart.
+_skein_show_output() {
+    if [[ -n "$_skein_output" && -r "$_skein_output" ]]; then
         builtin printf '%s\n' "$(<"$_skein_output")"
         command rm -f -- "$_skein_output"
     fi
-    builtin unset _skein_output
+    _skein_output=""
+}
+
+_skein_first_prompt() {
     [[ -n "$_skein_start" ]] || return 0
     # The terminal answers this question with a key once bash reads the line. The key takes the command from
     # the history and runs it, so it stands behind the prompt like one that was typed.
@@ -359,6 +363,7 @@ fi
 [[ -z "${GHOSTTY_RESOURCES_DIR-}" ]] || builtin source "$GHOSTTY_RESOURCES_DIR/shell-integration/bash/ghostty.bash"
 if [[ -n "${_ghostty_integration_loaded:-}" ]]; then
     preexec_functions+=(_skein_command_starts)
-    precmd_functions+=(_skein_prompts)
+    # The first one before Ghostty marks the start of the prompt, as it clears everything after it for a new size.
+    precmd_functions=(_skein_show_output "${precmd_functions[@]}" _skein_prompts)
     PROMPT_COMMAND+=$'\n_skein_prompt_ends'
 fi

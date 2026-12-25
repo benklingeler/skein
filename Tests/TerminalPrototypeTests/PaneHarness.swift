@@ -232,6 +232,17 @@ final class PaneHarness {
         window.setContentSize(size)
     }
 
+    /// The engine clears the prompt for a new size, as the shell draws it again. Everything else has to stay.
+    func resizeAndRunACommand() async throws {
+        let rows = pane.session.display.scroll.visible
+        resize(to: NSSize(width: 700, height: 420))
+        try await wait { pane.session.display.scroll.visible != rows }
+        let count = finishedCommands
+        type("echo resized")
+        press(.return)
+        try await wait { finishedCommands > count && pane.session.text.contains("\nresized\n") }
+    }
+
     func wait(seconds: Double = 10, for condition: () -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < end {

@@ -165,15 +165,19 @@ final class AgentIntegration {
         # Not for the shells that are started in this one.
         typeset -g _terminal_output="$\(Variable.output)"
         builtin unset \(Variable.output)
-        function _terminal_define_commands {
-            precmd_functions=(${precmd_functions:#_terminal_define_commands})
-            builtin unfunction _terminal_define_commands
-            # What the terminal showed before the restart.
+        # What the terminal showed before the restart.
+        function _terminal_show_output {
+            precmd_functions=(${precmd_functions:#_terminal_show_output})
+            builtin unfunction _terminal_show_output
             if [[ -r "$_terminal_output" ]]; then
                 builtin print -r -- "$(<"$_terminal_output")"
                 zmodload -F zsh/files b:zf_rm && zf_rm -f -- "$_terminal_output"
             fi
             builtin unset _terminal_output
+        }
+        function _terminal_define_commands {
+            precmd_functions=(${precmd_functions:#_terminal_define_commands})
+            builtin unfunction _terminal_define_commands
             if [[ -x "$\(Variable.sk)" ]] && (( ! $+commands[sk] )); then
                 path+=("${\(Variable.sk):h}")
             fi
@@ -200,7 +204,8 @@ final class AgentIntegration {
             [[ ! -r "$\(Variable.shell)" ]] || builtin source -- "$\(Variable.shell)"
         }
         typeset -ga precmd_functions
-        precmd_functions+=(_terminal_define_commands)
+        # First of all, as Ghostty marks the start of the prompt and clears everything after it for a new size.
+        precmd_functions=(_terminal_show_output $precmd_functions _terminal_define_commands)
 
         if [[ -n "$\(Variable.command)$\(Variable.file)" ]]; then
             typeset -g _terminal_command="$\(Variable.command)"

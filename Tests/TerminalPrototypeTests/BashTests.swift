@@ -93,7 +93,8 @@ struct BashTests {
         let again = try await Self.harness(home: home, restarting: harness.folder, services: services)
         defer { again.close() }
         try await again.wait { again.pane.session.text.contains("Restored from") && again.pane.shell.isAtPrompt }
-        #expect(again.pane.session.text.contains("from before"))
+        try await again.resizeAndRunACommand()
+        #expect(again.pane.session.text.contains("from before") && again.pane.session.text.contains("Restored from"))
         // The shell deletes the file right after it showed it.
         let file = SavedOutput(in: harness.folder).file(for: again.pane.id)
         try await again.wait { !FileManager.default.fileExists(atPath: file.path) }

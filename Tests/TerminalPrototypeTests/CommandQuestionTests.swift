@@ -39,6 +39,7 @@ struct SuggestionTests {
         #expect(Suggestion("```sh\n$ git status\n```\nShows what changed.")
             == Suggestion(command: "git status", explanation: "Shows what changed."))
         #expect(Suggestion("`pwd`")?.command == "pwd")
+        #expect(Suggestion("pwd\nThe same as `echo $PWD`.")?.explanation == "The same as echo $PWD.")
         #expect(Suggestion("echo `date` `whoami`")?.command == "echo `date` `whoami`")
         #expect(Suggestion("\u{1B}[1mls\u{1B}[0m\u{07}\t-l")?.command == "ls-l", "no control characters")
         #expect(Suggestion("none") == nil)

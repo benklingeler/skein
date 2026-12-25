@@ -14,6 +14,7 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
     Answer with exactly two lines, without Markdown.
     Line 1: the command, on one line, ready to run. If no command can do it, write only: none
     Line 2: one short sentence that says what the command does. Say so if it deletes or overwrites something.
+    The command runs in the folder of the question. Do not change to that folder and do not write its path.
     Never use sudo unless the question asks for it.
     """
 
@@ -150,7 +151,7 @@ nonisolated struct Suggestion: Equatable, Sendable {
             return nil
         }
         self.command = command
-        explanation = lines.dropFirst().joined(separator: " ")
+        explanation = lines.dropFirst().joined(separator: " ").filter { $0 != "`" }
     }
 }
 

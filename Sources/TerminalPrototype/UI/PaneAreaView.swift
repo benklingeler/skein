@@ -325,8 +325,19 @@ private final class PaneCardView: NSView {
         }
         drawnMark = isMarked
         layer.backgroundColor = background.cgColor
-        layer.borderWidth = isMarked ? 1.5 : 1
+        layer.borderWidth = isMarked ? markWidth : 1
         layer.borderColor = (isMarked ? Palette.mutedText : Palette.line).cgColor
+    }
+
+    /// 1.5 points in whole pixels. Of half a pixel, the screen would only draw the part in the round corners.
+    private var markWidth: CGFloat {
+        let scale = window?.backingScaleFactor ?? 2
+        return (1.5 * scale).rounded(.down) / scale
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
     }
 
     override func layout() {

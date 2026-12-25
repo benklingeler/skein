@@ -25,6 +25,9 @@ struct WindowPictureTests {
         window.orderBack(nil)
         defer { window.orderOut(nil) }
 
+        // The window remembers the size that the last run left.
+        window.setContentSize(NSSize(width: 1180, height: 760))
+
         store.workspaces[1].name = "A workspace with a name that is far too long for the sidebar"
         store.workspaces[1].folder = "/Users/Shared/projects/a-long-folder-name/packages/website"
         try await save(window, "empty-\(theme)")
@@ -224,6 +227,38 @@ struct WindowPictureTests {
             ThemeList(themes: TerminalColors.all.filter { $0.isDark == (theme == "dark") }, selection: .constant("Dracula")),
             in: window.appearance, "settings-themes-\(theme)"
         )
+    }
+
+    @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
+    func theMenuAndTheHintAreDrawn(theme: String) async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
+        func completion(_ label: String, _ note: String, _ kind: Completion.Kind) -> Completion {
+            Completion(text: label, label: label, note: note, kind: kind, end: " ", before: 0, after: 0)
+        }
+        let long = "a-file-with-a-name-that-is-much-longer-than-the-menu-can-ever-show.txt"
+        let few = [
+            completion("checkout", "Switch branches or restore files", .command),
+            completion("--amend", "Replace the last commit", .option),
+            completion("Sources/", "", .folder), completion(long, "", .file), completion("main", "Branch", .value),
+        ]
+        let many = (1...20).map { completion("branch-\($0)", "Branch", .value) }
+        for (name, completions, selected) in [("few", few, 0), ("one", [few[0]], nil), ("many", many, 1)] as [(String, [Completion], Int?)] {
+            let list = CompletionList(
+                completions: completions, selected: selected, width: CompletionList.width(for: completions), accept: { _ in }
+            )
+            try await saveCard(
+                list.frame(width: list.size.width, height: list.size.height), in: appearance, "menu-\(name)-\(theme)"
+            )
+        }
+        let states: [(String, CommandQuestion.State)] = [
+            ("offered", .offered("Claude")), ("waiting", .waiting("Claude")), ("answered", .answered("")),
+            ("explained", .answered("Finds the ten largest files in this folder and below, and sorts them by size, with the largest first.")),
+            ("failed", .failed("Claude is not signed in. Run claude once in a terminal.")),
+        ]
+        for (name, state) in states {
+            try await saveCard(QuestionHint(state: state), in: appearance, "hint-\(name)-\(theme)")
+        }
     }
 
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])

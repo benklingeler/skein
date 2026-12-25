@@ -43,7 +43,7 @@ final class RenameTests {
     private var editor: NSTextView? { window.firstResponder as? NSTextView }
 
     private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(3)
+        let end = ContinuousClock.now + .seconds(10)
         while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
     }
 

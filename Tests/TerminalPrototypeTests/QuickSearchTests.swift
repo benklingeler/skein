@@ -205,6 +205,37 @@ extension MainMenuTests {
         #expect(performed == ["Close Terminal"])
     }
 
+    /// Types in the real panel, off screen.
+    @Test func theBlanksOfASnippetAreFilledOneAfterTheOther() async throws {
+        let (controller, _) = makeController()
+        let window = try #require(controller.window)
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let snippets = controller.store.services.snippets
+        snippets.save(Snippet(name: "Restart", command: "ssh {{host}} restart {{service}}"))
+        var inserted: [String] = []
+        controller.quickSearch.show(.snippets(snippets, insert: { inserted.append($0) }, add: {}), over: window)
+
+        func type(_ text: String) async throws {
+            try await Task.sleep(for: .milliseconds(200))
+            let panel = try #require(controller.quickSearch.panel)
+            let editor = try #require(panel.firstResponder as? NSTextView)
+            #expect(editor.string.isEmpty, "Each question starts empty")
+            editor.insertText(text, replacementRange: editor.selectedRange())
+            panel.sendEvent(try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
+            )))
+        }
+        try await type("rest")
+        try await type("web1")
+        #expect(inserted.isEmpty)
+        try await type("nginx")
+        #expect(inserted == ["ssh web1 restart nginx"])
+        #expect(controller.quickSearch.panel == nil)
+    }
+
     @Test func theUpperEdgeStaysWhileTheListShrinks() async throws {
         let (controller, menu) = makeController()
         let window = try #require(controller.window)

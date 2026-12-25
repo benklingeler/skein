@@ -195,6 +195,7 @@ private struct QuickSearchRow: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Color.brandMuted)
                     .lineLimit(1)
+                    .frame(minWidth: noteWidth, alignment: .leading)
                 Spacer(minLength: 0)
                 if !result.shortcut.isEmpty {
                     Text(result.shortcut).font(.system(size: 12)).foregroundStyle(Color.brandMuted).fixedSize()
@@ -211,6 +212,12 @@ private struct QuickSearchRow: View {
         .help(result.isCode ? result.title : "")
         .accessibilityLabel([result.title, result.note, result.shortcut].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// What a long title leaves for the note, so that it can still be read.
+    private var noteWidth: CGFloat {
+        let width = (result.note as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11)]).width
+        return min(width.rounded(.up) + 1, 150)
     }
 
     private var background: Color {
@@ -237,7 +244,11 @@ private struct QuickSearchField: NSViewRepresentable {
         return field
     }
 
-    func updateNSView(_: KeyboardField, context _: Context) {}
+    func updateNSView(_ field: KeyboardField, context _: Context) {
+        // An accent that waits for its letter is only in the field.
+        let isComposing = (field.currentEditor() as? NSTextView)?.hasMarkedText() == true
+        if !isComposing, field.stringValue != search.text { field.stringValue = search.text }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(search: search, choose: choose, close: close) }
 

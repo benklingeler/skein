@@ -253,6 +253,7 @@ struct CompletionList: View {
     private static let iconWidth: CGFloat = 16
     private static let gap: CGFloat = 7
     private static let rowInset: CGFloat = 7
+    private static let noteDistance: CGFloat = 11
     private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
     private static let noteFont = NSFont.systemFont(ofSize: 11)
     /// From the edge of the menu to the labels.
@@ -277,7 +278,9 @@ struct CompletionList: View {
         let rows = completions.prefix(50)
         let label = min(rows.map { width($0.label, font) }.max() ?? 0, 320)
         let note = min(rows.map { width($0.note, noteFont) }.max() ?? 0, 280)
-        return max(180, labelInset + label + (note > 0 ? 18 + note : 0) + rowInset + padding + 4)
+        // The space between the two has a gap on each side.
+        let space = note > 0 ? noteDistance + 2 * gap : 0
+        return max(180, labelInset + label + space + note + rowInset + padding + 4)
     }
 
     var body: some View {
@@ -316,7 +319,7 @@ struct CompletionList: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .layoutPriority(1)
-            Spacer(minLength: 11)
+            Spacer(minLength: Self.noteDistance)
             Text(completion.note)
                 .font(Font(Self.noteFont))
                 .foregroundStyle(Color.brandMuted)

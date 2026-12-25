@@ -1,8 +1,8 @@
 import CoreGraphics
 
-/// The brand mark: two wings that form a shell prompt. The app and its icon both draw it from here.
-nonisolated enum Mark {
-    /// The upper wing, then the lower one, which carries the accent color in the logo.
+/// The brand mark: two wings that form a shell prompt.
+enum Mark {
+    /// The upper wing, then the lower one, which carries the accent color.
     static func wings(in rect: CGRect) -> [CGPath] {
         let unit = min(rect.width, rect.height) / 100
         let corner = 2 * unit

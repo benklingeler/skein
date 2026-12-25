@@ -2,7 +2,7 @@
 
 **Name:** Skein, a flock flying in a V: many sessions, one direction. The storage keeps the first name (bundle ID `dev.local.terminal-prototype`, data folder, Swift module), so saved workspaces carry over.
 
-**Mark:** two wings that form a shell prompt. In the logo the lower wing is coral. In the window the mark has one color, and its wings light up in turn while Claude works. [Mark.swift](Sources/TerminalPrototype/Brand/Mark.swift) is its only source. [scripts/icon.sh](scripts/icon.sh) draws the app icon from it: a flat Night tile on the macOS icon grid, with the mark spanning about half of the tile, so it reads at 16 pixels.
+**Mark:** two wings that form a shell prompt, the lower one coral. It is the app icon and never appears in the window, where it would read as one more status symbol. [Mark.swift](scripts/icon/Mark.swift) is its only source. [scripts/icon.sh](scripts/icon.sh) draws the app icon from it: a flat Night tile on the macOS icon grid, with the mark spanning about half of the tile, so it reads at 16 pixels.
 
 **Colors** ([Palette.swift](Sources/TerminalPrototype/Brand/Palette.swift))
 
@@ -11,12 +11,12 @@
 | Frame | `#ECEFF1` | `#1F2327` | the window around the terminals |
 | Sheet | `#FFFFFF` | `#14171A` | terminals |
 | Line | `#D9DEE2` | `#2E343A` | edges of a terminal |
-| Selection | `#FFFFFF` | `#2E343A` | the open row in the sidebar |
+| Selection | `#FFFFFF` | `#2E343A` | the open row in the sidebar, the card that opens on hover |
 | Text | `#1B1F22` | `#E6E9EB` | names and titles |
 | Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |
 | Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session |
 
-The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no shadows, no second accent. Each status also has its own shape, so none depends on color alone. Text has a contrast of at least 4.5 to 1.
+The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no second accent, and a shadow only under the hover card, which lies above the window. Each status also has its own shape, so none depends on color alone. Text has a contrast of at least 4.5 to 1.
 
 **Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
 

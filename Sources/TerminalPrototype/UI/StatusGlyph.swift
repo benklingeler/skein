@@ -11,9 +11,9 @@ struct StatusGlyph: View {
     @ViewBuilder private var content: some View {
         switch pane.agent?.phase {
         case .working:
-            FlyingMark().frame(width: 13, height: 13)
+            ProgressView().controlSize(.mini)
         case .idle:
-            MarkShape().fill(Color.brandMuted).frame(width: 13, height: 13)
+            symbol("circle", .brandMuted)
         case .waiting:
             symbol("hand.raised.fill", .brandCoral)
         case .failed:

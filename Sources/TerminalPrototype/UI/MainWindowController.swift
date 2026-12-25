@@ -41,6 +41,11 @@ final class MainWindowController: NSWindowController {
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
+        window.addTitlebarAccessoryViewController(TitleButtons(
+            splitRight: { controller?.splitRight(nil) },
+            splitDown: { controller?.splitDown(nil) },
+            newTab: { controller?.newTab(nil) }
+        ).accessory())
         splitController.onFold = { [weak self] in self?.alignTitle() }
         alignTitle()
         window.center()
@@ -70,8 +75,9 @@ final class MainWindowController: NSWindowController {
             leading,
             title.topAnchor.constraint(equalTo: content.topAnchor),
             title.bottomAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor),
-            // Room for the toolbar buttons.
-            title.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -124),
+            title.trailingAnchor.constraint(
+                equalTo: content.trailingAnchor, constant: -(TitleButtons.width + PaneAreaView.gap)
+            ),
         ])
         return leading
     }
@@ -233,16 +239,8 @@ extension MainWindowController: NSWindowDelegate {
 
 extension MainWindowController: NSToolbarDelegate {
     private static let foldItem = NSToolbarItem.Identifier("foldSidebar")
-    private static let newTabItem = NSToolbarItem.Identifier("newTab")
-    private static let splitRightItem = NSToolbarItem.Identifier("splitRight")
-    private static let splitDownItem = NSToolbarItem.Identifier("splitDown")
 
-    func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [
-            Self.foldItem, .flexibleSpace,
-            Self.splitRightItem, Self.splitDownItem, Self.newTabItem,
-        ]
-    }
+    func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.foldItem] }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         toolbarDefaultItemIdentifiers(toolbar)
@@ -251,30 +249,15 @@ extension MainWindowController: NSToolbarDelegate {
     func toolbar(
         _: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
-        switch identifier {
-        case Self.foldItem:
-            item(identifier, "Fold or Unfold Sidebar", symbol: "sidebar.leading", action: #selector(toggleSidebar))
-        case Self.newTabItem:
-            item(identifier, "New Tab", symbol: "plus", action: #selector(newTab))
-        case Self.splitRightItem:
-            item(identifier, "Split Right", symbol: "square.split.2x1", action: #selector(splitRight))
-        case Self.splitDownItem:
-            item(identifier, "Split Down", symbol: "square.split.1x2", action: #selector(splitDown))
-        default:
-            nil
-        }
-    }
-
-    private func item(
-        _ identifier: NSToolbarItem.Identifier, _ label: String, symbol: String, action: Selector
-    ) -> NSToolbarItem {
+        guard identifier == Self.foldItem else { return nil }
+        let label = "Fold or Unfold Sidebar"
         let item = NSToolbarItem(itemIdentifier: identifier)
         item.label = label
         item.toolTip = label
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        item.image = NSImage(systemSymbolName: "sidebar.leading", accessibilityDescription: label)
         item.isBordered = true
         item.target = self
-        item.action = action
+        item.action = #selector(toggleSidebar)
         return item
     }
 }

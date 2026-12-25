@@ -4,7 +4,7 @@ import SwiftUI
 /// Lays out the panes of the open tab. Panes opened before stay attached but hidden, so their shells keep
 /// running without drawing. A pane from before a restart starts its shell when its tab is first opened.
 final class PaneAreaView: NSView {
-    private static let gap: CGFloat = 8
+    static let gap: CGFloat = 8
     private static let minimumPane = CGSize(width: 220, height: 110)
     private static let minimumPaneLength: CGFloat = 120
 

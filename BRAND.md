@@ -22,7 +22,7 @@ The icon uses Night `#1B1F22`, white and `#FF6A52`. No gradients, no second acce
 
 **Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
 
-**Layout:** one flat frame with the terminals as sheets, 8 points apart. The layout follows the window:
+**Layout:** one flat frame with the terminals as sheets, 8 points apart. The buttons in the title bar end where the terminals end. The layout follows the window:
 
 | Window | Sidebar | Splits |
 |---|---|---|

@@ -55,12 +55,11 @@ final class PaneHarness {
             message: { pane, message in relay.store?.received(message, for: pane) }, handler: receive
         )
         try await integration.start()
+        try Self.keepHistory(in: folder)
         self.integration = integration
 
         store = WorkspaceStore(file: folder.appending(path: "workspaces.json")) { pane, directory, start in
-            var environment = integration.environment(for: pane, start: start)
-            environment["HISTFILE"] = folder.appending(path: "history").path
-            return TerminalSession(directory: directory, environment: environment)
+            TerminalSession(directory: directory, environment: integration.environment(for: pane, start: start))
         }
         relay.store = store
         if previous == nil { store.active.folder = directory ?? folder.path }
@@ -94,6 +93,23 @@ final class PaneHarness {
         }
         guard start == nil, previous == nil else { return }
         try await wait { self.isReady }
+    }
+
+    /// Gives the shells an empty history of their own. macOS sets HISTFILE in /etc/zshrc, over the environment,
+    /// so this has to happen after the startup files: right before the first prompt.
+    private static func keepHistory(in folder: URL) throws {
+        let startup = try FileHandle(forWritingTo: folder.appending(path: "zsh/.zshenv"))
+        defer { try? startup.close() }
+        try startup.seekToEnd()
+        try startup.write(contentsOf: Data("""
+
+        _test_history() {
+            fc -p '\(folder.appending(path: "history").path)'
+            precmd_functions=(${precmd_functions:#_test_history})
+        }
+        precmd_functions+=(_test_history)
+
+        """.utf8))
     }
 
     var hasExited: Bool { store.active.panes.isEmpty }

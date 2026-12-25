@@ -102,6 +102,15 @@ struct TerminalSessionTests {
         #expect(try String(contentsOf: harness.folder.appending(path: "out"), encoding: .utf8) == "one two\n")
     }
 
+    /// Otherwise every test run would fill the history of whoever runs it.
+    @Test func testsStayOutOfTheUsersHistory() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        #expect(try await harness.output(of: "print -r -- $HISTFILE") == harness.folder.appending(path: "history").path)
+        // The command that runs is not in the list yet.
+        #expect(try await harness.output(of: "fc -l 1 | wc -l").trimmingCharacters(in: .whitespaces) == "1")
+    }
+
     @Test func programsCanNotifyAndRingTheBell() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

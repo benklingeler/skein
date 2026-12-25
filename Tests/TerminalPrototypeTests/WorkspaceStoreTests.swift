@@ -76,6 +76,47 @@ struct WorkspaceStoreTests {
         #expect(!restored.isPaused)
     }
 
+    @Test func anUnreadableFileIsKeptUnderANewName() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let old = Data("{\"workspaces\":[{\"name\":\"Client\"".utf8)
+        try old.write(to: file)
+        let store = makeStore()
+        guard case let .movedAside(copy) = store.damage else {
+            Issue.record("\(String(describing: store.damage))")
+            return
+        }
+        #expect(try Data(contentsOf: copy) == old)
+        #expect(store.workspaces.count == 2)
+        store.rename(store.workspaces[0], to: "New")
+        store.saveForQuit()
+        #expect(makeStore().workspaces[0].name == "New")
+        #expect(makeStore().damage == nil)
+    }
+
+    @Test func anUnreadableFileThatCannotMoveIsNotOverwritten() throws {
+        let path = folder.path(percentEncoded: false)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let old = Data("not json".utf8)
+        try old.write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: path)
+        let store = makeStore()
+        #expect(store.damage == .notSaving)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+        store.rename(store.workspaces[0], to: "New")
+        store.saveForQuit()
+        #expect(try Data(contentsOf: file) == old)
+    }
+
+    @Test func aFirstStartIsNoDamage() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(makeStore().damage == nil)
+    }
+
     @Test func onlySessionsWithAPromptAreContinued() throws {
         let store = makeStore()
         store.open(store.active)

@@ -62,6 +62,8 @@ Cmd+click a path in a terminal to open the file in a new tab, at the line if the
 
 Tabs, splits, folders and Claude sessions come back. A Claude session shows as "Paused" and continues with `claude --resume` when you open its tab, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs and the scrollback are not restored.
 
+If the file with the saved workspaces cannot be read, Skein says so, keeps it under a new name and starts with new workspaces.
+
 ## How the Claude status works
 
 Each pane starts zsh with a `claude` function that adds `--settings <file>`. The file holds extra hooks that report to the app on `127.0.0.1` with a token per app start. They run next to your own hooks, and `~/.claude/settings.json` is not changed. The function covers `claude` typed in zsh, not calls by full path or from scripts.

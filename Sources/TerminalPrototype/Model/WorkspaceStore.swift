@@ -14,6 +14,16 @@ final class WorkspaceStore {
         didSet { if isWindowActive { active.focusedPane?.markSeen() } }
     }
 
+    /// What became of a workspace file that could not be read at the start.
+    @ObservationIgnored private(set) var damage: Damage?
+
+    enum Damage: Equatable {
+        /// The old file has a new name and new workspaces are saved.
+        case movedAside(URL)
+        /// The old file could not be renamed, so nothing is saved over it.
+        case notSaving
+    }
+
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let makeSession: SessionFactory
     @ObservationIgnored private var isSaving = true
@@ -22,7 +32,15 @@ final class WorkspaceStore {
     init(file: URL, makeSession: @escaping SessionFactory) {
         self.file = file
         self.makeSession = makeSession
-        let saved = Self.load(from: file)
+        let saved: Saved
+        do {
+            saved = try Self.load(from: file)
+        } catch {
+            NSLog("The workspaces could not be read: %@", "\(error)")
+            saved = .initial
+            damage = Self.moveAside(file)
+            isSaving = damage != .notSaving
+        }
         active = Workspace(name: "", folder: "")
         workspaces = saved.workspaces.map(restore)
         active = workspaces[workspaces.indices.contains(saved.activeIndex) ? saved.activeIndex : 0]
@@ -154,6 +172,13 @@ final class WorkspaceStore {
 
         var workspaces: [Entry]
         var activeIndex = 0
+
+        static var initial: Saved {
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            return Saved(workspaces: [
+                .init(name: "Workspace 1", folder: home), .init(name: "Workspace 2", folder: home),
+            ])
+        }
     }
 
     /// Saves a last time. The Claude sessions end after this and must not disappear from the file.
@@ -192,13 +217,30 @@ final class WorkspaceStore {
         }
     }
 
-    private static func load(from file: URL) -> Saved {
-        if let data = try? Data(contentsOf: file),
-           let saved = try? JSONDecoder().decode(Saved.self, from: data), !saved.workspaces.isEmpty {
-            return saved
+    private static func load(from file: URL) throws -> Saved {
+        let data: Data
+        do {
+            data = try Data(contentsOf: file)
+        } catch CocoaError.fileReadNoSuchFile {
+            return .initial
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return Saved(workspaces: [.init(name: "Workspace 1", folder: home), .init(name: "Workspace 2", folder: home)])
+        let saved = try JSONDecoder().decode(Saved.self, from: data)
+        return saved.workspaces.isEmpty ? .initial : saved
+    }
+
+    private static func moveAside(_ file: URL) -> Damage {
+        let date = Date.now.formatted(.verbatim(
+            "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)",
+            timeZone: .current, calendar: .current
+        ))
+        let copy = file.deletingLastPathComponent().appending(path: "workspaces unreadable \(date).json")
+        do {
+            try FileManager.default.moveItem(at: file, to: copy)
+            return .movedAside(copy)
+        } catch {
+            NSLog("The unreadable workspaces could not be moved aside: %@", error.localizedDescription)
+            return .notSaving
+        }
     }
 
     private func restore(_ entry: Saved.Entry) -> Workspace {

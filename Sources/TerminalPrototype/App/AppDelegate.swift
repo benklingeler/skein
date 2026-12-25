@@ -48,6 +48,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             NSLog("The sk command cannot reach the app: %@", error.localizedDescription)
         }
+        if let damage = store.damage, let window = controller.window { show(damage, in: window) }
+    }
+
+    private func show(_ damage: WorkspaceStore.Damage, in window: NSWindow) {
+        let alert = NSAlert()
+        alert.messageText = "Your workspaces could not be read"
+        switch damage {
+        case let .movedAside(copy):
+            alert.informativeText = "Skein starts with new ones. The old file is kept as “\(copy.lastPathComponent)”."
+            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: "Show in Finder")
+            alert.beginSheetModal(for: window) { response in
+                if response == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([copy]) }
+            }
+        case .notSaving:
+            alert.informativeText = "The old file could not be moved, so Skein leaves it alone "
+                + "and does not save workspaces until the next start."
+            alert.beginSheetModal(for: window)
+        }
     }
 
     /// The terminals work without the integration; only the Claude status is missing then.

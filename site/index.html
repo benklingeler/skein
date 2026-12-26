@@ -51,7 +51,7 @@
       <div class="pitch">
         <p>Skein is a Mac terminal with a sidebar that shows what Claude Code is doing in every pane: working, waiting for you, finished or failed.</p>
         <p class="actions">
-          <a class="button" href="#install">Build from source</a>
+          <a class="button" href="#install">Install with Homebrew</a>
           <a href="https://github.com/benklingeler/skein">View on GitHub</a>
         </p>
       </div>
@@ -120,7 +120,8 @@
     <div class="text">
       <h2>You can look away.</h2>
       <p>While you work in another app, a notification tells you when Claude waits, fails or finishes. It shows the command it wants to run, its question, or the first line of its answer. Click it and you are in that terminal.</p>
-      <p>The number in the Dock counts the terminals that have something for you. In Skein, <kbd>⇧⌘U</kbd> takes you from one to the next.</p>
+      <p>A program that asks for a password counts too, such as a long installation that needs <code>sudo</code> at its end.</p>
+      <p>The number in the Dock counts the terminals that have something for you, and a right-click on the icon lists them. In Skein, <kbd>⇧⌘U</kbd> takes you from one to the next.</p>
     </div>
   </section>
 
@@ -164,9 +165,26 @@
     </div>
     <div class="text">
       <h2>Your shell knows more than you type.</h2>
-      <p>Tab shows what your own zsh, fish or bash can complete, with the meaning of each option it knows. Earlier commands show in gray while you type.</p>
+      <p>Tab shows what your own zsh, fish or bash can complete, with the meaning of each option it knows. If your shell has nothing for <code>kubectl</code>, <code>npm</code> and others like them, Skein asks the program itself. Earlier commands show in gray while you type.</p>
       <p>If you do not know the command, type <code class="path"># what takes the most space here</code> and press Tab. An agent on your Mac, such as Claude, writes it. You read it, and Return runs it.</p>
+      <p>If you only mistyped a name, as in <code>gti status</code>, <kbd>⇧⌘I</kbd> puts in the right one, without an agent.</p>
     </div>
+  </section>
+
+  <section class="git page" id="git">
+    <div class="text">
+      <h2>Read it before you commit it.</h2>
+      <p>The bar at the bottom of the window shows the branch, the changes and the next step, such as Push 1. Click the changes to see what is different in each file.</p>
+      <p>You commit the files that you saw. One that an agent adds in the meantime waits for the next commit.</p>
+      <p>Skein runs the Git of your Mac, with your settings, keys and hooks.</p>
+    </div>
+    <picture>
+      <source srcset="images/git-narrow-dark.png" width="400" height="330" media="(max-width: 760px) and (prefers-color-scheme: dark)">
+      <source srcset="images/git-narrow-light.png" width="400" height="330" media="(max-width: 760px)">
+      <source srcset="images/git-dark.png" media="(prefers-color-scheme: dark)">
+      <img src="images/git-light.png" width="881" height="330" loading="lazy"
+        alt="Two changed files, callback.ts and callback.test.ts, with a message for the commit and the buttons Commit and Push and Commit">
+    </picture>
   </section>
 
   <section class="sizes page">
@@ -242,12 +260,24 @@
         <dd>Skein looks for new commits on the host of the repository that you are in, which you can turn off. If you connect an account on GitHub or GitLab, it also asks there about your branch. Completions come from your shell and from the programs themselves, and a program can ask its own server. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
       </div>
       <div>
-        <dt>What can it do with Git?</dt>
-        <dd>The bar at the bottom shows the branch, the changes and the next step. You commit, pull, push, switch branches and open requests from there. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are.</dd>
+        <dt>What else can it do with Git?</dt>
+        <dd>You pull, push, switch branches, clone and open pull or merge requests. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are. Creating repositories and requests is new, and so far only tested against stand-ins for both.</dd>
+      </div>
+      <div>
+        <dt>Can other apps read my passwords?</dt>
+        <dd>Not while <code>sudo</code> or <code>ssh</code> asks for one: Skein then keeps your keys from other apps. It does not notice a program on another computer that asks through <code>ssh</code>. For that, turn on Secure Keyboard Entry in the Skein menu.</dd>
       </div>
       <div>
         <dt>Can I close something by accident?</dt>
         <dd>Skein asks first while Claude is busy, a program is running, or something in the background listens on a port.</dd>
+      </div>
+      <div>
+        <dt>Can I use several windows?</dt>
+        <dd>Yes. <kbd>⇧⌘N</kbd> opens one, and a workspace can move to another while its terminals go on. Keep in Front in the Window menu leaves a window over all other apps.</dd>
+      </div>
+      <div>
+        <dt>How do I find my way in a long output?</dt>
+        <dd>While you scroll up, the command stays in view at the upper edge, and a click goes back to it. <kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> go from one command to the next.</dd>
       </div>
       <div>
         <dt>How do I copy what a command wrote?</dt>
@@ -259,7 +289,7 @@
       </div>
       <div>
         <dt>Does it work with VoiceOver?</dt>
-        <dd>Skein gives VoiceOver the text of a terminal, the cursor and the selection. This is new, and not yet tried with VoiceOver itself.</dd>
+        <dd>Skein gives VoiceOver the title and the text of each terminal, the cursor and the selection. This is new, and not yet tried with VoiceOver itself.</dd>
       </div>
       <div>
         <dt>Which shell do I need?</dt>
@@ -273,6 +303,10 @@
         <dt>Does it work with other agents?</dt>
         <dd>Gemini CLI shows its states too, after <code>sk install</code>. Codex and Copilot CLI are built in, but not yet tested with the real programs. Without an agent, Skein is a terminal with workspaces, tabs and splits.</dd>
       </div>
+      <div>
+        <dt>Is there a DMG?</dt>
+        <dd>Not yet. macOS blocks an app from a website until Apple has checked it, and that needs a paid developer account. Homebrew installs the finished app without that block.</dd>
+      </div>
     </dl>
   </section>
 
@@ -281,15 +315,14 @@
   <section class="install" id="install">
     <div class="page">
       <div class="text">
-        <h2>Build it yourself.</h2>
-        <p>Skein is free and open source. There is no download yet, so you build the app on your Mac. You need macOS 15 or later and Xcode.</p>
+        <h2>Ready in a minute.</h2>
+        <p>Skein is free and open source. <a href="https://brew.sh">Homebrew</a> installs the finished app, for Apple silicon and Intel, on macOS 15 or later.</p>
       </div>
       <div class="steps">
-        <pre id="steps" tabindex="0"><code>git clone https://github.com/benklingeler/<wbr>skein.git
-cd skein
-scripts/bundle.sh
-open build/Skein.app</code></pre>
+        <pre id="steps" tabindex="0"><code>brew install benklingeler/<wbr>tap/skein
+skein</code></pre>
         <button type="button" id="copy" hidden>Copy commands</button>
+        <p><code>brew upgrade skein</code> gets a new version. You can also <a href="https://github.com/benklingeler/skein#build-it-yourself">build it yourself</a>.</p>
       </div>
     </div>
   </section>
@@ -299,7 +332,7 @@ open build/Skein.app</code></pre>
 <footer>
   <div class="page">
     <p>A skein is a flock flying in a V: many sessions, one direction.</p>
-    <p>Terminals drawn by <a href="https://ghostty.org">Ghostty</a>'s engine. Status icons from <a href="https://www.figma.com/community/file/1166831539721848736">Solar</a> by 480 Design, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Skein is not made by Anthropic.</p>
+    <p>Terminals drawn by <a href="https://ghostty.org">Ghostty</a>'s engine. Status icons from <a href="https://www.figma.com/community/file/1166831539721848736">Solar</a> by 480 Design, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Skein is not made by Anthropic or GitHub.</p>
   </div>
 </footer>
 

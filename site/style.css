@@ -379,6 +379,16 @@ h1 span { display: block; white-space: nowrap; }
 /* The hint stands under the start of the line, 33 points from its edge. */
 .sheet img.answer { width: calc(350 * var(--pt)); margin-left: calc((2 * 7.8 - 33) * var(--pt)); }
 
+/* Git */
+.git {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  align-items: center;
+  gap: clamp(40px, 5vw, 88px);
+  padding-top: var(--between);
+}
+.git img { width: 100%; height: auto; border-radius: 12px; outline: 1px solid var(--edge); }
+
 /* Window sizes */
 .sizes { padding-top: var(--between); }
 .sizes .text {
@@ -468,6 +478,7 @@ pre {
   line-height: 1.95;
 }
 pre code { font-size: inherit; }
+.steps p { margin-top: 24px; }
 .install button { margin-top: 24px; background: var(--paper); color: var(--ink); }
 .install button:hover { background: color-mix(in srgb, var(--paper) 86%, var(--ink)); }
 
@@ -501,7 +512,7 @@ footer a { white-space: nowrap; }
   .states li > div { padding-right: var(--gutter); }
   .trace { grid-column: 1 / -1; width: calc(100% + var(--gutter)); margin-left: calc(-1 * var(--gutter)); height: 64px; }
   [data-trace="waiting"] .trace { margin-top: 10px; }
-  .away, .usage, .typing, .commands, .details, .install .page { grid-template-columns: minmax(0, 1fr); }
+  .away, .usage, .typing, .git, .commands, .details, .install .page { grid-template-columns: minmax(0, 1fr); }
   .away .text, .typing .text { order: -1; }
   /* The menu needs the whole width to be readable. */
   .typed { margin-inline: calc(8px - var(--gutter)); }

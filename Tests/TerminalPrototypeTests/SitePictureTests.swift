@@ -43,6 +43,7 @@ struct SitePictureTests {
         try await save(window, "window-\(theme).png")
         try await save(window, "window-\(theme).avif")
         try await saveCard(TerminalCard(pane: store.panes[1]), in: window.appearance, "card-\(theme).png")
+        try await drawGitPanel(of: repository, in: window.appearance, theme)
         for (index, scene) in Self.scenes.enumerated() {
             scene(store.panes)
             try await Task.sleep(for: .seconds(1))
@@ -52,6 +53,22 @@ struct SitePictureTests {
         for width in stride(from: 380, through: 1180, by: 50) {
             window.setContentSize(NSSize(width: width, height: 600))
             try await save(window, "width-\(width)-\(theme).avif", quality: 0.5)
+        }
+    }
+
+    /// The changes of the first project, with one of the files. The narrow picture, for phones, has only the list.
+    private func drawGitPanel(of repository: GitRepository, in appearance: NSAppearance?, _ theme: String) async throws {
+        repository.draft = "Go back to that page after the login"
+        defer { repository.draft = "" }
+        let model = GitPanelModel(repository: repository)
+        let actions = GitPanelActions(open: { _ in }, openFolder: { _ in }, ask: { _ in }, menu: { NSMenu() }, sync: {})
+        for (name, detail) in [("git", 480), ("git-narrow", 0)] as [(String, CGFloat)] {
+            model.columns.detail = detail
+            model.detail = detail > 0 ? .file("src/auth/callback.ts") : nil
+            await model.read()
+            let width = model.columns.list + (detail > 0 ? detail + 1 : 0)
+            let panel = GitPanelView(model: model, actions: actions, isAlone: false).frame(width: width, height: 330)
+            try await saveCard(panel, in: appearance, "\(name)-\(theme).png")
         }
     }
 
@@ -101,6 +118,23 @@ struct SitePictureTests {
 
     // MARK: - The made-up projects
 
+    /// The file that the first session works on, with the same line numbers as in its terminal.
+    private static func callback(_ end: String) -> String {
+        String(repeating: "\n", count: 33) + """
+        export async function callback(request: Request) {
+          const query = new URL(request.url).searchParams
+          const code = query.get("code")
+          if (!code) {
+            return redirect("/login")
+          }
+
+          await exchange(code)
+        \(end)
+        }
+
+        """
+    }
+
     /// The projects are real repositories. GitHub is made up, and knows a request for the first one.
     private static func makeSandbox() async throws -> GitSandbox {
         let github = FakeHost([
@@ -131,9 +165,14 @@ struct SitePictureTests {
         let commit = try await sandbox.git("rev-parse", "HEAD", in: storefront)
         github["GET repos/acme/storefront/commits/\(commit)/check-runs"] =
             #"{"check_runs": [{"status": "completed", "conclusion": "success"}]}"#
-        try sandbox.write("export {}\n", to: "\(storefront)/src/auth/callback.ts")
+        try sandbox.write(callback("  redirect(\"/\")"), to: "\(storefront)/src/auth/callback.ts")
         try await sandbox.commit("Keep the page people came from", in: storefront)
-        try sandbox.write("export default {}\n", to: "\(storefront)/src/auth/callback.ts")
+        let change = """
+          const next = query.get("next")
+          const local = isLocal(next)
+          redirect(local ? next : "/")
+        """
+        try sandbox.write(callback(change), to: "\(storefront)/src/auth/callback.ts")
         try sandbox.write("export {}\n", to: "\(storefront)/src/auth/callback.test.ts")
 
         try await accounts.connect(

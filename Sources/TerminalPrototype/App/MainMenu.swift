@@ -9,6 +9,7 @@ enum MainMenu {
             shellMenu(controller),
             editMenu(controller),
             commandMenu(controller),
+            gitMenu(controller),
             viewMenu(controller),
             goMenu(controller),
             windows,
@@ -125,6 +126,10 @@ enum MainMenu {
 
     private static func editMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "Edit")
+        // For the fields. AppKit has no names for them.
+        menu.addItem(item("Undo", Selector(("undo:")), "z"))
+        menu.addItem(item("Redo", Selector(("redo:")), "z", [.command, .shift]))
+        menu.addItem(.separator())
         menu.addItem(item("Cut", #selector(NSText.cut), "x"))
         menu.addItem(item("Copy", #selector(NSText.copy(_:)), "c"))
         menu.addItem(item("Paste", #selector(NSText.paste), "v"))
@@ -187,11 +192,46 @@ enum MainMenu {
         return menu
     }
 
+    private static func gitMenu(_ controller: MainWindowController) -> NSMenu {
+        let menu = NSMenu(title: "Git")
+        menu.addItem(item(
+            "Changes", #selector(MainWindowController.showChanges), "g", [.command, .control], target: controller
+        ))
+        menu.addItem(item(
+            "Switch Branch…", #selector(MainWindowController.switchBranch), "b", [.command, .control], target: controller
+        ))
+        menu.addItem(item("History", #selector(MainWindowController.showHistory), target: controller))
+        menu.addItem(.separator())
+        menu.addItem(item(
+            "Sync", #selector(MainWindowController.syncRepository), "y", [.command, .control], target: controller
+        ))
+        menu.addItem(item("Fetch", #selector(MainWindowController.fetchRepository), target: controller))
+        menu.addItem(item("New Pull Request…", #selector(MainWindowController.openRequest), target: controller))
+        menu.addItem(.separator())
+        menu.addItem(item("Open on GitHub or GitLab", #selector(MainWindowController.openOnHost), target: controller))
+        menu.addItem(item("Copy Web Address", #selector(MainWindowController.copyWebAddress), target: controller))
+        menu.addItem(.separator())
+        menu.addItem(item("New Repository…", #selector(MainWindowController.createRepository), target: controller))
+        menu.addItem(item("Clone Repository…", #selector(MainWindowController.cloneRepository), target: controller))
+        menu.addItem(item(
+            "Open Repository…", #selector(MainWindowController.openRepository), "o", [.command, .shift], target: controller
+        ))
+        menu.addItem(item(
+            "Repositories", #selector(MainWindowController.showRepositories), "r", [.command, .control], target: controller
+        ))
+        menu.addItem(.separator())
+        menu.addItem(item("Accounts…", #selector(MainWindowController.showAccounts), target: controller))
+        return menu
+    }
+
     private static func viewMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "View")
         menu.addItem(item(
             "Fold Sidebar", #selector(MainWindowController.toggleSidebar), "s", [.command, .control],
             target: controller
+        ))
+        menu.addItem(item(
+            "Hide Status Bar", #selector(MainWindowController.toggleStatusBar), "/", target: controller
         ))
         menu.addItem(.separator())
         menu.addItem(item("Bigger Text", #selector(MainWindowController.increaseFontSize), "+", target: controller))

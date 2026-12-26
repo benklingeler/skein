@@ -14,7 +14,9 @@ struct SearchResult: Identifiable {
     let id: String
     let title: String
     var note = ""
-    let symbol: String
+    var symbol = ""
+    /// Stands in place of the symbol.
+    var mark: HostMark?
     /// The shortcut that does the same without the panel.
     var shortcut = ""
     /// Whether the title is something to type into a terminal.

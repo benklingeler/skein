@@ -166,10 +166,12 @@ private struct QuickSearchRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 9) {
-                Image(systemName: result.symbol)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color.brandMuted)
-                    .frame(width: 18)
+                Group {
+                    if let mark = result.mark { mark } else { Image(systemName: result.symbol) }
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(Color.brandMuted)
+                .frame(width: 18)
                 Text(result.title)
                     .font(result.isCode ? .system(size: 12, design: .monospaced) : .system(size: 13))
                     .lineLimit(1)

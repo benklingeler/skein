@@ -20,11 +20,17 @@ struct MainMenuTests {
         #expect(Set(shortcuts).count == shortcuts.count)
     }
 
+    @Test func aFieldCanTakeTypingBack() throws {
+        let edit = try #require(makeMenu().first { $0.title == "Edit" })
+        #expect(edit.items.prefix(2).map { $0.action?.description } == ["undo:", "redo:"])
+        #expect(edit.items.prefix(2).allSatisfy { $0.target == nil })
+    }
+
     @Test func macOSKnowsTheMenusItAddsTo() throws {
         let menus = try makeMenu()
-        #expect(menus.map(\.title) == ["Skein", "Shell", "Edit", "Command", "View", "Go", "Window", "Help"])
-        #expect(NSApp.windowsMenu === menus[6])
-        #expect(NSApp.helpMenu === menus[7])
+        #expect(menus.map(\.title) == ["Skein", "Shell", "Edit", "Command", "Git", "View", "Go", "Window", "Help"])
+        #expect(NSApp.windowsMenu === menus[7])
+        #expect(NSApp.helpMenu === menus[8])
         #expect(NSApp.servicesMenu != nil)
     }
 

@@ -17,6 +17,10 @@ final class PaneAreaView: NSView {
     var isSolid = true {
         didSet { for card in cards.values { card.isSolid = isSolid } }
     }
+    /// The bar keeps the distance to the edge of the window by itself.
+    var isAboveBar = false {
+        didSet { if isAboveBar != oldValue { needsLayout = true } }
+    }
 
     /// Whether the store changed since the last sync.
     private var isBehind = false
@@ -111,7 +115,7 @@ final class PaneAreaView: NSView {
     private func arrange(glides: Bool = false) {
         // The toolbar and the sidebar already keep their distance on the other two sides.
         let area = CGRect(
-            x: 0, y: 0, width: max(0, bounds.width - Self.gap), height: max(0, bounds.height - Self.gap)
+            x: 0, y: 0, width: max(0, bounds.width - Self.gap), height: max(0, bounds.height - (isAboveBar ? 0 : Self.gap))
         )
         emptyView.frame = area
         let open = store.active

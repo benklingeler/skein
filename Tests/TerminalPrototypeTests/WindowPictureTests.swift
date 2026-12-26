@@ -7,9 +7,7 @@ import Testing
 /// WINDOW_PICTURES=<folder> scripts/test.sh --filter WindowPictureTests
 /// The split is drawn at several window sizes, the sidebar also alone, as a list and as a rail.
 @Suite(.serialized)
-struct WindowPictureTests {
-    private nonisolated static let folder = ProcessInfo.processInfo.environment["WINDOW_PICTURES"]
-
+struct WindowPictureTests: PictureSuite {
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])
     func everyStateIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -299,6 +297,7 @@ struct WindowPictureTests {
         let window = try #require(main.window)
         window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
         window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.setContentSize(NSSize(width: 900, height: 600))
         window.orderBack(nil)
         defer { window.orderOut(nil) }
 
@@ -315,10 +314,9 @@ struct WindowPictureTests {
         ]
         for (name, search, text) in searches {
             main.quickSearch.show(search, over: window)
-            let panel = try #require(main.quickSearch.panel)
             try await Task.sleep(for: .milliseconds(300))
             search.text = text
-            try await save(panel, "search-\(name)-\(theme)")
+            try await save(window, "search-\(name)-\(theme)")
         }
         main.quickSearch.close()
         store.services.snippets.save(Snippet(name: "Logs", command: "tail -f /var/log/system.log"))
@@ -338,33 +336,17 @@ struct WindowPictureTests {
     func theLevelQuestionIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         let window = NSWindow(
-            contentRect: NSRect(x: -4000, y: -4000, width: 600, height: 400), styleMask: [.titled],
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled],
             backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
-        window.orderBack(nil)
+        try showBehindDesktop(window)
         defer { window.close() }
         let settings = AppSettings()
         settings.appStarted(isNew: true)
         LevelQuestion.ask(settings, in: window)
-        try await save(try #require(window.attachedSheet), "level-question-\(theme)")
-    }
-
-    private func saveCard(_ card: some View, in appearance: NSAppearance?, _ name: String) async throws {
-        let content = NSHostingView(rootView: card.background(Color.brandSelection))
-        let window = NSWindow(
-            contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: NSSize(width: 300, height: 100)),
-            styleMask: [.borderless], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.appearance = appearance
-        window.contentView = content
-        window.orderBack(nil)
-        try await Task.sleep(for: .seconds(1))
-        window.setContentSize(content.fittingSize)
-        try await save(window, name)
-        window.close()
+        try await save(window, "level-question-\(theme)")
     }
 
     private func saveSidebar(
@@ -388,15 +370,6 @@ struct WindowPictureTests {
     private func show(_ event: HookEvent, _ title: String, in pane: Pane, since seconds: Double = 0) {
         pane.received(event, isWatched: false, now: .now.addingTimeInterval(-seconds))
         pane.titleChanged(to: title)
-    }
-
-    private func save(_ window: NSWindow, _ name: String) async throws {
-        try await Task.sleep(for: .milliseconds(500))
-        let view = try #require(window.contentView?.superview)
-        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: picture)
-        let folder = try #require(Self.folder)
-        try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "\(name).png"))
     }
 }
 

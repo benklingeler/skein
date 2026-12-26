@@ -21,7 +21,8 @@ final class SettingsWindowController: NSWindowController {
         tabs.add("Appearance", "paintpalette", height: 462, AppearancePage(settings: settings))
         tabs.add("Terminal", "terminal", height: 814, TerminalPage(settings: settings))
         tabs.add("Commands", "text.cursor", height: 456, CommandsPage(settings: settings, services: services))
-        tabs.add("Snippets", "curlybraces", height: 440, SnippetsPage(store: services.snippets))
+        tabs.add(Page.snippets.rawValue, "curlybraces", height: 440, SnippetsPage(store: services.snippets))
+        tabs.add(Page.git.rawValue, "arrow.triangle.branch", height: 640, GitPage(settings: settings, git: services.git))
         tabs.add("Shortcuts", "keyboard", height: 520, ShortcutsPage(settings: settings, shortcuts: shortcuts))
         tabs.add("Detail", "list.bullet.indent", height: 440, DetailPage(settings: settings))
         let window = NSWindow(contentViewController: tabs)
@@ -35,9 +36,14 @@ final class SettingsWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("not used") }
 
-    func showSnippets() {
+    enum Page: String {
+        case snippets = "Snippets"
+        case git = "Git"
+    }
+
+    func open(_ page: Page) {
         guard let tabs = contentViewController as? NSTabViewController,
-              let index = tabs.tabViewItems.firstIndex(where: { $0.label == "Snippets" }) else { return }
+              let index = tabs.tabViewItems.firstIndex(where: { $0.label == page.rawValue }) else { return }
         tabs.selectedTabViewItemIndex = index
     }
 }

@@ -10,6 +10,8 @@ final class MainWindowController: NSWindowController {
     private let titleLeading: NSLayoutConstraint
     private let titleTrailing: NSLayoutConstraint
     let quickSearch = QuickSearchPanel()
+    let gitFocus: GitFocus
+    let gitPanel = GitPanel()
     /// Under which macOS keeps the place of the window.
     let name: String
     /// All windows of the app, or nil for one that stands alone.
@@ -26,7 +28,9 @@ final class MainWindowController: NSWindowController {
         paneArea = PaneAreaView(
             store: store, onNewPane: { controller?.newTab(nil) }, onOpenFile: { controller?.openFile(nil) }
         )
-        let content = Self.belowToolbar(paneArea)
+        gitFocus = GitFocus(store: store)
+        let bar = GitBar(focus: gitFocus, actions: Self.barActions { controller })
+        let content = Self.belowToolbar(BarArea(paneArea, bar: bar, settings: store.services.settings))
         let titleText = Self.hosting(TitleView(store: store))
         titleText.autoresizingMask = [.width, .height]
         title.addSubview(titleText)
@@ -86,6 +90,7 @@ final class MainWindowController: NSWindowController {
         window.setFrameAutosaveName(name)
         observeTitle()
         observeOpacity()
+        connectGit()
     }
 
     @available(*, unavailable)
@@ -226,10 +231,11 @@ final class MainWindowController: NSWindowController {
         }
     }
 
-    /// Another window in front, such as the settings, which the keys for closing mean then.
-    private var otherWindow: NSWindow? {
-        NSApp.keyWindow.flatMap { $0 !== window && $0.styleMask.contains(.closable) ? $0 : nil }
-    }
+    /// Another window in front, such as the settings or a form on this one, which the keys for closing mean then.
+    private var otherWindow: NSWindow? { NSApp.keyWindow.flatMap { closes($0) ? $0 : nil } }
+
+    /// Whether the keys for closing mean a window and not the terminal. A form that waits for an answer only beeps.
+    func closes(_ other: NSWindow) -> Bool { other !== window && !(other is KeyPanel) }
 
     @objc func closePane(_: Any?) {
         if let otherWindow { return otherWindow.performClose(nil) }
@@ -366,7 +372,7 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(moveDividerUp), #selector(moveDividerDown):
             return paneArea.canMoveDivider(.up)
         default:
-            return canPerformCommand(item) ?? true
+            return canPerformCommand(item) ?? canPerformGit(item) ?? true
         }
     }
 }
@@ -375,7 +381,12 @@ extension MainWindowController: NSWindowDelegate {
     func windowDidBecomeKey(_: Notification) {
         store.isWindowActive = true
         windows?.makeCurrent(self)
+        gitFocus.windowBecameKey()
         onActive?()
+    }
+
+    func windowDidChangeOcclusionState(_: Notification) {
+        gitFocus.isVisible = window?.occlusionState.contains(.visible) == true
     }
 
     func windowDidResignKey(_: Notification) { store.isWindowActive = false }
@@ -393,6 +404,8 @@ extension MainWindowController: NSWindowDelegate {
 
     func windowWillClose(_: Notification) {
         quickSearch.close()
+        gitPanel.close()
+        gitFocus.isVisible = false
         windows?.closed(self)
     }
 }

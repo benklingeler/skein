@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var passwordWatch = PasswordWatch { [weak self] in self?.windows?.stores ?? [] }
     private var shortcuts: MenuShortcuts?
     private var settingsController: SettingsWindowController?
+    private var repositoriesController: RepositoriesWindowController?
     private lazy var secureKeyboard = SecureKeyboard { [weak self] in
         guard let controller = self?.windows?.current, controller.window?.isKeyWindow == true else { return false }
         return controller.store.active.focusedPane?.session.asksForPassword == true
@@ -57,10 +58,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showSettings(_: Any?) {
+        showSettings(windows?.services.snippets.draft == nil ? nil : .snippets)
+    }
+
+    private func showSettings(_ page: SettingsWindowController.Page?) {
         guard let services = windows?.services, let shortcuts else { return }
         let controller = settingsController ?? SettingsWindowController(services: services, shortcuts: shortcuts)
         settingsController = controller
-        if services.snippets.draft != nil { controller.showSnippets() }
+        if let page { controller.open(page) }
+        showWindow(of: controller)
+    }
+
+    private func showRepositories() {
+        guard let services = windows?.services else { return }
+        let controller = repositoriesController ?? RepositoriesWindowController(service: services.git) { [weak self] in
+            self?.windows?.current
+        }
+        repositoriesController = controller
+        showWindow(of: controller)
+    }
+
+    private func showWindow(of controller: NSWindowController) {
         // Else a window that is kept in front would hide it.
         if let level = windows?.current?.window?.level { controller.window?.level = level }
         controller.showWindow(nil)
@@ -106,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let services = ShellServices(settings: settings, history: CommandHistory(
             file: Self.folder.appending(path: "commands.jsonl"), isSaving: settings.keepsHistory
         ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")),
-        output: SavedOutput(in: Self.folder))
+        output: SavedOutput(in: Self.folder), git: makeGit(settings))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
         let windows = AppWindows(folder: Self.folder, services: services) { pane, directory, start in
             TerminalSession(
@@ -142,6 +160,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let damage = controller.store.damage, let window = controller.window { show(damage, in: window) }
         }
         if let window = controller.window { LevelQuestion.ask(settings, in: window) }
+    }
+
+    private func makeGit(_ settings: AppSettings) -> GitService {
+        weak var service: GitService?
+        let accounts = AccountStore(
+            file: Self.folder.appending(path: "accounts.json"), vault: Keychain(),
+            tools: { service?.tools ?? AccountTools(path: "", environment: [:]) }
+        )
+        let git = GitService(settings: settings, accounts: accounts) { SSHConfig.load() }
+        service = git
+        git.openPage = { NSWorkspace.shared.open($0) }
+        git.onAccounts = { [weak self] in self?.showSettings(.git) }
+        git.onRepositories = { [weak self] in self?.showRepositories() }
+        git.onNewBranch = { [weak self] in self?.windows?.current?.nameNewBranch(in: $0) }
+        return git
     }
 
     /// Applies settings now and again whenever one that it read changes.

@@ -16,6 +16,9 @@ enum Palette {
     static let mutedText = color(light: "5C666E", dark: "9BA3AA")
     /// Only for what needs the user.
     static let coral = color(light: "C4341D", dark: "FF6A52")
+    /// Only for the lines of a diff: the green and red of our terminal theme.
+    static let added = color(light: "1F7A4D", dark: "6CC495")
+    static let removed = color(light: "C4341D", dark: "FF7A66")
 
     /// What stands behind the text of a terminal with the themes from the settings.
     static func paneBackground(_ settings: AppSettings) -> NSColor {
@@ -37,6 +40,8 @@ extension Color {
     static let brandText = Color(nsColor: Palette.text)
     static let brandMuted = Color(nsColor: Palette.mutedText)
     static let brandCoral = Color(nsColor: Palette.coral)
+    static let brandAdded = Color(nsColor: Palette.added)
+    static let brandRemoved = Color(nsColor: Palette.removed)
 }
 
 extension NSColor {

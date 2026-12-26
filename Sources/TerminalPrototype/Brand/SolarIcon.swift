@@ -13,12 +13,15 @@ enum SolarIcon: String, CaseIterable {
     /// Takes the color of the text around it, like a system symbol.
     var image: NSImage { Self.images[self] ?? NSImage() }
 
-    private static let images = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.drawn()) })
+    private static let images = Dictionary(uniqueKeysWithValues: allCases.map { ($0, NSImage.icon($0.rawValue)) })
+}
 
-    private func drawn() -> NSImage {
+extension NSImage {
+    /// Draws the path data of an icon with a canvas of 24 by 24 in the color of the text around it.
+    static func icon(_ path: String, size: Int = 16) -> NSImage {
         let svg = """
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">\
-        <path fill-rule="evenodd" d="\(rawValue)"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" width="\(size)" height="\(size)" viewBox="0 0 24 24">\
+        <path fill-rule="evenodd" d="\(path)"/></svg>
         """
         let image = NSImage(data: Data(svg.utf8)) ?? NSImage()
         image.isTemplate = true

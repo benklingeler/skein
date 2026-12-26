@@ -41,6 +41,7 @@ final class TerminalSession {
 
     let display = TerminalDisplay()
 
+    private let engine: TerminalEngine
     private let terminal: KeyedTerminalView
     private var cellSize = CGSize.zero
 
@@ -48,6 +49,7 @@ final class TerminalSession {
     init(
         directory: String, environment: [String: String], command: String? = nil, engine: TerminalEngine = .shared
     ) {
+        self.engine = engine
         terminal = KeyedTerminalView(frame: .zero)
         view = terminal
         terminal.configuration = TerminalSurfaceOptions(
@@ -68,6 +70,17 @@ final class TerminalSession {
             let isForProgram = surface?.isMouseCaptured == true && !NSEvent.modifierFlags.contains(.shift)
             return isForProgram ? nil : makeMenu?()
         }
+    }
+
+    isolated deinit { end() }
+
+    /// Ends the shell and what runs in it. SwiftUI can hold a closed terminal for long, so this cannot wait until
+    /// nobody does.
+    func end() {
+        // Without a device the shell never started.
+        guard let surface, let device = device.flatMap(ProcessTable.terminal(at:)) else { return }
+        self.surface = nil
+        ClosedTerminal.end(terminal, surface: surface, device: device, engine: engine)
     }
 
     func focus() {
@@ -181,7 +194,17 @@ final class TerminalSession {
         case nextPrompt = "jump_to_prompt:1"
     }
 
-    private(set) lazy var search = TerminalSearch { [weak self] in _ = self?.surface?.performBindingAction($0) }
+    private(set) lazy var search = TerminalSearch { [weak self] in self?.performSearch($0) }
+
+    private func performSearch(_ action: String) {
+        guard let surface else { return }
+        // Without a text the search ends too.
+        if action == "end_search" || action == "search:" {
+            engine.endSearch(in: surface)
+        } else {
+            surface.performBindingAction(action)
+        }
+    }
 
     private weak var surface: TerminalSurface?
 }

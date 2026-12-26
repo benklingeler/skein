@@ -152,6 +152,7 @@ final class WorkspaceStore {
         guard workspaces.count > 1, let index = workspaces.firstIndex(where: { $0 === workspace }) else { return }
         closed.add(place(of: workspace, at: index))
         release(workspace)
+        workspace.panes.forEach { $0.session.end() }
     }
 
     /// Takes a workspace out for another window, without ending its terminals. Without its last one, the window has
@@ -174,7 +175,9 @@ final class WorkspaceStore {
     /// Ends all terminals and forgets the file, because the window closes. Another window can open them again.
     func end() -> [ClosedPlaces.Place] {
         let places = workspaces.enumerated().map { place(of: $1, at: $0) }
+        let panes = panes
         empty()
+        panes.forEach { $0.session.end() }
         try? FileManager.default.removeItem(at: file)
         return places
     }
@@ -273,6 +276,7 @@ final class WorkspaceStore {
             )))
         }
         workspace.remove(id)
+        pane.session.end()
     }
 
     func reopen() {

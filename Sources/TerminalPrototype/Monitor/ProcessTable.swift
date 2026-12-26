@@ -76,6 +76,12 @@ nonisolated struct ProcessTable: Sendable {
         return names.filter { seen.insert($0).inserted }
     }
 
+    /// The first process of each terminal of an app, which leads a group of its own. Usually it is the `login` around
+    /// the shell.
+    func shells(startedBy app: pid_t) -> [Entry] {
+        entries.filter { $0.parent == app && $0.group == $0.id && $0.terminal != -1 }
+    }
+
     static func terminal(at path: String) -> dev_t? {
         var info = stat()
         return stat(path, &info) == 0 ? info.st_rdev : nil

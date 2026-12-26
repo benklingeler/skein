@@ -1,4 +1,6 @@
 import CoreGraphics
+import Dispatch
+import GhosttyKit
 import GhosttyTerminal
 
 /// The Ghostty instance behind terminals. Only the Engine folder knows about the Ghostty package.
@@ -19,6 +21,24 @@ final class TerminalEngine {
             light: TerminalColors.light(settings).configuration, dark: TerminalColors.dark(settings).configuration
         ))
         controller.setTerminalConfiguration(Self.configuration(for: settings))
+    }
+
+    /// Ends the search in a terminal, for which Ghostty waits until the thread of the search has ended.
+    ///
+    /// That thread first has to tell the main thread something, and all terminals share one short queue for that. A
+    /// program that rings the bell all the time keeps the queue full. If the main thread waited too, nobody would empty
+    /// it, and the app would stop for good. So another thread waits, and this one takes care of the queue.
+    func endSearch(in surface: TerminalSurface) {
+        // Safe, because the main thread does nothing else with the terminal until the search is over.
+        guard let handle = surface.handle else { return }
+        nonisolated(unsafe) let terminal = handle
+        let isOver = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInteractive).async {
+            let action = "end_search"
+            _ = ghostty_surface_binding_action(terminal, action, UInt(action.utf8.count))
+            isOver.signal()
+        }
+        while isOver.wait(timeout: .now() + .milliseconds(1)) == .timedOut { controller.tick() }
     }
 
     /// Around the text, in points.
@@ -65,6 +85,13 @@ final class TerminalEngine {
             config.withCustom("copy-on-select", settings.copiesOnSelect ? "clipboard" : "false")
             config.withCustom("macos-option-as-alt", settings.optionKey.value)
         }
+    }
+}
+
+extension TerminalSurface {
+    /// The terminal in Ghostty's own interface, which the package keeps to itself.
+    var handle: ghostty_surface_t? {
+        Mirror(reflecting: self).children.first { $0.label == "surface" }?.value as? ghostty_surface_t
     }
 }
 

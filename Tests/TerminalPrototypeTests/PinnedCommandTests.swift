@@ -53,4 +53,65 @@ struct PinnedCommandTests {
         try await harness.wait { pinned.command == "for i in {1..5000}; do echo $i; sleep 0.01; done" }
         harness.press(.endOfInput)
     }
+
+    @Test func aCommandThatTheShellTellsLateIsPinned() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let (session, shell) = (harness.pane.session, harness.pane.shell)
+        harness.type("setopt histignorespace; PS1='~ > '")
+        harness.press(.return)
+        try await harness.wait { shell.last != nil && shell.isAtPrompt }
+        // The space keeps the command from the app.
+        harness.type(" seq 1 300")
+        harness.press(.return)
+        try await harness.wait { session.display.scroll.total > 300 && shell.isAtPrompt }
+        let pinned = PinnedCommand(pane: harness.pane)
+        session.scroll(toRow: 150)
+        try await harness.wait { session.display.scroll.offset == 150 }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(pinned.command == nil)
+        _ = shell.received(.started(command: "seq 1 300", prompt: "~ > "))
+        try await harness.wait { pinned.command == "seq 1 300" }
+    }
+
+    @Test func theTextAboveIsKnownInEachRow() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let line = String(repeating: "grün   \u{1F600} 漢字  ", count: 30)
+        harness.type("for i in {1..20}; do echo; echo \"$i \(line)\"; printf '%200s\\n' x; done")
+        harness.press(.return)
+        let session = harness.pane.session
+        try await harness.wait { harness.pane.shell.last != nil && session.display.scroll.total > 100 }
+        try await harness.wait { harness.pane.shell.isAtPrompt }
+        var last = 0
+        for row in 1 ..< session.display.scroll.total - session.display.scroll.visible {
+            session.scroll(toRow: row)
+            try await harness.wait { session.display.scroll.offset == row }
+            let above = try #require(session.textAbove(next: 3), "row \(row)")
+            #expect(above.text.utf8.count >= last && session.text.hasPrefix(above.text))
+            last = above.text.utf8.count
+        }
+        #expect(last > 0)
+    }
+
+    /// Its last line often changes while the app reads the text.
+    @Test func theCommandOfAProgressLineIsPinned() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        harness.type("PS1='~ > '")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.isAtPrompt }
+        let command = "seq 1 300; while :; do printf \"\\r$RANDOM\"; done"
+        harness.type(command)
+        harness.press(.return)
+        let session = harness.pane.session
+        try await harness.wait { session.display.scroll.total > 300 }
+        let pinned = PinnedCommand(pane: harness.pane)
+        for row in 100 ..< 130 {
+            session.scroll(toRow: row)
+            try await harness.wait { pinned.command == command }
+            session.scroll(toRow: 0)
+            try await harness.wait { pinned.command == nil }
+        }
+    }
 }

@@ -101,19 +101,33 @@ final class TerminalSession {
     var text: String { surface?.readScreenText() ?? "" }
 
     /// What was scrolled out at the upper edge, and the first lines below it. Nil also when the program printed
-    /// something in the middle of the reading.
+    /// another line in the middle of the reading.
     func textAbove(next count: Int) -> (text: String, next: [String])? {
         guard display.scroll.offset > 0, let visible = surface?.readScreenText(fromRow: display.scroll.offset)
         else { return nil }
-        let all = text.utf8
-        guard all.count >= visible.utf8.count, all.suffix(visible.utf8.count).elementsEqual(visible.utf8) else {
-            return nil
+        let lineBreak = UInt8(ascii: "\n")
+        func firstLines(of text: some Collection<UInt8>) -> [String] {
+            text.split(separator: lineBreak, maxSplits: count, omittingEmptySubsequences: false).prefix(count)
+                .map { String(decoding: $0, as: UTF8.self) }
         }
-        return (
-            String(decoding: all.dropLast(visible.utf8.count), as: UTF8.self),
-            visible.split(separator: "\n", maxSplits: count, omittingEmptySubsequences: false).prefix(count)
-                .map(String.init)
-        )
+        // Counted in lines from the end, as a program can change its last line at any time.
+        let all = text.utf8
+        var start = all.startIndex
+        var breaksBelow = visible.utf8.count { $0 == lineBreak }
+        for index in all.indices.reversed() where all[index] == lineBreak {
+            if breaksBelow == 0 {
+                start = all.index(after: index)
+                break
+            }
+            breaksBelow -= 1
+        }
+        // The upper edge can lie in the middle of a long line.
+        let next = firstLines(of: visible.utf8)
+        let lines = firstLines(of: all[start...])
+        guard let first = lines.first, let edge = next.first, first.hasSuffix(edge),
+              lines.dropFirst().elementsEqual(next.dropFirst()) else { return nil }
+        let hidden = all[..<all.index(start, offsetBy: first.utf8.count - edge.utf8.count)]
+        return (String(decoding: hidden, as: UTF8.self), next)
     }
 
     var selection: String? { surface?.hasSelection() == true ? surface?.readSelection() : nil }

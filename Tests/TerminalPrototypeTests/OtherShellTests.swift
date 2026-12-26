@@ -82,6 +82,74 @@ struct OtherShellTests {
     }
 
     @Test(arguments: Shell.installed)
+    func theCommandStaysInViewWhileItsOutputIsScrolled(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        let scroll = { harness.pane.session.display.scroll }
+        // By default, only fish keeps commands with a space in front out of the history, and out of the app.
+        harness.type("set HISTCONTROL ignorespace; HISTCONTROL=ignorespace true")
+        if shell == .bash { harness.type("; HISTCONTROL=ignorespace") }
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.takesLines }
+        harness.type("seq 1 300")
+        harness.press(.return)
+        try await harness.wait { scroll().total > 300 && harness.pane.shell.takesLines }
+        harness.type(" seq 1001 1300")
+        harness.press(.return)
+        try await harness.wait { scroll().total > 600 && harness.pane.shell.takesLines }
+        #expect(harness.pane.session.text.contains(" seq 1001 1300\n1001\n"), "Skein itself prints nothing")
+
+        let pinned = PinnedCommand(pane: harness.pane)
+        harness.pane.session.scroll(toRow: 150)
+        try await harness.wait { pinned.command == "seq 1 300" }
+        harness.pane.session.scroll(toRow: 450)
+        try await harness.wait { scroll().offset == 450 && pinned.command == nil }
+        harness.pane.session.scroll(toRow: 150)
+        try await harness.wait { pinned.command == "seq 1 300" }
+        pinned.goToCommand()
+        try await harness.wait { pinned.command == nil && scroll().offset < 20 }
+    }
+
+    @Test(arguments: Shell.installed)
+    func theTextStaysWhereItIsWhenACommandEnds(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        let session = harness.pane.session
+        harness.type("seq 1 300; sleep 1; seq 301 310")
+        harness.press(.return)
+        try await harness.wait { session.display.scroll.total > 300 }
+        session.scroll(toRow: 150)
+        try await harness.wait { session.display.scroll.offset == 150 }
+        try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.takesLines }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(session.display.scroll.offset == 150)
+    }
+
+    @Test(arguments: Shell.installed)
+    func aMistypedProgramIsCorrected(shell: Shell) async throws {
+        let agents = try FakeAgents(["frobnicate": ""])
+        defer { agents.remove() }
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let services = agents.services(.off)
+        let harness = try await Self.harness(shell, home: home, services: services)
+        defer { harness.close() }
+        // The shell has reported the PATH of the user, without the stand-in.
+        services.shellStarted(path: agents.path, history: "")
+        harness.type("frobnciate --all")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.canFix }
+        harness.pane.shell.fixLast()
+        let hint = "There is no program \"frobnciate\". This runs \"frobnicate\"."
+        try await harness.wait { harness.pane.shell.question.state == .answered(hint) }
+        #expect(harness.pane.shell.line == "frobnicate --all")
+    }
+
+    @Test(arguments: Shell.installed)
     func foldersAreOfferedWhileTypingAndTabTakesThem(shell: Shell) async throws {
         let home = try Self.makeHome(for: shell)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -380,6 +448,42 @@ struct OtherShellTests {
         harness.pane.shell.edit(.run("echo 'run by the app'"))
         try await harness.wait { harness.pane.shell.last?.record.command == "echo 'run by the app'" }
         #expect(harness.pane.shell.last?.record.exitCode == 0)
+    }
+
+    @Test(arguments: Shell.installed)
+    func anAgentSeesWhatAFailedCommandPrinted(shell: Shell) async throws {
+        let agents = try FakeAgents(["claude": """
+        case "$(cat)" in *"output:"*"the disk is full"*"Question:"*) echo "echo fixed"; echo Repairs it. ;; esac
+        """])
+        defer { agents.remove() }
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let services = agents.services()
+        let harness = try await Self.harness(shell, home: home, services: services)
+        defer { harness.close() }
+        services.shellStarted(path: agents.path, history: "")
+
+        harness.type("echo the disk is 'full'; false")
+        harness.press(.return)
+        // Fish reports its prompt before it draws it.
+        try await harness.wait { harness.pane.shell.canFix && harness.pane.shell.lastOutput == "the disk is full" }
+        harness.pane.shell.fixLast()
+        try await harness.wait { harness.pane.shell.question.state == .answered("Repairs it.") }
+        #expect(harness.pane.shell.line == "echo fixed")
+    }
+
+    @Test(arguments: Shell.installed)
+    func theMenuStaysClosedInTheMiddleOfAWord(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type("echo x")
+        harness.press(.left)
+        harness.type("apples")
+        try await harness.wait { harness.pane.shell.line == "echo applesx" }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(labels(harness).isEmpty)
     }
 }
 

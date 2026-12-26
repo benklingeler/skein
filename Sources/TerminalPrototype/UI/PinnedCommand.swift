@@ -7,8 +7,23 @@ final class PinnedCommand {
     private(set) var command: String?
 
     @ObservationIgnored private let pane: Pane
-    @ObservationIgnored private var offset: Int?
+    /// What the last search depended on.
+    @ObservationIgnored private var searched: Place?
     @ObservationIgnored private var search: Task<Void, Never>?
+
+    private struct Place: Equatable {
+        let row: Int
+        /// The shell can tell a command after its output is here.
+        let commands: Int
+        let prompts: Int
+    }
+
+    private var place: Place {
+        Place(
+            row: pane.session.display.scroll.offset, commands: pane.shell.commands.count,
+            prompts: pane.shell.prompts.count
+        )
+    }
 
     init(pane: Pane) {
         self.pane = pane
@@ -33,30 +48,29 @@ final class PinnedCommand {
         guard pane.settings.pinsCommand, pane.agent == nil, scroll.isPossible, scroll.below > 0, scroll.offset > 0 else {
             search?.cancel()
             search = nil
-            offset = nil
+            searched = nil
             return show(nil)
         }
         // More output at the end changes nothing at the top.
-        if scroll.offset != offset { searchSoon() }
+        if place != searched { searchSoon() }
     }
 
     /// Not for each row while the user scrolls.
     private func searchSoon() {
         guard search == nil else { return }
         search = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled, let self else { return }
-            search = nil
-            // The bar lies on two rows, and a prompt can have more than one.
-            guard let above = pane.session.textAbove(next: 3) else {
-                // What came in between tells that there is more to scroll, which starts the next search.
-                offset = nil
-                return
+            // Until the program adds no line in the middle of the reading.
+            while true {
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled, let self else { return }
+                // The bar lies on two rows, and a prompt can have more than one.
+                guard let above = pane.session.textAbove(next: 3) else { continue }
+                search = nil
+                searched = place
+                return show(CommandOutput.command(
+                    above: above.text, next: above.next, prompts: pane.shell.prompts, commands: pane.shell.commands
+                ))
             }
-            offset = pane.session.display.scroll.offset
-            show(CommandOutput.command(
-                above: above.text, next: above.next, prompts: pane.shell.prompts, commands: pane.shell.commands
-            ))
         }
     }
 

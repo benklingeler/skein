@@ -32,10 +32,12 @@ function _skein_send {
 
 typeset -gi _skein_line_id=0
 typeset -g _skein_line= _skein_cursor= _skein_asked=
+# Whether the app does not know the line yet, and whether that one is longer or shorter than what it knows.
+typeset -gi _skein_is_untold=0 _skein_is_typed=0
 
 function _skein_line_started {
     [[ ! -r "$_skein_settings" ]] || builtin source -- "$_skein_settings"
-    _skein_line= _skein_cursor=0 _skein_asked=
+    _skein_line= _skein_cursor=0 _skein_asked= _skein_is_untold=0 _skein_is_typed=0
     _skein_take_tab
     (( ++_skein_line_id ))
     local keys=emacs
@@ -44,15 +46,28 @@ function _skein_line_started {
 }
 
 function _skein_line_changed {
-    if [[ "$BUFFER" == "$_skein_line" && "$CURSOR" == "$_skein_cursor" ]]; then return 0; fi
-    local is_typed=$(( $#BUFFER != $#_skein_line ))
-    _skein_line="$BUFFER" _skein_cursor=$CURSOR
-    _skein_suggest
-    # The rest of a paste is still on its way.
-    (( ! PENDING && ! KEYS_QUEUED_COUNT )) || return 0
+    if [[ "$BUFFER" != "$_skein_line" || "$CURSOR" != "$_skein_cursor" ]]; then
+        (( $#BUFFER == $#_skein_line )) || _skein_is_typed=1
+        _skein_line="$BUFFER" _skein_cursor=$CURSOR _skein_is_untold=1
+        _skein_suggest
+    fi
+    # The rest of a paste can still be on its way.
+    (( _skein_is_untold && ! PENDING && ! KEYS_QUEUED_COUNT )) || return 0
+    local is_typed=$_skein_is_typed
+    _skein_is_untold=0 _skein_is_typed=0
     (( ++_skein_line_id ))
     _skein_send line $_skein_line_id $CURSOR "$BUFFER"
     if (( _skein_menu && _skein_typing && is_typed )); then _skein_ask_typed; fi
+    return 0
+}
+
+# The bracketed-paste-magic of zsh, which oh-my-zsh uses, shows a paste and then waits for the next key before anyone
+# else hears of the new line. This runs right before that.
+function _skein_line_pasted {
+    local text="${PASTED//$'\r'/$'\n'}"
+    _skein_line="$LBUFFER$text$RBUFFER" _skein_cursor=$(( $#LBUFFER + $#text )) _skein_is_untold=0
+    (( ++_skein_line_id ))
+    _skein_send line $_skein_line_id $_skein_cursor "$_skein_line"
     return 0
 }
 
@@ -404,6 +419,9 @@ function _skein_setup {
     add-zle-hook-widget line-init _skein_line_started
     add-zle-hook-widget line-pre-redraw _skein_line_changed
     add-zle-hook-widget line-finish _skein_line_finished
+    local -a paste_hooks
+    zstyle -a :bracketed-paste-magic paste-finish paste_hooks
+    zstyle :bracketed-paste-magic paste-finish $paste_hooks _skein_line_pasted
     add-zsh-hook preexec _skein_command_starts
     add-zsh-hook precmd _skein_command_ended
     # Without a .zshrc, as on a new Mac, nobody has loaded the completions of zsh.

@@ -45,6 +45,24 @@ struct ClosedTerminalTests {
         }
     }
 
+    /// Animations of macOS can take all shared threads, and they wait for the main thread.
+    @Test func aSearchEndsWithoutAFreeSharedThread() async throws {
+        try await run("sleep 60") { session in
+            session.search.open()
+            session.search.change(to: "a")
+            try await Task.sleep(for: .milliseconds(100))
+            let gate = DispatchSemaphore(value: 0)
+            let threads = 200
+            for _ in 0 ..< threads {
+                DispatchQueue.global(qos: .userInteractive).async { _ = gate.wait(timeout: .now() + 3) }
+            }
+            try await Task.sleep(for: .milliseconds(200))
+            let time = ContinuousClock().measure { session.search.close() }
+            for _ in 0 ..< threads { gate.signal() }
+            #expect(time < .seconds(1))
+        }
+    }
+
     @Test func aTerminalClosesWhileAnotherIsBusy() async throws {
         try await run(Self.bells) { _ in
             for _ in 0 ..< 5 {

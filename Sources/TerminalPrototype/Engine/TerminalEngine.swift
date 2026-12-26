@@ -1,5 +1,5 @@
 import CoreGraphics
-import Dispatch
+import Foundation
 import GhosttyKit
 import GhosttyTerminal
 
@@ -33,11 +33,14 @@ final class TerminalEngine {
         guard let handle = surface.handle else { return }
         nonisolated(unsafe) let terminal = handle
         let isOver = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInteractive).async {
+        // Not a shared thread: animations of macOS can hold all of them while they wait for the main thread.
+        let thread = Thread {
             let action = "end_search"
             _ = ghostty_surface_binding_action(terminal, action, UInt(action.utf8.count))
             isOver.signal()
         }
+        thread.qualityOfService = .userInteractive
+        thread.start()
         while isOver.wait(timeout: .now() + .milliseconds(1)) == .timedOut { controller.tick() }
     }
 

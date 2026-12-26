@@ -85,6 +85,23 @@ struct CommandOutputTests {
         ) == "1")
     }
 
+    @Test(arguments: [
+        ("~ ❯ ls\none\n~ ❯ make all\nbuilding\n", "error: no rule", "make all"),
+        ("~ ❯ make all      12:30\nbuilding\n", "error: no rule", "make all"),
+        ("~/app main\n❯ make all\nbuilding\n", "error: no rule", "make all"),
+        ("~ ❯ make all\nbuilding\n", "~ ❯ ls", nil),
+        ("~ ❯ make all\nbuilding\n", "~ ❯", nil),
+        ("~ ❯ make all\n~ ❯  secret\nbuilding\n", "more", nil),
+        ("~ ❯ make all\n+ ls\n- ls\n", "more", "make all"),
+        ("Restored\nold output\n", "more", nil),
+        ("", "more", nil),
+    ] as [(String, String, String?)])
+    func theCommandAboveIsFound(text: String, next: String, command: String?) {
+        #expect(CommandOutput.command(
+            above: text, next: ["", next], prompts: ["~ ❯", "", "$(starship prompt)"], commands: ["ls", "make all"]
+        ) == command)
+    }
+
     @Test func onlyTheEndOfALongOutputIsAsked() {
         let output = (1 ... 500).map(String.init).joined(separator: "\n")
         #expect(CommandOutput.end(of: output, lines: 3) == "498\n499\n500")

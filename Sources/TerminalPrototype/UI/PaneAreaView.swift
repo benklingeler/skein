@@ -220,6 +220,7 @@ private final class PaneCardView: NSView {
 
     private let progress: NSView
     private let linkHint: NSView
+    private let pinnedCommand: NSView
     private let scrollbar: PaneScrollbar
 
     private let settings: AppSettings
@@ -230,6 +231,7 @@ private final class PaneCardView: NSView {
         session = pane.session
         progress = Self.overlay(ProgressLine(pane: pane))
         linkHint = Self.overlay(LinkHint(display: pane.session.display))
+        pinnedCommand = PinnedCommandView(pinned: PinnedCommand(pane: pane))
         scrollbar = PaneScrollbar(session: pane.session)
         completionMenu = pane.shell.menu
         completionPopup = CompletionPopup(session: pane.session, shell: pane.shell)
@@ -238,7 +240,7 @@ private final class PaneCardView: NSView {
         layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        for view in [session.view, scrollbar, linkHint, progress] { addSubview(view) }
+        for view in [session.view, scrollbar, linkHint, pinnedCommand, progress] { addSubview(view) }
         session.setVisible(true)
         observeSearch()
         observeBackground()
@@ -305,6 +307,7 @@ private final class PaneCardView: NSView {
         guard isOpen else {
             if let findBar { findBar.fadeOut { findBar.removeFromSuperview() } }
             findBar = nil
+            needsLayout = true
             return
         }
         let bar = NSHostingView(rootView: FindBar(search: session.search) { [session] in
@@ -368,6 +371,13 @@ private final class PaneCardView: NSView {
         let width = min(Self.findBarWidth, bounds.width - 2 * Self.findBarMargin)
         findBar?.frame = CGRect(
             x: bounds.width - Self.findBarMargin - width, y: Self.findBarMargin, width: width, height: FindBar.height
+        )
+        // Only beside the find bar. Two bars one below the other would hide too much of the text.
+        pinnedCommand.isHidden = findBar != nil && bounds.width < 2 * Self.findBarWidth
+        pinnedCommand.frame = CGRect(
+            x: Self.findBarMargin, y: Self.findBarMargin,
+            width: max(0, bounds.width - 2 * Self.findBarMargin - (findBar == nil ? 0 : width + Self.findBarMargin)),
+            height: findBar == nil ? PinnedCommandBar.height : FindBar.height
         )
     }
 }

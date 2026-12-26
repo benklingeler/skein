@@ -1,0 +1,126 @@
+import Observation
+import SwiftUI
+
+/// The command whose output fills the terminal while the user reads it further up.
+@Observable
+final class PinnedCommand {
+    private(set) var command: String?
+
+    @ObservationIgnored private let pane: Pane
+    @ObservationIgnored private var offset: Int?
+    @ObservationIgnored private var search: Task<Void, Never>?
+
+    init(pane: Pane) {
+        self.pane = pane
+        observe()
+    }
+
+    func goToCommand() {
+        pane.session.perform(.previousPrompt)
+    }
+
+    private func observe() {
+        withObservationTracking {
+            update()
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe() }
+        }
+    }
+
+    private func update() {
+        let scroll = pane.session.display.scroll
+        // At the end, the title of the window names the command. An agent is one long command.
+        guard pane.settings.pinsCommand, pane.agent == nil, scroll.isPossible, scroll.below > 0, scroll.offset > 0 else {
+            search?.cancel()
+            search = nil
+            offset = nil
+            return show(nil)
+        }
+        // More output at the end changes nothing at the top.
+        if scroll.offset != offset { searchSoon() }
+    }
+
+    /// Not for each row while the user scrolls.
+    private func searchSoon() {
+        guard search == nil else { return }
+        search = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(80))
+            guard !Task.isCancelled, let self else { return }
+            search = nil
+            // The bar lies on two rows, and a prompt can have more than one.
+            guard let above = pane.session.textAbove(next: 3) else {
+                // What came in between tells that there is more to scroll, which starts the next search.
+                offset = nil
+                return
+            }
+            offset = pane.session.display.scroll.offset
+            show(CommandOutput.command(
+                above: above.text, next: above.next, prompts: pane.shell.prompts, commands: pane.shell.commands
+            ))
+        }
+    }
+
+    private func show(_ command: String?) {
+        if command != self.command { self.command = command }
+    }
+}
+
+struct PinnedCommandBar: View {
+    static let height: CGFloat = 28
+
+    let pinned: PinnedCommand
+    @State private var isHovered = false
+
+    var body: some View {
+        ZStack {
+            if let command = pinned.command {
+                Button(action: pinned.goToCommand) {
+                    HStack(spacing: 8) {
+                        Text(command)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(Color.brandText)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 11))
+                            .foregroundStyle(isHovered ? Color.brandText : .brandMuted)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(maxHeight: .infinity)
+                    .background(Color.brandSelection, in: .rect(cornerRadius: 8))
+                    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.brandLine) }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .onHover { isHovered = $0 }
+                .help("Go to this command")
+                .accessibilityLabel("Go to the command \(command)")
+                .transition(.opacity)
+            }
+        }
+        .fades(with: pinned.command == nil)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Takes the mouse only while there is a command to click.
+final class PinnedCommandView: NSHostingView<PinnedCommandBar> {
+    private let pinned: PinnedCommand
+
+    init(pinned: PinnedCommand) {
+        self.pinned = pinned
+        super.init(rootView: PinnedCommandBar(pinned: pinned))
+        sizingOptions = []
+        safeAreaRegions = []
+    }
+
+    @available(*, unavailable)
+    required init(rootView _: PinnedCommandBar) { fatalError("not used") }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { pinned.command == nil ? nil : super.hitTest(point) }
+}

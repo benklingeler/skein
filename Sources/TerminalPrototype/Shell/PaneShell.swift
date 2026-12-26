@@ -54,6 +54,9 @@ final class PaneShell {
     private(set) var running: RunningCommand?
     private(set) var last: (command: RunningCommand, record: CommandRecord)?
 
+    /// The first lines of the commands that ran here, and what stood in front of them.
+    @ObservationIgnored private(set) var commands: Set<String> = []
+    @ObservationIgnored private(set) var prompts: Set<String> = []
     @ObservationIgnored private(set) var line = ""
     @ObservationIgnored private let services: ShellServices
     @ObservationIgnored private let door: ShellDoor
@@ -125,6 +128,10 @@ final class PaneShell {
             isAtPrompt = false
             door.close()
             running = RunningCommand(command: command, prompt: prompt, start: .now)
+            if let first = command.split(whereSeparator: \.isNewline).first {
+                commands.insert(first.trimmingCharacters(in: .whitespaces))
+            }
+            prompts.insert(prompt.withoutEscapes.trimmingCharacters(in: .whitespaces))
         case let .finished(record):
             if let running { last = (running, record) }
             running = nil

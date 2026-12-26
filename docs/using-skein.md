@@ -84,6 +84,8 @@ Cmd+F searches one terminal and its scrollback. Return goes to the next match, f
 
 ## Commands and their output
 
+While you scroll up through a long output, its command stays in view at the upper edge. A click on it goes there. The Terminal page of the settings can turn this off.
+
 Cmd+Up and Cmd+Down go from one command to the next in the output. Shift+Cmd+C copies what the last command printed, and Cmd+S saves the output of the terminal to a file. A right-click in a terminal has both too, and Copy Output of This Command for the one under the pointer. Three clicks with Cmd select that output.
 
 Files that you drop on a terminal come as paths, for example to finish a command. The services of other apps, under Services in the Skein menu, work with the selected text.

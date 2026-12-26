@@ -54,6 +54,8 @@ final class AppSettings {
 
     // MARK: Commands
 
+    /// Whether the command stays in view while its output is scrolled.
+    var pinsCommand: Bool { didSet { save(pinsCommand, "pinsCommand") } }
     /// Whether Tab opens the menu of the app instead of the one of the shell.
     var completesOnTab: Bool { didSet { save(completesOnTab, "completesOnTab") } }
     var completesWhileTyping: Bool { didSet { save(completesWhileTyping, "completesWhileTyping") } }
@@ -114,6 +116,7 @@ final class AppSettings {
         notifiesLongCommands = value("notifiesLongCommands", true)
         securesKeyboard = value("securesKeyboard", false)
         adaptsSSH = value("adaptsSSH", true)
+        pinsCommand = value("pinsCommand", true)
         completesOnTab = value("completesOnTab", true)
         completesWhileTyping = value("completesWhileTyping", true)
         suggestsFromHistory = value("suggestsFromHistory", true)

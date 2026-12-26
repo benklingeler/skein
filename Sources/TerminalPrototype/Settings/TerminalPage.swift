@@ -33,6 +33,7 @@ struct TerminalPage: View {
                 }
             }
             Section("Output") {
+                Toggle("Keep the command in view while scrolling", isOn: $settings.pinsCommand)
                 Picker(selection: $settings.scrollbackMegabytes) {
                     ForEach(sizes, id: \.self) { Text("\($0) MB").tag($0) }
                 } label: {

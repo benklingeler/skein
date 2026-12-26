@@ -37,6 +37,42 @@ nonisolated enum CommandOutput {
         return output.joined(separator: "\n")
     }
 
+    /// The command whose output goes on in the next lines, if it is one of these. The prompts are the lines in front
+    /// of the commands, as far as the shell knew them.
+    static func command(above text: String, next: [String], prompts: Set<String>, commands: Set<String>) -> String? {
+        /// Nil for a line without a prompt.
+        func command(in line: Substring) -> String? {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if let prompt = prompts.filter({ !$0.isEmpty && line.hasPrefix($0) }).max(by: { $0.count < $1.count }) {
+                return known(line.dropFirst(prompt.count)) ?? ""
+            }
+            // Of a prompt that its theme computes, only the sign before the command is certain.
+            return line.indices.lazy.filter { index in
+                let sign = line[index]
+                return !sign.isLetter && !sign.isNumber && !sign.isWhitespace && !":+-*#|\"'".contains(sign)
+                    && line[line.index(after: index)...].first == " "
+            }.compactMap { known(line[line.index(after: $0)...]) }.first
+        }
+        func known(_ text: Substring) -> String? {
+            let text = text.trimmingCharacters(in: .whitespaces)
+            if commands.contains(text) { return text }
+            // Some prompts have a second part at the right edge.
+            guard let gap = text.range(of: "   ") else { return nil }
+            return commands.contains(String(text[..<gap.lowerBound])) ? String(text[..<gap.lowerBound]) : nil
+        }
+        guard next.allSatisfy({ command(in: Substring($0)) == nil }) else { return nil }
+        var rest = text[...]
+        while !rest.isEmpty {
+            let start = rest.utf8.lastIndex(of: UInt8(ascii: "\n"))
+            // A prompt with something else behind it ends the output of a command that the app does not know.
+            if let found = command(in: start.map { rest[rest.utf8.index(after: $0)...] } ?? rest) {
+                return found.isEmpty ? nil : found
+            }
+            rest = start.map { rest[..<$0] } ?? ""
+        }
+        return nil
+    }
+
     /// The last lines, few enough for a question.
     static func end(of output: String, lines: Int = 60, characters: Int = 4000) -> String {
         String(output.split(separator: "\n", omittingEmptySubsequences: false).suffix(lines)

@@ -148,6 +148,20 @@ struct WindowPictureTests {
         store.active.toggleZoom()
         displays[3].hovered(over: "https://example.com/docs")
         try await save(window, "zoomed-\(theme)")
+        store.active.toggleZoom()
+
+        for (pane, command) in zip(store.active.panes, [
+            "make all", "pnpm install --frozen-lockfile && pnpm run build --filter website -- --with-a-long-option", "ls",
+        ]) {
+            pane.shell.received(.started(command: command, prompt: "~ > "))
+            pane.session.send("clear; printf '%s\\n' '~ > \(command)'; seq 1 200\r")
+            pane.session.display.hovered(over: nil)
+        }
+        store.active.panes[2].session.search.open()
+        try await Task.sleep(for: .seconds(1))
+        for pane in store.active.panes { pane.session.scroll(toRow: 60) }
+        try await Task.sleep(for: .seconds(1))
+        try await save(window, "pinned-\(theme)")
     }
 
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])

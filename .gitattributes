@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.avif binary
+*.icns binary
+*.png binary
+*.woff2 binary
+
+# Folded in pull requests
+CHANGELOG.md linguist-generated
+Package.resolved linguist-generated
+docs/banner-*.svg linguist-generated

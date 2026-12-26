@@ -34,8 +34,14 @@ extension Pane {
     }
 }
 
-extension String {
-    var abbreviatingHome: String { (self as NSString).abbreviatingWithTildeInPath }
+nonisolated extension String {
+    /// With "~" for the home folder, also if that is a link and this path goes to where it leads.
+    var abbreviatingHome: String {
+        let short = (self as NSString).abbreviatingWithTildeInPath
+        guard short == self else { return short }
+        let home = NSHomeDirectory().onDisk
+        return (self + "/").hasPrefix(home + "/") ? "~" + dropFirst(home.count) : self
+    }
 
     /// Whether this is a path as shells show it. Fish leaves only the first letters of the folders above, as in
     /// "~/C/skein".

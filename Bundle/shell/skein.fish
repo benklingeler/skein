@@ -284,12 +284,12 @@ end
 
 function _skein_first_prompt
     functions -e _skein_first_prompt
-    # Where the command line agents are. The app itself starts without the PATH of the shell.
+    # Where programs and the SSH keys are. The app itself starts without what the user has set in the shell.
     set -l data "$XDG_DATA_HOME"
     test -n "$data"; or set data ~/.local/share
     set -l session "$fish_history"
     test -n "$session"; or set session fish
-    _skein_send shell "$PATH" "$data/fish/"$session"_history"
+    _skein_send shell "$PATH" "$data/fish/"$session"_history" "$SSH_AUTH_SOCK"
     # What the terminal showed before the restart.
     if test -r "$_skein_output"
         command cat -- "$_skein_output"

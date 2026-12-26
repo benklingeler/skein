@@ -3,8 +3,8 @@ import SkeinLink
 
 /// What a shell tells the app, see Bundle/shell. The fields are separated by zero bytes.
 nonisolated enum ShellMessage: Equatable, Sendable {
-    /// Where the shell finds programs, and the file with its history.
-    case shell(path: String, history: String)
+    /// Where the shell finds programs, the file with its history, and where the agent with the SSH keys is.
+    case shell(path: String, history: String, keys: String? = nil)
     /// A new prompt waits for a line. With comments, a line that starts with # can be meant as one.
     case prompt(line: Int, isVi: Bool, hasComments: Bool, shell: ShellKind = .zsh)
     /// An old bash waits for a line. It tells nothing about that line and takes none from the app.
@@ -29,7 +29,7 @@ nonisolated enum ShellMessage: Equatable, Sendable {
         switch fields.text() {
         case "shell":
             guard let path = fields.text(), let history = fields.text() else { return nil }
-            self = .shell(path: path, history: history)
+            self = .shell(path: path, history: history, keys: fields.text())
         case "prompt":
             guard let line = fields.number(), let keys = fields.text(), let comments = fields.text() else { return nil }
             self = .prompt(

@@ -22,6 +22,25 @@ final class AppSettings {
         case automatic, claude, gemini, codex, ollama, off
     }
 
+    /// How often the app looks for new commits on its own.
+    enum FetchPause: String, CaseIterable {
+        case short, normal, long, never
+
+        var duration: TimeInterval? {
+            switch self {
+            case .short: 5 * 60
+            case .normal: 15 * 60
+            case .long: 60 * 60
+            case .never: nil
+            }
+        }
+    }
+
+    /// What a pull does when both sides have new commits.
+    enum PullStyle: String, CaseIterable {
+        case rebase, merge
+    }
+
     // MARK: Look
 
     var appearance: Appearance { didSet { save(appearance.rawValue, "appearance") } }
@@ -63,6 +82,22 @@ final class AppSettings {
     var suggestsFromHistory: Bool { didSet { save(suggestsFromHistory, "suggestsFromHistory") } }
     var keepsHistory: Bool { didSet { save(keepsHistory, "keepsHistory") } }
     var assistant: Assistant { didSet { save(assistant.rawValue, "assistant") } }
+
+    // MARK: Git
+
+    /// Whether the window has a bar at the bottom.
+    var showsStatusBar: Bool { didSet { save(showsStatusBar, "showsStatusBar") } }
+    var fetchPause: FetchPause { didSet { save(fetchPause.rawValue, "fetchPause") } }
+    /// Counts where git has no setting of its own for it.
+    var pullStyle: PullStyle { didSet { save(pullStyle.rawValue, "pullStyle") } }
+    /// The folders with the repositories of the user. Empty for the ones with a usual name.
+    var projectFolders: [String] { didSet { save(projectFolders, "projectFolders") } }
+
+    /// Takes folders that are there already only once.
+    func addProjectFolders(_ folders: [String]) {
+        let known = projectFolders.map(\.onDisk)
+        projectFolders += folders.filter { !known.contains($0.onDisk) }
+    }
 
     // MARK: Shortcuts
 
@@ -122,6 +157,10 @@ final class AppSettings {
         suggestsFromHistory = value("suggestsFromHistory", true)
         keepsHistory = value("keepsHistory", true)
         assistant = choice("assistant", .automatic)
+        showsStatusBar = value("showsStatusBar", true)
+        fetchPause = choice("fetchPause", .normal)
+        pullStyle = choice("pullStyle", .rebase)
+        projectFolders = value("projectFolders", [])
         hotkey = value("hotkey", nil)
         shortcuts = value("shortcuts", [:])
         detailLevel = choice("detailLevel", .engineer)

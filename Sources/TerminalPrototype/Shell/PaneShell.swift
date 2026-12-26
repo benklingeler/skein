@@ -8,15 +8,17 @@ final class ShellServices {
     let snippets: SnippetStore
     /// Nil where nothing is kept.
     let output: SavedOutput?
+    let git: GitService
     let unknownPrograms: UnknownPrograms
     /// Where the shells find programs. The app itself starts without the PATH of the user.
     private(set) var path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
 
     init(
         settings: AppSettings = AppSettings(), history: CommandHistory = CommandHistory(),
-        snippets: SnippetStore = SnippetStore(), output: SavedOutput? = nil
+        snippets: SnippetStore = SnippetStore(), output: SavedOutput? = nil, git: GitService? = nil
     ) {
         self.output = output
+        self.git = git ?? GitService(settings: settings)
         self.settings = settings
         self.history = history
         self.snippets = snippets
@@ -28,8 +30,10 @@ final class ShellServices {
         CommandAssistant.find(settings.assistant, in: path)
     }
 
-    func shellStarted(path: String, history file: String) {
+    /// "keys" is where programs reach the agent with the SSH keys.
+    func shellStarted(path: String, history file: String, keys: String? = nil) {
         if !path.isEmpty { self.path = path }
+        git.shellStarted(path: self.path, keys: keys)
         Task { await history.readShellHistory(at: file) }
     }
 }
@@ -95,8 +99,8 @@ final class PaneShell {
     @discardableResult
     func received(_ message: ShellMessage) -> String {
         switch message {
-        case let .shell(path, history):
-            services.shellStarted(path: path, history: history)
+        case let .shell(path, history, keys):
+            services.shellStarted(path: path, history: history, keys: keys)
         case let .prompt(id, isVi, hasComments, shell):
             usesVi = isVi
             self.hasComments = hasComments

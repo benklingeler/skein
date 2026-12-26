@@ -399,8 +399,8 @@ function _skein_setup {
         autoload -Uz compinit
         compinit -i -d "${_skein_settings:h}/zcompdump"
     fi
-    # Where the command line agents are. The app itself starts without the PATH of the shell.
-    _skein_send shell "$PATH" "$HISTFILE"
+    # Where programs and the SSH keys are. The app itself starts without what the user has set in the shell.
+    _skein_send shell "$PATH" "$HISTFILE" "${SSH_AUTH_SOCK-}"
     if (( $+functions[_ghostty_precmd] )); then
         _skein_take_clicks
         # The first prompt is already marked.

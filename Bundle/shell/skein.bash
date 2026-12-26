@@ -143,8 +143,8 @@ _skein_prompts() {
         _skein_command="" _skein_started=""
     fi
     _skein_number="$(_skein_history_number)"
-    # Where the command line agents are. The app itself starts without the PATH of the shell.
-    [[ -n "${_skein_is_ready-}" ]] || _skein_send shell "$PATH" "$HISTFILE"
+    # Where programs and the SSH keys are. The app itself starts without what the user has set in the shell.
+    [[ -n "${_skein_is_ready-}" ]] || _skein_send shell "$PATH" "$HISTFILE" "${SSH_AUTH_SOCK-}"
     if (( _skein_edits )); then _skein_line_starts; else _skein_send waiting; fi
 }
 

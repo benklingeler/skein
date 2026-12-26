@@ -70,6 +70,19 @@ struct OtherShellTests {
     private func labels(_ harness: PaneHarness) -> [String] { harness.pane.shell.menu.completions.map(\.label) }
 
     @Test(arguments: Shell.installed)
+    func theAppKnowsWhatWasPasted(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type("cat ")
+        try await harness.wait { harness.pane.shell.line == "cat " }
+        harness.pane.shell.changesWithoutKey()
+        harness.paste("'a&b.txt'")
+        try await harness.wait { harness.pane.shell.line == "cat 'a&b.txt'" }
+    }
+
+    @Test(arguments: Shell.installed)
     func itStartsWithTheFilesOfTheUserAndTheFunctionsOfTheApp(shell: Shell) async throws {
         let home = try Self.makeHome(for: shell)
         defer { try? FileManager.default.removeItem(at: home) }

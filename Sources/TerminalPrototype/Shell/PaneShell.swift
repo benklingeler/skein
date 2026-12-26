@@ -227,8 +227,8 @@ final class PaneShell {
         return false
     }
 
-    /// A click into the line moves its cursor, which the terminal does with the arrow keys.
-    func clicked() {
+    /// A click moves the cursor in the line and a paste adds to it, both without a key that the app sees.
+    func changesWithoutKey() {
         guard takesLines else { return }
         menu.close()
         door.pressed(.changes)

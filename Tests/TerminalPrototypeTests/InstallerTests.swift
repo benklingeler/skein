@@ -80,6 +80,27 @@ nonisolated struct InstallerTests {
         #expect(try read(".agents/skills/skein/SKILL.md").contains("name: skein\n"))
     }
 
+    @Test func anUpgradeWithHomebrewKeepsTheLink() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = folder.appending(path: "Cellar/skein/0.1"), new = folder.appending(path: "Cellar/skein/0.2")
+        for version in [old, new] {
+            try FileManager.default.createDirectory(at: version, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: app, to: version.appending(path: "Skein.app"))
+        }
+        let opt = folder.appending(path: "opt")
+        // Without the link of Homebrew, the app stays where it is.
+        #expect(AppLink.lasting(old) == old)
+        #expect(AppLink.lasting(old.appending(path: "Skein.app")).path == old.appending(path: "Skein.app").path)
+
+        try FileManager.default.createDirectory(at: opt, withIntermediateDirectories: true)
+        try AppLink.replaceLink(at: opt.appending(path: "skein"), with: old)
+        try AppLink.point(to: old.appending(path: "Skein.app"), in: support)
+        try AppLink.replaceLink(at: opt.appending(path: "skein"), with: new)
+        try FileManager.default.removeItem(at: old)
+        #expect(FileManager.default.fileExists(atPath: "\(installed)/claude"))
+        #expect(AppLink.lasting(app) == app)
+    }
+
     @Test func onlyAgentsOnThisMacAreInstalled() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try add("gemini")

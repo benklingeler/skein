@@ -15,7 +15,17 @@ public enum AppLink {
 
     public static func point(to app: URL, in folder: URL = Connection.folder) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try replaceLink(at: file(in: folder), with: app)
+        try replaceLink(at: file(in: folder), with: lasting(app))
+    }
+
+    /// Homebrew puts each version into a folder of its own, Cellar/skein/0.1, and deletes the one before, also while
+    /// the app runs. The same file in opt/skein is always the one of the installed version.
+    public static func lasting(_ file: URL) -> URL {
+        let parts = file.pathComponents
+        guard let cellar = parts.lastIndex(of: "Cellar"), parts.count > cellar + 3 else { return file }
+        let path = parts[..<cellar] + ["opt", parts[cellar + 1]] + parts[(cellar + 3)...]
+        let lasting = URL(filePath: NSString.path(withComponents: Array(path)))
+        return FileManager.default.fileExists(atPath: lasting.path) ? lasting : file
     }
 
     /// Puts the new link in place in one step, so a hook that runs right now finds one or the other.

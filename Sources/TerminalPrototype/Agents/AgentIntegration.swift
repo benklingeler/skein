@@ -55,13 +55,13 @@ final class AgentIntegration {
 
     /// In the app, or in the repository after "swift run" there.
     private static func bundled(_ path: String) -> URL? {
-        [Bundle.main.resourceURL, URL(filePath: "Bundle")]
+        [Bundle.main.resourceURL.map(AppLink.lasting), URL(filePath: "Bundle")]
             .compactMap { $0?.appending(path: path) }
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private static var bundledCommand: URL? {
-        Bundle.main.executableURL?.deletingLastPathComponent().appending(path: "sk")
+        Bundle.main.executableURL.map(AppLink.lasting)?.deletingLastPathComponent().appending(path: "sk")
     }
 
     /// Lets the sk command reach the app, once there is a window to open something in.

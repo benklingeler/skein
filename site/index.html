@@ -239,7 +239,7 @@
       </div>
       <div>
         <dt>What leaves my Mac?</dt>
-        <dd>Skein looks for new commits on the host of the repository that you are in, which you can turn off. If you connect an account on GitHub or GitLab, it also asks there about your branch. Completions come from your shell. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
+        <dd>Skein looks for new commits on the host of the repository that you are in, which you can turn off. If you connect an account on GitHub or GitLab, it also asks there about your branch. Completions come from your shell and from the programs themselves, and a program can ask its own server. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
       </div>
       <div>
         <dt>What can it do with Git?</dt>
@@ -285,7 +285,7 @@
         <p>Skein is free and open source. There is no download yet, so you build the app on your Mac. You need macOS 15 or later and Xcode.</p>
       </div>
       <div class="steps">
-        <pre id="steps" tabindex="0"><code>git clone https://github.com/benklingeler/skein.git
+        <pre id="steps" tabindex="0"><code>git clone https://github.com/benklingeler/<wbr>skein.git
 cd skein
 scripts/bundle.sh
 open build/Skein.app</code></pre>

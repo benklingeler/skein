@@ -32,7 +32,7 @@ Shift+Cmd+W closes a window with its workspaces, and Shift+Cmd+T in another wind
 
 Tab opens a menu under the line with everything your shell can complete there: subcommands and options with their meaning, files, branches, hosts. It also opens by itself while you type. Tab and the arrows go through it, Return takes the selected entry, and Escape closes it. If nothing starts like the word, letters in the right order are enough, so `cko` finds `checkout`.
 
-Skein asks your own shell for all of this, with your completions, functions and folder. Skein itself sends nothing. As in any other terminal, a completion can ask the program, and the program can ask its server, for example `kubectl get pods` for the names of your pods.
+Skein asks your own shell for all of this, with your completions, functions and folder. Skein sends none of it anywhere. As in any other terminal, a completion can ask the program, and the program can ask its server, for example `kubectl get pods` for the names of your pods.
 
 Where your shell has no completions for a program, Skein asks the ones that can answer: `kubectl`, `docker compose`, `helm`, `terraform`, `npm`, `aws` and others. For `claude`, `codex`, `gemini`, `node`, `uv` and a few more it reads their help. For all other programs the menu shows words that you used with them before. Once you have run the help yourself, such as `tool --help`, it also lists the subcommands and options from there.
 

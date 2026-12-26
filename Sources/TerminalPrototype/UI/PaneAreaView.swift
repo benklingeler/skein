@@ -65,7 +65,8 @@ final class PaneAreaView: NSView {
         sync()
     }
 
-    private func sync() {
+    /// Shows the open terminals now and gives the keyboard to the focused one.
+    func sync() {
         isBehind = false
         let open = store.active
         let panes = store.panes

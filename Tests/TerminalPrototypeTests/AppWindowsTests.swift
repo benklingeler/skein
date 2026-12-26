@@ -186,6 +186,37 @@ final class AppWindowsTests {
         #expect(windows.current === second)
     }
 
+    /// A window that comes to the front asks its terminal with the keyboard to report that. An old one would open its
+    /// own workspace again.
+    @Test func theTerminalThatOpensHasTheKeyboardWhenItsWindowComesForward() async throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        first.newWindow(nil)
+        let second = try #require(windows.current)
+        for window in windows.controllers.compactMap(\.window) {
+            (window.alphaValue, window.ignoresMouseEvents) = (0, true)
+        }
+        windows.show()
+        try await Task.sleep(for: .milliseconds(200))
+        let old = second.store.active
+        let (moved, pane) = (first.store.active, try #require(first.store.active.focusedPane))
+        #expect(second.window?.firstResponder === old.focusedPane?.session.view)
+
+        windows.move(moved, from: first.store, to: second.store)
+        #expect(second.window?.firstResponder === pane.session.view)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(second.store.active === moved)
+
+        windows.makeCurrent(first)
+        first.window?.makeKeyAndOrderFront(nil)
+        let waiting = try #require(old.focusedPane)
+        second.store.show(waiting)
+        #expect(second.window?.firstResponder === waiting.session.view)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(second.store.active === old)
+    }
+
     @Test func aWindowStaysInFrontWithItsPanels() throws {
         let windows = try makeWindows()
         defer { close(windows) }

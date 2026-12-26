@@ -91,9 +91,10 @@ final class MainWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("not used") }
 
-    /// Without a first responder, the window would give the keyboard to the first terminal it finds.
+    /// A window that comes to the front focuses the terminal that has its keyboard. Without one it takes the first that
+    /// it finds, and one from before the last change would open its own workspace again.
     override func showWindow(_ sender: Any?) {
-        store.active.focusedPane?.session.focus()
+        paneArea.sync()
         super.showWindow(sender)
     }
 
@@ -183,7 +184,6 @@ final class MainWindowController: NSWindowController {
     @objc func newWindow(_: Any?) { windows?.open(folder: store.active.focusedPane?.directory ?? store.active.folder) }
     @objc func moveWorkspaceToNewWindow(_: Any?) { windows?.move(store.active, from: store) }
 
-    /// A window that was never shown stays where it is.
     @objc func moveWorkspaceToWindow(_ sender: NSMenuItem) {
         if let other = sender.representedObject as? WorkspaceStore { store.moveToWindow?(store.active, other) }
     }
@@ -193,8 +193,10 @@ final class MainWindowController: NSWindowController {
 
     @objc func keepInFront(_: Any?) { window?.level = isKeptInFront ? .normal : .floating }
 
+    /// A window that was never shown stays where it is.
     private func bringForward() {
         guard let window, window.isVisible || window.isMiniaturized, !window.isKeyWindow else { return }
+        paneArea.sync()
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
     }
@@ -331,11 +333,11 @@ extension MainWindowController: NSMenuItemValidation {
             return windows != nil
         case #selector(moveWorkspaceToNewWindow):
             return windows != nil && store.workspaces.count > 1
-        case #selector(findNext), #selector(findPrevious):
-            return store.active.focusedPane?.session.search.needle.isEmpty == false
         case #selector(keepInFront):
             item.state = isKeptInFront ? .on : .off
             return true
+        case #selector(findNext), #selector(findPrevious):
+            return store.active.focusedPane?.session.search.needle.isEmpty == false
         case #selector(reopenClosed):
             item.title = if case .workspace = store.closed.last { "Reopen Closed Workspace" } else {
                 "Reopen Closed Terminal"

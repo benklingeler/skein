@@ -32,7 +32,9 @@ Shift+Cmd+W closes a window with its workspaces, and Shift+Cmd+T in another wind
 
 Tab opens a menu under the line with everything your shell can complete there: subcommands and options with their meaning, files, branches, hosts. It also opens by itself while you type. Tab and the arrows go through it, Return takes the selected entry, and Escape closes it. If nothing starts like the word, letters in the right order are enough, so `cko` finds `checkout`.
 
-Skein asks your own shell for all of this, with your completions, functions and folder. Nothing leaves your Mac. For a program without completions the menu shows words that you used with it before. Once you have run its help yourself, such as `tool --help`, it also lists the subcommands and options from there.
+Skein asks your own shell for all of this, with your completions, functions and folder. Skein itself sends nothing. As in any other terminal, a completion can ask the program, and the program can ask its server, for example `kubectl get pods` for the names of your pods.
+
+Where your shell has no completions for a program, Skein asks the ones that can answer: `kubectl`, `docker compose`, `helm`, `terraform`, `npm`, `aws` and others. For `claude`, `codex`, `gemini`, `node`, `uv` and a few more it reads their help. For all other programs the menu shows words that you used with them before. Once you have run the help yourself, such as `tool --help`, it also lists the subcommands and options from there.
 
 In gray stands the rest of the last command in the history of your shell that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge, and in fish its own suggestions do.
 
@@ -47,7 +49,7 @@ New terminals start the login shell of your account. The Terminal page of the se
 | Menu of completions and questions with `#` | yes | yes | yes | no |
 | History, snippets, output after a restart, tabs that start with a command | yes | yes | yes | yes |
 
-bash itself knows few completions and no meanings for them. The package `bash-completion` of Homebrew adds many. Skein is tested with fish 4.10 and bash 5.3. The rest of the terminal does not depend on the shell.
+bash itself knows few completions and often no meanings for them. Skein loads the files that Homebrew installs with programs such as git and pnpm. The package `bash-completion` of Homebrew adds many more. Skein is tested with fish 4.10 and bash 5.3. The rest of the terminal does not depend on the shell.
 
 ## Questions
 

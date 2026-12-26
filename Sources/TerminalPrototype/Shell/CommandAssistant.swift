@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 
 /// A command line agent that writes commands. It is the user's own program with the user's own account. None of them
 /// may change anything: Claude gets no tools, Codex and Gemini can only read.

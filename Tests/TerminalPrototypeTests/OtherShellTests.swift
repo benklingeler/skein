@@ -208,6 +208,43 @@ struct OtherShellTests {
         try await harness.wait { Set(labels(harness)) == ["pods", "nodes"] }
     }
 
+    /// Without the package bash-completion nothing else loads the files that Homebrew brings along.
+    @Test(.enabled(if: Shell.installed.contains(.bash)))
+    func bashFindsTheFilesOfHomebrewAndVariables() async throws {
+        let home = try Self.makeHome(for: .bash)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = home.appending(path: "brew/etc/bash_completion.d")
+        let programs = home.appending(path: "bin")
+        for folder in [files, programs] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data("complete -W 'peel slice' fruiter\n".utf8).write(to: files.appending(path: "fruiter"))
+        try Data("complete -W 'mash press' juicer\n".utf8).write(to: files.appending(path: "kitchen-tools"))
+        try Data("# asks fridge __complete\n_missing_function\n".utf8).write(to: files.appending(path: "fridge"))
+        #expect(FileManager.default.createFile(
+            atPath: programs.appending(path: "fridge").path,
+            contents: Data("#!/bin/sh\nprintf 'open\\tLook inside\\n:4\\n'\n".utf8), attributes: [.posixPermissions: 0o755]
+        ))
+        let own = """
+
+        export HOMEBREW_PREFIX='\(home.path)/brew' PATH='\(programs.path)':"$PATH"
+        FRUIT_KIND=apple FRUIT_SIZE=2 _FRUIT_HIDDEN=1
+        """
+        try Data((Shell.bash.startup.text + own).utf8).write(to: home.appending(path: Shell.bash.startup.path))
+
+        let harness = try await Self.harness(.bash, home: home)
+        defer { harness.close() }
+        for (line, expected) in [
+            ("fruiter ", ["peel", "slice"]), ("juicer ", ["mash", "press"]), ("fridge ", ["open"]),
+            ("echo $FRUIT_", ["$FRUIT_KIND", "$FRUIT_SIZE"]), ("echo \"$_FRUIT_", ["$_FRUIT_HIDDEN"]),
+        ] {
+            harness.type(line)
+            try await harness.wait { harness.pane.shell.line == line && Set(labels(harness)) == Set(expected) }
+            for _ in line { harness.press(.backspace) }
+            try await harness.wait { harness.pane.shell.line.isEmpty }
+        }
+    }
+
     @Test(arguments: Shell.installed)
     func foldersAreOfferedWhileTypingAndTabTakesThem(shell: Shell) async throws {
         let home = try Self.makeHome(for: shell)

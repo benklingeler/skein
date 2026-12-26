@@ -290,6 +290,9 @@ struct HelpTextTests {
             a-command-with-a-long-name
                       Explained below.
 
+        Arguments:
+          prompt        Your prompt
+
         Commands:
           status, st    Show the state
           run <file>    Run a file
@@ -334,5 +337,35 @@ struct HelpTextTests {
         #expect(await completions("tool ") == ["deploy", "--help", "status"])
         #expect(await completions("tool deploy ") == [], "nobody has asked for the help of this command")
         #expect(try String(contentsOf: folder.appending(path: "calls"), encoding: .utf8) == "--help\n")
+    }
+
+    @Test func theHelpOfWellKnownProgramsIsReadAtOnce() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "help-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let programs = UnknownPrograms(history: CommandHistory())
+        func completions(_ line: String) async -> [String] {
+            let program = folder.appending(path: line.prefix { $0 != " " })
+            return await programs.completions(for: CompletionMatches(
+                line: ShellLine(id: 1, text: line, cursor: line.count), reason: .typed,
+                unknownProgram: program.path, completions: []
+            ), path: "/usr/bin:/bin").map(\.text)
+        }
+        for (name, help) in ["uv": "  run    Run it\\n  --quiet    Say less", "node": "  inspect    Look inside\\n  --watch    Repeat it"] {
+            #expect(FileManager.default.createFile(atPath: folder.appending(path: name).path, contents: Data("""
+            #!/bin/sh
+            echo "\(name) $*" >> '\(folder.path)/calls'
+            [ "$1" = run ] && printf '  --with <package>    Add it\\n' || printf '\(help)\\n'
+            """.utf8), attributes: [.posixPermissions: 0o755]))
+        }
+        #expect(await completions("uv ") == ["run", "--quiet"])
+        #expect(await completions("uv run --") == ["--with"])
+        #expect(await completions("node --") == ["--watch"])
+        // The option would go to a program or a script of the user.
+        #expect(await completions("uv run tests --") == [])
+        #expect(await completions("node inspect ") == [])
+        #expect(await completions("node server.js --") == [])
+        #expect(try String(contentsOf: folder.appending(path: "calls"), encoding: .utf8)
+            .split(separator: "\n") == ["uv --help", "uv run --help", "node --help"])
     }
 }

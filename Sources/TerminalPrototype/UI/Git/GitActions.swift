@@ -1,4 +1,5 @@
 import AppKit
+import SkeinLink
 
 /// What the Git menu and the bar do with the repository of the terminal that has the keyboard.
 extension MainWindowController {

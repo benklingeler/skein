@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 
 /// The subcommands and options that the help of a program lists.
 nonisolated struct HelpText: Equatable, Sendable {
@@ -14,13 +15,17 @@ nonisolated struct HelpText: Equatable, Sendable {
         // Some programs underline and embolden their help even for a pipe.
         let plain = text.replacing(/\x{1B}\[[0-9;]*m/, with: "").replacing(/.\x{08}/, with: "")
         var openName: (isOption: Bool, index: Int, indent: Int)?
+        var isAtArguments = false
         for line in plain.split(separator: "\n", omittingEmptySubsequences: false) {
             let content = line.drop { $0 == " " || $0 == "\t" }
             let indent = line.count - content.count
             guard !content.isEmpty, indent > 0 else {
                 openName = nil
+                // What stands there are names for values, not words to type.
+                if !content.isEmpty { isAtArguments = content.lowercased() == "arguments:" }
                 continue
             }
+            guard !isAtArguments else { continue }
             if content.hasPrefix("-") {
                 openName = addOptions(content).map { (true, $0, indent) }
             } else if indent <= 8, let index = addCommand(content) {
@@ -79,8 +84,12 @@ final class UnknownPrograms {
         self.history = history
     }
 
-    /// The help is read only if the user has asked the program for exactly this help before. Nobody can know what
-    /// another program does when it is started with "--help".
+    /// Programs that are known to do nothing but print their help. Those with subcommands have one for each.
+    private static let withSubcommands: Set = ["cargo", "claude", "codex", "copilot", "gemini", "terraform", "uv"]
+    private static let withHelp = withSubcommands.union(["curl", "jq", "node", "tree"])
+
+    /// The help of any other program is read only if the user has asked for exactly this help before. Nobody can know
+    /// what such a program does when it is started with "--help".
     func completions(for matches: CompletionMatches, path: String) async -> [Completion] {
         let before = matches.line.text(from: 0, to: matches.line.cursor)
         guard let line = before.split(omittingEmptySubsequences: false, whereSeparator: { "|;&(".contains($0) }).last,
@@ -109,9 +118,11 @@ final class UnknownPrograms {
     }
 
     private func help(of words: [String], program: URL, path: String) async -> HelpText? {
-        let commands = words.prefix { !$0.hasPrefix("-") }
+        let commands = Array(words.prefix { !$0.hasPrefix("-") })
         let line = commands.joined(separator: " ")
-        guard let flag = ["--help", "-h", "help"].first(where: { history.hasRun("\(line) \($0)") }) else { return nil }
+        var flag = ["--help", "-h", "help"].first { history.hasRun("\(line) \($0)") }
+        if flag == nil, await hasHarmlessHelp(commands, program: program, path: path) { flag = "--help" }
+        guard let flag else { return nil }
         let date = (try? FileManager.default.attributesOfItem(atPath: program.path)[.modificationDate]) as? Date
         let key = "\(program.path) \(line) \(date?.timeIntervalSince1970 ?? 0)"
         if let text = known[key] { return text }
@@ -125,5 +136,15 @@ final class UnknownPrograms {
         let text = HelpText(result.output.isEmpty ? result.errors : result.output)
         known[key] = text
         return text
+    }
+
+    /// A word behind the program has to be one of its commands. In "uv run tests" the last one is a program too, and
+    /// the option would go there.
+    private func hasHarmlessHelp(_ commands: [String], program: URL, path: String) async -> Bool {
+        guard let name = commands.first, name == program.lastPathComponent else { return false }
+        if commands.count == 1 { return Self.withHelp.contains(name) }
+        guard Self.withSubcommands.contains(name), let last = commands.last else { return false }
+        let parent = await help(of: commands.dropLast(), program: program, path: path)
+        return parent?.commands.contains { $0.name == last } == true
     }
 }

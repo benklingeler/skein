@@ -37,7 +37,12 @@ do {
     case let .hook(agent):
         await PaneLink()?.forward(hook: FileHandle.standardInput.readDataToEndOfFile(), of: agent)
     case .shell:
-        let answer = await PaneLink()?.forward(shell: FileHandle.standardInput.readDataToEndOfFile())
+        let environment = ProcessInfo.processInfo.environment
+        let message = await ProgramCompletion.extend(
+            FileHandle.standardInput.readDataToEndOfFile(), alias: environment["TERMINAL_ALIAS"] ?? "",
+            isCobra: environment["TERMINAL_QUERY"] == "cobra"
+        )
+        let answer = await PaneLink()?.forward(shell: message)
         FileHandle.standardOutput.write(answer ?? Data())
     case let .install(agents): try installer().install(for: agents)
     case let .uninstall(agents): try installer().uninstall(for: agents)

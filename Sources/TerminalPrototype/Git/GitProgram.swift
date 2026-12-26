@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 
 /// The git of the user, run in the background. It never asks anything, because nobody would see the question.
 nonisolated struct GitProgram: Sendable {

@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 import Synchronization
 import Testing
 @testable import TerminalPrototype

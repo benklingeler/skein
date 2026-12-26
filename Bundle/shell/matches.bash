@@ -120,7 +120,33 @@ _collect_files() {
     fi
 }
 
-_has_completions=0
+_has_completions=0 _query=""
+
+# Homebrew brings files with the completions of many programs, but only the package bash-completion loads them.
+_load_completions() {
+    local name="$1" root folder file
+    [[ "$name" =~ ^[A-Za-z0-9_.+-]+$ ]] || return
+    for root in "${HOMEBREW_PREFIX:-/opt/homebrew}" /usr/local; do
+        for folder in "$root/share/bash-completion/completions" "$root/etc/bash_completion.d"; do
+            for file in "$folder/$name" "$folder/$name.bash" "$folder/$name-completion.bash"; do
+                [[ -r "$file" ]] || continue
+                # These need more of the package. They only ask the program, and so does sk.
+                if command grep -q '__complete' "$file"; then
+                    _query=cobra
+                    return
+                fi
+                builtin source "$file" >/dev/null 2>&1 </dev/null
+                if builtin complete -p -- "$name" >/dev/null 2>&1; then return; fi
+            done
+        done
+        # Some have the name of a whole package.
+        file="$(command grep -lE "^[[:space:]]*complete .*[\"' ]$name[\"']?\$" "$folder"/* 2>/dev/null | command head -n 1)"
+        if [[ -n "$file" ]]; then
+            builtin source "$file" >/dev/null 2>&1 </dev/null
+            return
+        fi
+    done
+}
 
 _complete_word() {
     local word="$1" name="${_words[0]}" text="" next function="" program="" previous
@@ -129,6 +155,16 @@ _complete_word() {
     _options="" _found=()
     if (( _is_command )); then
         if [[ "$word" == */* ]]; then _collect_files "$word"; else _collect compgen -c -- "$word"; fi
+        return
+    fi
+    if [[ "$word" =~ ^(.*\$)([A-Za-z_][A-Za-z0-9_]*)?$ && "$_open" != "'" ]]; then
+        local start="${BASH_REMATCH[1]}" variable="${BASH_REMATCH[2]}"
+        _collect compgen -v -P "$start" -- "$variable"
+        # Names with an underscore are mostly those of functions, also of this file.
+        if [[ "$variable" != _* ]]; then
+            for name in "${_found[@]}"; do [[ "$name" == "$start"_* ]] || rest+=("$name"); done
+            _found=("${rest[@]}")
+        fi
         return
     fi
     previous="${_words[last - 1]}"
@@ -147,6 +183,10 @@ _complete_word() {
             "${BASH_REMATCH[1]}" "$name" "$word" "$previous" >/dev/null 2>&1
             text="$(builtin complete -p -- "${name##*/}" 2>/dev/null)"
         fi
+    fi
+    if [[ -z "$text" ]]; then
+        _load_completions "${name##*/}"
+        text="$(builtin complete -p -- "${name##*/}" 2>/dev/null)"
     fi
     if [[ -n "$text" ]]; then
         _has_completions=1
@@ -224,8 +264,22 @@ for _text in "${_found[@]:0:2000}"; do
 done
 # The app can read the help of a program that bash knows nothing about.
 _program=""
-if (( ! _is_command && ! _has_completions )) && [[ "$(builtin type -t -- "${_words[0]}")" == file ]]; then
-    _program="$(builtin type -P -- "${_words[0]}")"
+if (( ! _is_command && ! _has_completions )); then
+    case "$(builtin type -t -- "${_words[0]}")" in
+        file) _program="$(builtin type -P -- "${_words[0]}")" ;;
+        function)
+            # It may only add something to the program of the same name.
+            if [[ "$(builtin declare -f -- "${_words[0]}")" == *"command ${_words[0]} "* ]]; then
+                _program="$(builtin type -P -- "${_words[0]}")"
+            fi ;;
+    esac
 fi
-_skein_send matches "$_line_id" "$_reason" "$_cursor" "$_line" "$_program" \
-    $'\1' "" "${#_word}" 0 "$_count" "${_fields[@]}"
+_message=(matches "$_line_id" "$_reason" "$_cursor" "$_line" "$_program"
+    $'\1' "" "${#_word}" 0 "$_count" "${_fields[@]}")
+if (( ! _is_command )) && [[ -x "$TERMINAL_SK" ]] && [[ $_count == 0 || "$_options" == *" filenames "* ]]; then
+    # Some programs can tell their completions themselves, and sk asks those.
+    builtin printf '%s\0' "${_message[@]}" |
+        TERMINAL_ALIAS="${_alias[*]}" TERMINAL_QUERY="$_query" "$TERMINAL_SK" shell
+else
+    _skein_send "${_message[@]}"
+fi

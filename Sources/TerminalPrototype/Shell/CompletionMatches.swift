@@ -77,9 +77,9 @@ nonisolated struct CompletionMatches: Equatable, Sendable {
                 }
             }
         }
-        // Without an explanation, the name of the group says at least what it is.
+        // Without an explanation, the name of the group says at least what it is, unless it fits everything.
         for (index, title) in titles.enumerated()
-            where found[index].note.isEmpty && found[index].kind != .file && found[index].kind != .folder {
+            where !["values", "all commands"].contains(title) && found[index].note.isEmpty && found[index].kind != .file && found[index].kind != .folder {
             found[index].note = title
         }
         // zsh keeps programs in no order. A short name is the likely one: "git" before "git-cvsserver".

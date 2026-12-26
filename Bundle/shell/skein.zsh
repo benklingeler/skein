@@ -95,7 +95,8 @@ function _skein_copy {
     typeset -g _skein_copy_id=$1 _skein_copy_reason=$2 _skein_copy_line="$_skein_line"
     typeset -gi _skein_copy_cursor=$_skein_cursor
     typeset -ga _skein_found=()
-    typeset -gi _skein_count=0
+    # How many there are, and how many of them are no files.
+    typeset -gi _skein_count=0 _skein_words=0
     precmd_functions=() preexec_functions=() chpwd_functions=() zshexit_functions=()
     PS1= RPS1= PS2=
     local hook
@@ -141,12 +142,20 @@ function _skein_copy_run {
     # The app can read the help of a program that zsh knows nothing about.
     local -a parts=("${(@z)${LBUFFER##*[|;&(]}}")
     local program="${parts[1]}"
-    if (( $+_comps[$program] || $+functions[$program] || $+builtins[$program] || $+aliases[$program] )) ||
-        [[ "$LBUFFER" != *"$program"[[:space:]]* ]]; then
+    if (( $+_comps[$program] || $+builtins[$program] || $+aliases[$program] )) ||
+        [[ "$LBUFFER" != *"$program"[[:space:]]* ]] ||
+        # A function may only add something to the program of the same name.
+        [[ -n "$functions[$program]" && "$functions[$program]" != *"command $program "* ]]; then
         program=
     fi
-    _skein_send matches $_skein_copy_id $_skein_copy_reason $_skein_copy_cursor "$_skein_copy_line" \
-        "${program:+$commands[$program]}" "${_skein_found[@]}"
+    local -a message=(matches $_skein_copy_id $_skein_copy_reason $_skein_copy_cursor "$_skein_copy_line"
+        "${program:+$commands[$program]}" "${_skein_found[@]}")
+    if (( ! _skein_words )) && [[ -x "$TERMINAL_SK" ]]; then
+        # Some programs can tell their completions themselves, and sk asks those.
+        print -rn -- "${(pj:\0:)message}"$'\0' | TERMINAL_ALIAS="$aliases[$parts[1]]" "$TERMINAL_SK" shell >/dev/null 2>&1
+    else
+        _skein_send "${message[@]}"
+    fi
     builtin exit
 }
 
@@ -241,6 +250,7 @@ function _skein_compadd {
         found+=("$before$hidden_before$text$hidden_after" "$label" "${note//[[:cntrl:]]/ }" "$kind" "$end")
     done
     (( _skein_count += place ))
+    (( is_file )) || (( _skein_words += place ))
     _skein_found+=($'\1' "${title//\%[[:alpha:]\{\}]/}" $(( $#PREFIX + _skein_dropped )) $#SUFFIX $place "${found[@]}")
     return 0
 }

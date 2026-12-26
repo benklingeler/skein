@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 
 /// The command line tools of GitHub and GitLab, and ssh. They know accounts that the user already signed in to.
 nonisolated struct AccountTools: Sendable {

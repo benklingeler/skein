@@ -1,4 +1,5 @@
 import Foundation
+import SkeinLink
 
 /// Why a git command did not work, in words that say what to do.
 nonisolated struct GitFailure: Error, Equatable, Sendable {

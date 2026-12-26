@@ -2,20 +2,20 @@ import Foundation
 import Synchronization
 
 /// Runs a program of the user in the background and collects what it prints.
-nonisolated enum LocalCommand {
-    struct Result: Sendable {
-        let status: Int32
-        let output: String
-        let errors: String
+public enum LocalCommand {
+    public struct Result: Sendable {
+        public let status: Int32
+        public let output: String
+        public let errors: String
     }
 
-    enum Failure: Error, Equatable {
+    public enum Failure: Error, Equatable {
         case noStart(String)
         case tooSlow
     }
 
     /// Where a program is in the PATH of the shell.
-    static func find(_ name: String, in path: String) -> URL? {
+    public static func find(_ name: String, in path: String) -> URL? {
         path.split(separator: ":")
             .map { URL(filePath: String($0)).appending(path: name) }
             .first { file in
@@ -26,7 +26,7 @@ nonisolated enum LocalCommand {
     }
 
     /// "said" gets what the program writes to its errors while it runs. Some report their progress there.
-    static func run(
+    public static func run(
         _ program: URL, _ arguments: [String], input: String = "", environment: [String: String],
         folder: URL = FileManager.default.temporaryDirectory, timeout: Duration,
         said: (@Sendable (String) -> Void)? = nil
@@ -75,7 +75,7 @@ nonisolated enum LocalCommand {
 }
 
 /// Collects what comes out of a pipe. No thread waits for it, so many programs can run at the same time.
-private nonisolated final class PipeReader: Sendable {
+private final class PipeReader: Sendable {
     private let pipe: Pipe
     private let data = Mutex(Data())
     private let ended = AsyncStream<Void>.makeStream()

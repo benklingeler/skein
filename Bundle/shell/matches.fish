@@ -57,5 +57,6 @@ for match in $matches[1..2000]
     set count (math $count + 1)
 end
 
+# Some programs can tell their completions themselves, and sk asks those where fish has none.
 string join0 -- matches $id $reason $cursor "$line" "$(command -s -- $program)" \
     \x01 '' $length 0 $count $found | $TERMINAL_SK shell

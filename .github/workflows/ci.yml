@@ -23,6 +23,8 @@ jobs:
       - run: echo "DEVELOPER_DIR=/Applications/Xcode_$(cat .xcode-version).app/Contents/Developer" >> "$GITHUB_ENV"
       # fish and a newer bash, because their tests run only where they are.
       - run: brew install --quiet shellcheck fish bash
+      # The image signs in with the old bash. The tests expect the shell that macOS gives a new user.
+      - run: sudo chsh -s /bin/zsh "$USER"
       - run: scripts/setup.sh
       - run: scripts/check.sh
 

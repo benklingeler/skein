@@ -35,7 +35,7 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 - Call the scripts, not `swift build` or `swift test`. The Command Line Tools lack a macro that SwiftUI needs, so `scripts/env.sh` picks Xcode. Without `--disable-keychain` the download of the engine can hang on a hidden question.
 - `LiveClaudeTests` and `LiveGeminiTests` start real sessions with the signed-in account. They run only when asked, by a variable that the first lines of the file name. The picture tests work the same way.
 - All tests share the main thread. One that blocks it holds up all others, so wait with `wait(for:)` from `Patience.swift`.
-- The tests for fish and a newer bash run only where Homebrew has installed these shells.
+- The tests need zsh as the login shell, or everything that waits for a prompt runs into its time limit. Those for fish and a newer bash run only where Homebrew has installed these shells.
 - macOS refuses notifications to an app in the temporary folder. Start test builds from `build`.
 - `plutil -replace` sorts `Info.plist`. Use it only on a copy, as `scripts/bundle.sh` does.
 - When the hooks of Codex change, every user has to allow them again.

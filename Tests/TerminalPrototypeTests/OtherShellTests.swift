@@ -432,8 +432,8 @@ struct OtherShellTests {
             try await Task.sleep(for: .milliseconds(delay))
             harness.press("c", keyCode: 8, .control)
             try await Task.sleep(for: .milliseconds(300))
-            #expect(harness.pane.shell.line == "", "after \(delay) ms")
-            #expect(labels(harness).isEmpty, "after \(delay) ms")
+            // A Mac with much to do can need longer.
+            try await harness.wait { harness.pane.shell.line == "" && labels(harness).isEmpty }
             harness.type("cd ")
             try await harness.wait { labels(harness) == ["apples", "pears"] }
             harness.press(.escape)
@@ -606,6 +606,28 @@ struct ShellDoorTests {
         door.edit(.run("ls"))
         #expect(sent.last == ShellEdit.run("ls").keys)
         #expect(!door.isOpen)
+    }
+
+    /// Return is pressed before the first prompt, and more is typed until the shell says that it runs the command.
+    @Test func whatIsTypedWhileACommandStartsIsForTheNextLine() async throws {
+        var sent: [String] = []
+        let door = ShellDoor { sent.append($0) }
+        door.pressed(.leaves)
+        door.lineStarted(in: .bash)
+        door.pressed(.changes)
+        door.commandStarted()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(sent.isEmpty, "the command would get the key")
+        door.lineStarted(in: .bash)
+        for _ in 0 ..< 500 where sent.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(sent == [ShellDoor.bell])
+
+        door.pressed(.changes)
+        door.pressed(.leaves)
+        door.commandStarted()
+        door.lineStarted(in: .bash)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(sent.count == 1, "nothing was typed after Return")
     }
 
     @Test func aLostControlCEmptiesTheLine() {

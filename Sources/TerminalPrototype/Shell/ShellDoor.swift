@@ -31,7 +31,13 @@ final class ShellDoor {
         isTypedAhead = false
     }
 
-    func close() {
+    /// The last Return can have come before the line started. What was typed since is for the next line then.
+    func commandStarted() {
+        if ringing != nil { isTypedAhead = true }
+        close()
+    }
+
+    private func close() {
         isOpen = false
         isCancelling = false
         edits = []

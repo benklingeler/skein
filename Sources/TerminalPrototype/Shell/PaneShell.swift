@@ -131,7 +131,7 @@ final class PaneShell {
             lineAccepted()
         case let .started(command, prompt):
             isAtPrompt = false
-            door.close()
+            door.commandStarted()
             running = RunningCommand(command: command, prompt: prompt, start: .now)
             if let first = command.split(whereSeparator: \.isNewline).first {
                 commands.insert(first.trimmingCharacters(in: .whitespaces))

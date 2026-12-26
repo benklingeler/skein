@@ -176,7 +176,9 @@ function _skein_ask_typed
     set -l word "$(string replace -r '(?s).*[\s/=:,@]' '' -- "$before")"
     set -l start "$(string sub -l (math $_skein_cursor - (string length -- "$word")) -- "$before")"
     if string match -qr '^\S' -- "$after"; or string match -qr '^\s*#' -- "$before"
-        or not string match -qr '\S' -- "$start"; and test (string length -- "$word") -lt 2
+        or begin
+            not string match -qr '\S' -- "$start"; and test (string length -- "$word") -lt 2
+        end
         set _skein_asked ''
         return
     end
@@ -266,7 +268,9 @@ function _skein_command_starts --on-event fish_preexec
     set _skein_command "$argv[1]"
     # What stays out of the history of fish stays out of the app's too.
     if string match -qr '^\s' -- "$_skein_command"; or test -n "$fish_private_mode"
-        or functions -q fish_should_add_to_history; and not fish_should_add_to_history "$_skein_command"
+        or begin
+            functions -q fish_should_add_to_history; and not fish_should_add_to_history "$_skein_command"
+        end
         set _skein_command ''
     end
     _skein_send started "$_skein_command" ''

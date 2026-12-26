@@ -1,0 +1,37 @@
+# Which version of the repo standard applies here, and what is different on purpose.
+standard: 0 # 1 as soon as .claude/settings.json is there, the only item still open
+host: github
+owner: own
+visibility: public
+ships: artifact # Skein.app, installed with Homebrew. The website in site is a small service beside it
+ui: true
+personal_data: false # nothing reaches the maintainer: the app keeps its data on the Mac of the user, and the website stores nothing
+
+commands:
+  setup: scripts/setup.sh
+  dev: scripts/dev.sh
+  test: scripts/test.sh
+  check: scripts/check.sh
+
+# Only for tools that the audit does not find by itself: item and tool.
+tools: {}
+
+# Items of the group "if relevant": true or false. An item left out is still open.
+relevant:
+  decisions: false # the engine sits behind one folder and the website is static files, so both can be swapped
+  brand: true
+  skills: false # no job with several steps came up three times. Bundle/agents holds the skill for users
+  drift-check: true # scripts/check-docs.sh, run by scripts/check.sh
+  upgrade-notes: false # no breaking release so far. The first one needs UPGRADING.md
+  runtime-version: true # About Skein shows it, from Info.plist
+  toolchain: true # .xcode-version, Package.resolved and an exact engine version
+  smoke-test: true # AgentIntegrationTests and TerminalSessionTests start the server, sk and real shells
+  ci: true
+  secret-scan: true # .githooks/pre-commit and the job secrets in CI
+  branch-protection: true # to be set on GitHub by the owner
+  data: false # see personal_data
+  archive: false
+
+# Item and reason.
+exceptions:
+  env-example: No secrets and no settings by variable. The first lines of a test file name the one that starts it

@@ -140,7 +140,7 @@ struct IdentityForm: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(isFirst ? "Who are the commits from?" : "Commits are from").font(.system(size: 12, weight: .medium))
             TextField("Name", text: $identity.name, prompt: Text("Ada Example")).panelField()
-            TextField("Email", text: $identity.email, prompt: Text("ada@example.com")).panelField()
+            TextField("Email", text: $identity.email, prompt: Text(verbatim: "ada@example.com")).panelField()
             HStack {
                 if offersEverywhere {
                     Toggle("In all repositories", isOn: $isEverywhere)

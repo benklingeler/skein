@@ -148,10 +148,17 @@ struct WindowPictureTests: PictureSuite {
         try await save(window, "zoomed-\(theme)")
         store.active.toggleZoom()
 
-        for (pane, command) in zip(store.active.panes, [
-            "make all", "pnpm install --frozen-lockfile && pnpm run build --filter website -- --with-a-long-option", "ls",
-        ]) {
+        for (pane, (command, end)) in zip(store.active.panes, [
+            ("make all", (2, 12)),
+            ("pnpm install --frozen-lockfile && pnpm run build --filter website -- --with-a-long-option", (1, 200)),
+            ("ls", nil),
+        ] as [(String, (Int, Double)?)]) {
             pane.shell.received(.started(command: command, prompt: "~ > "))
+            if let (code, seconds) = end {
+                pane.shell.received(.finished(
+                    CommandRecord(command: command, date: .now, exitCode: code, seconds: seconds)
+                ))
+            }
             pane.session.send("clear; printf '%s\\n' '~ > \(command)'; seq 1 200\r")
             pane.session.display.hovered(over: nil)
         }
@@ -289,7 +296,7 @@ struct WindowPictureTests: PictureSuite {
         for (command, exitCode, minutes) in commands.reversed() {
             store.services.history.add(CommandRecord(
                 command: command, directory: "/Users/me/Code/skein", date: .now.addingTimeInterval(-60 * minutes),
-                exitCode: exitCode
+                exitCode: exitCode, seconds: command.hasPrefix("swift") ? 95 : 0.1
             ))
         }
         let main = MainWindowController(store: store)

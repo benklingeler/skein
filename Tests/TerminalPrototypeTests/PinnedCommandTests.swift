@@ -38,6 +38,41 @@ struct PinnedCommandTests {
         try await harness.wait { pinned.command == nil }
     }
 
+    /// The same command ran twice and ended differently.
+    @Test func theResultStandsNextToTheCommand() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let (session, shell) = (harness.pane.session, harness.pane.shell)
+        func run(_ command: String, ends: Bool = true) async throws {
+            let count = harness.finishedCommands
+            harness.type(command)
+            harness.press(.return)
+            if ends { try await harness.wait { harness.finishedCommands > count && shell.isAtPrompt } }
+        }
+        try await run("PS1='~ > '; code=0")
+        // Fails where the number was 0.
+        let command = "seq 1 300; ((code++))"
+        try await run(command)
+        try await run(command)
+        let pinned = PinnedCommand(pane: harness.pane)
+        session.scroll(toRow: 150)
+        try await harness.wait { pinned.command == command && pinned.record?.exitCode == 1 }
+        #expect(pinned.record?.shortResult == "Exit 1")
+        session.scroll(toRow: 450)
+        try await harness.wait { pinned.command == command && pinned.record?.exitCode == 0 }
+
+        try await run("seq 1 300; read", ends: false)
+        try await harness.wait { session.display.scroll.total > 900 }
+        session.scroll(toRow: 750)
+        try await harness.wait { pinned.command == "seq 1 300; read" }
+        #expect(pinned.record == nil)
+        harness.press(.return)
+        // The key goes to the end of the text.
+        try await harness.wait { shell.isAtPrompt && pinned.command == nil }
+        session.scroll(toRow: 750)
+        try await harness.wait { pinned.command == "seq 1 300; read" && pinned.record?.exitCode == 0 }
+    }
+
     @Test func aRunningCommandIsPinnedToo() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

@@ -5,6 +5,8 @@ import SwiftUI
 @Observable
 final class PinnedCommand {
     private(set) var command: String?
+    /// How it ended. Nil while it runs.
+    private(set) var record: CommandRecord?
 
     @ObservationIgnored private let pane: Pane
     /// What the last search depended on.
@@ -16,12 +18,14 @@ final class PinnedCommand {
         /// The shell can tell a command after its output is here.
         let commands: Int
         let prompts: Int
+        /// The result comes when the command ends.
+        let end: Date?
     }
 
     private var place: Place {
         Place(
             row: pane.session.display.scroll.offset, commands: pane.shell.commands.count,
-            prompts: pane.shell.prompts.count
+            prompts: pane.shell.prompts.count, end: pane.shell.last?.record.date
         )
     }
 
@@ -67,15 +71,21 @@ final class PinnedCommand {
                 guard let above = pane.session.textAbove(next: 3) else { continue }
                 search = nil
                 searched = place
-                return show(CommandOutput.command(
-                    above: above.text, next: above.next, prompts: pane.shell.prompts, commands: pane.shell.commands
-                ))
+                let shell = pane.shell
+                let command = CommandOutput.command(
+                    above: above.text, next: above.next, prompts: shell.prompts, commands: shell.commands
+                )
+                return show(command, record: command.flatMap {
+                    let runs = CommandOutput.count(of: $0, in: above.below, prompts: shell.prompts)
+                    return shell.record(of: $0, runsAfter: runs)
+                })
             }
         }
     }
 
-    private func show(_ command: String?) {
+    private func show(_ command: String?, record: CommandRecord? = nil) {
         if command != self.command { self.command = command }
+        if record != self.record { self.record = record }
     }
 }
 
@@ -96,6 +106,15 @@ struct PinnedCommandBar: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Spacer(minLength: 0)
+                        if let record = pinned.record, let result = record.shortResult {
+                            HStack(spacing: 4) {
+                                if record.hasFailed { Image(systemName: "exclamationmark.triangle") }
+                                Text(result)
+                            }
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.brandMuted)
+                            .fixedSize()
+                        }
                         Image(systemName: "arrow.up")
                             .font(.system(size: 11))
                             .foregroundStyle(isHovered ? Color.brandText : .brandMuted)
@@ -110,7 +129,7 @@ struct PinnedCommandBar: View {
                 .focusable(false)
                 .onHover { isHovered = $0 }
                 .help("Go to this command")
-                .accessibilityLabel("Go to the command \(command)")
+                .accessibilityLabel(["Go to the command \(command)", pinned.record?.result].compactMap(\.self).joined(separator: ", "))
                 .transition(.opacity)
             }
         }

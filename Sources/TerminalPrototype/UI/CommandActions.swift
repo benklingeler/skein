@@ -82,6 +82,11 @@ extension MainWindowController {
                 menu.addItem(item)
             }
         }
+        // Only to read, below the items about the output.
+        if let record = shell?.last?.record, !record.command.isEmpty,
+           let place = menu.items.firstIndex(where: { $0.action == #selector(copyLastOutput) }) {
+            menu.insertItem(NSMenuItem(title: "Last Command: \(record.result)", action: nil, keyEquivalent: ""), at: place + 1)
+        }
         return menu
     }
 

@@ -156,12 +156,3 @@ nonisolated enum ShellEdit: Equatable, Sendable {
         .joined()
     }
 }
-
-/// A command that ran in one of the terminals.
-nonisolated struct CommandRecord: Codable, Equatable, Sendable {
-    var command: String
-    var directory: String?
-    var date: Date
-    var exitCode: Int?
-    var seconds: Double?
-}

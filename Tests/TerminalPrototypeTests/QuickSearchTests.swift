@@ -37,6 +37,27 @@ struct QuickSearchTests {
         #expect(search.selectedResult == nil)
     }
 
+    @Test(arguments: [
+        (0, 0.2, "Finished", nil), (0, 3.24, "Finished after 3.2 sec", "3.2 sec"), (0, 4, "Finished after 4 sec", "4 sec"),
+        (2, 0.2, "Failed with exit code 2", "Exit 2"),
+        (1, 200.7, "Failed with exit code 1 after 3 min, 21 sec", "Exit 1, 3 min, 21 sec"),
+        (nil, nil, "Finished", nil),
+    ] as [(Int?, Double?, String, String?)])
+    func aResultIsToldInWords(code: Int?, seconds: Double?, result: String, short: String?) {
+        let record = CommandRecord(command: "make", date: .now, exitCode: code, seconds: seconds)
+        #expect(record.result == result)
+        #expect(record.shortResult == short)
+    }
+
+    @Test func theHistoryTellsHowLongACommandTook() {
+        let history = CommandHistory()
+        history.add(CommandRecord(
+            command: "make", directory: "/tmp/skein", date: Date(timeIntervalSinceNow: -120), exitCode: 2, seconds: 95
+        ))
+        let search = QuickSearch.history(history) { _ in }
+        #expect(search.results[0].note == "Failed, skein, 2 minutes ago, took 1 min, 35 sec")
+    }
+
     @Test func theHistoryShowsEachCommandOnceAndForgetsOnDemand() {
         let history = CommandHistory()
         for (index, command) in ["git status", "ls", "git push", "git status"].enumerated() {

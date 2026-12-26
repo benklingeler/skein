@@ -100,9 +100,9 @@ final class TerminalSession {
     /// The scrollback and the screen as plain text.
     var text: String { surface?.readScreenText() ?? "" }
 
-    /// What was scrolled out at the upper edge, and the first lines below it. Nil also when the program printed
-    /// another line in the middle of the reading.
-    func textAbove(next count: Int) -> (text: String, next: [String])? {
+    /// What was scrolled out at the upper edge, the first lines below it and everything below it. Nil also when the
+    /// program printed another line in the middle of the reading.
+    func textAbove(next count: Int) -> (text: String, next: [String], below: String)? {
         guard display.scroll.offset > 0, let visible = surface?.readScreenText(fromRow: display.scroll.offset)
         else { return nil }
         let lineBreak = UInt8(ascii: "\n")
@@ -127,7 +127,7 @@ final class TerminalSession {
         guard let first = lines.first, let edge = next.first, first.hasSuffix(edge),
               lines.dropFirst().elementsEqual(next.dropFirst()) else { return nil }
         let hidden = all[..<all.index(start, offsetBy: first.utf8.count - edge.utf8.count)]
-        return (String(decoding: hidden, as: UTF8.self), next)
+        return (String(decoding: hidden, as: UTF8.self), next, visible)
     }
 
     var selection: String? { surface?.hasSelection() == true ? surface?.readSelection() : nil }

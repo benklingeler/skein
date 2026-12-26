@@ -61,6 +61,8 @@ final class PaneShell {
     /// The first lines of the commands that ran here, and what stood in front of them.
     private(set) var commands: Set<String> = []
     private(set) var prompts: Set<String> = []
+    /// How they ended, under their first lines and the oldest first.
+    private var records: [String: [CommandRecord]] = [:]
     @ObservationIgnored private(set) var line = ""
     @ObservationIgnored private let services: ShellServices
     @ObservationIgnored private let door: ShellDoor
@@ -133,16 +135,27 @@ final class PaneShell {
             isAtPrompt = false
             door.commandStarted()
             running = RunningCommand(command: command, prompt: prompt, start: .now)
-            if let first = command.split(whereSeparator: \.isNewline).first {
-                commands.insert(first.trimmingCharacters(in: .whitespaces))
-            }
+            if let first = Self.firstLine(of: command) { commands.insert(first) }
             prompts.insert(prompt.withoutEscapes.trimmingCharacters(in: .whitespaces))
         case let .finished(record):
             if let running { last = (running, record) }
             running = nil
+            if let first = Self.firstLine(of: record.command) { records[first, default: []].append(record) }
             services.history.add(record)
         }
         return ""
+    }
+
+    private static func firstLine(of command: String) -> String? {
+        command.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// How a command ended that ran here, by its first line and how often it ran again after that. Nil while it runs.
+    func record(of command: String, runsAfter: Int) -> CommandRecord? {
+        guard let records = records[command] else { return nil }
+        let isRunning = running.flatMap { Self.firstLine(of: $0.command) } == command
+        let index = records.count - 1 - runsAfter + (isRunning ? 1 : 0)
+        return records.indices.contains(index) ? records[index] : nil
     }
 
     private func lineAccepted() {

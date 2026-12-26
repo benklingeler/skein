@@ -93,17 +93,8 @@ final class AttentionNotifier {
         askForPermissionOnce()
         requests.removeValue(forKey: pane.id)?.wait?.cancel()
         programNotices.insert(pane.id)
-        let time = Duration.seconds(seconds).formatted(
-            .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)
-                .locale(Locale(identifier: "en_US"))
-        )
-        let result = switch record.exitCode {
-        case nil, 0: "Finished"
-        case let code?: "Failed with exit code \(code)"
-        }
         presenter.show(Notice(
-            pane: pane.id, title: command, subtitle: workspaceName(of: pane.id), body: "\(result) after \(time)",
-            playsSound: false
+            pane: pane.id, title: command, subtitle: workspaceName(of: pane.id), body: record.result, playsSound: false
         ))
     }
 

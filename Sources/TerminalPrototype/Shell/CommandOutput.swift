@@ -46,28 +46,8 @@ nonisolated enum CommandOutput {
     /// The command whose output goes on in the next lines, if it is one of these. The prompts are the lines in front
     /// of the commands, as far as the shell knew them.
     static func command(above text: String, next: [String], prompts: Set<String>, commands: Set<String>) -> String? {
-        /// Nil for a line without a prompt. The command is nil if the app does not know it.
         func parts(of line: Substring) -> (prompt: String, command: String?)? {
-            let line = line.trimmingCharacters(in: .whitespaces)
-            if let prompt = prompts.filter({ !$0.isEmpty && line.hasPrefix($0) }).max(by: { $0.count < $1.count }) {
-                return (prompt, known(line.dropFirst(prompt.count)))
-            }
-            // Of a prompt that its theme computes, or that the shell does not tell, only the sign before the command is
-            // certain.
-            return line.indices.lazy.filter { index in
-                let sign = line[index]
-                return !sign.isLetter && !sign.isNumber && !sign.isWhitespace && !":+-*#|\"'".contains(sign)
-                    && line[line.index(after: index)...].first == " "
-            }.compactMap { index in
-                known(line[line.index(after: index)...]).map { (String(line[...index]), $0) }
-            }.first
-        }
-        func known(_ text: Substring) -> String? {
-            let text = text.trimmingCharacters(in: .whitespaces)
-            if commands.contains(text) { return text }
-            // Some prompts have a second part at the right edge.
-            guard let gap = text.range(of: "   ") else { return nil }
-            return commands.contains(String(text[..<gap.lowerBound])) ? String(text[..<gap.lowerBound]) : nil
+            Self.parts(of: line, prompts: prompts, commands: commands)
         }
         guard next.allSatisfy({ parts(of: Substring($0)) == nil }) else { return nil }
         var rest = text[...]
@@ -81,6 +61,39 @@ nonisolated enum CommandOutput {
             rest = start.map { rest[..<$0] } ?? ""
         }
         return nil
+    }
+
+    /// How often the command stands behind a prompt.
+    static func count(of command: String, in text: String, prompts: Set<String>) -> Int {
+        text.split(separator: "\n").count { line in
+            line.contains(command) && parts(of: line, prompts: prompts, commands: [command])?.command == command
+        }
+    }
+
+    /// Nil for a line without a prompt. The command is nil if it is none of these.
+    private static func parts(
+        of line: Substring, prompts: Set<String>, commands: Set<String>
+    ) -> (prompt: String, command: String?)? {
+        func known(_ text: Substring) -> String? {
+            let text = text.trimmingCharacters(in: .whitespaces)
+            if commands.contains(text) { return text }
+            // Some prompts have a second part at the right edge.
+            guard let gap = text.range(of: "   ") else { return nil }
+            return commands.contains(String(text[..<gap.lowerBound])) ? String(text[..<gap.lowerBound]) : nil
+        }
+        let line = line.trimmingCharacters(in: .whitespaces)
+        if let prompt = prompts.filter({ !$0.isEmpty && line.hasPrefix($0) }).max(by: { $0.count < $1.count }) {
+            return (prompt, known(line.dropFirst(prompt.count)))
+        }
+        // Of a prompt that its theme computes, or that the shell does not tell, only the sign before the command is
+        // certain.
+        return line.indices.lazy.filter { index in
+            let sign = line[index]
+            return !sign.isLetter && !sign.isNumber && !sign.isWhitespace && !":+-*#|\"'".contains(sign)
+                && line[line.index(after: index)...].first == " "
+        }.compactMap { index in
+            known(line[line.index(after: index)...]).map { (String(line[...index]), $0) }
+        }.first
     }
 
     /// What was typed while the command before still ran stands in front of the prompt too: "lsfruit $ ls -la".

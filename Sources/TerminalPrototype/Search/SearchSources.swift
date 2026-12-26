@@ -104,11 +104,12 @@ extension QuickSearch {
         let time = record.date == .distantPast ? nil : record.date.formatted(
             .relative(presentation: .named).locale(Locale(identifier: "en_US"))
         )
-        let place = [record.directory?.folderName, time].compactMap(\.self).joined(separator: ", ")
-        let failed = (record.exitCode ?? 0) != 0
+        let note = [
+            record.hasFailed ? "Failed" : nil, record.directory?.folderName, time, record.time.map { "took \($0)" },
+        ].compactMap(\.self).joined(separator: ", ")
         return SearchResult(
-            id: record.command, title: record.command, note: failed ? "Failed, \(place)" : place,
-            symbol: failed ? "exclamationmark.triangle" : "clock", isCode: true
+            id: record.command, title: record.command, note: note,
+            symbol: record.hasFailed ? "exclamationmark.triangle" : "clock", isCode: true
         ) { .finish { insert(record.command) } }
     }
 

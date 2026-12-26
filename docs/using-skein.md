@@ -74,7 +74,7 @@ Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, 
 | Key | Finds |
 |---|---|
 | Shift+Cmd+P | commands of the menus, terminals and workspaces |
-| Shift+Cmd+H | commands you ran, with their folder and whether they failed |
+| Shift+Cmd+H | commands you ran, with their folder, how long they took and whether they failed |
 | Shift+Cmd+S | your snippets |
 | Shift+Cmd+F | text in the output of all terminals |
 | Shift+Cmd+O | repositories on this Mac |
@@ -89,7 +89,7 @@ Cmd+F searches one terminal and its scrollback. Return goes to the next match, f
 
 ## Commands and their output
 
-While you scroll up through a long output, its command stays in view at the upper edge. A click on it goes there. The Terminal page of the settings can turn this off.
+While you scroll up through a long output, its command stays in view at the upper edge, with its exit code if it failed and its time if it took a second or longer. A click on it goes there. A right-click in the terminal tells the same about the last command. The Terminal page of the settings can turn this off.
 
 Cmd+Up and Cmd+Down go from one command to the next in the output. Shift+Cmd+C copies what the last command printed, and Cmd+S saves the output of the terminal to a file. A right-click in a terminal has both too, and Copy Output of This Command for the one under the pointer. Three clicks with Cmd select that output.
 

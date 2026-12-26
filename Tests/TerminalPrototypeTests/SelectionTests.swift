@@ -163,6 +163,48 @@ struct SelectionTests {
         #expect(opened == ["/etc/hosts"])
     }
 
+    @Test func theHintNamesTheLinkUnderThePointerWhileCommandIsHeld() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let view = harness.pane.session.view
+        let display = harness.pane.session.display
+        harness.type("clear; echo plain; echo https://example.com/page")
+        harness.press(.return)
+        try await harness.wait { harness.pane.session.text.contains("/page\n") && harness.finishedCommands > 0 }
+        let lines = harness.pane.session.text.split(separator: "\n", omittingEmptySubsequences: false)
+        let cell = try #require(harness.pane.session.cursorFrame).height
+
+        func move(to line: Substring, _ modifiers: NSEvent.ModifierFlags) throws {
+            let row = try #require(lines.firstIndex(of: line))
+            let point = NSPoint(x: 30, y: view.bounds.height - 10 - (Double(row) + 0.5) * cell)
+            view.mouseMoved(with: try #require(NSEvent.mouseEvent(
+                with: .mouseMoved, location: view.convert(point, to: nil), modifierFlags: modifiers, timestamp: 0,
+                windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+            )))
+        }
+        func command(isHeld: Bool) throws {
+            // With the bit of the left key, as the keyboard sends it.
+            let flags = isHeld ? NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x8) : []
+            view.flagsChanged(with: try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0,
+                windowNumber: view.window?.windowNumber ?? 0, context: nil, characters: "",
+                charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55
+            )))
+        }
+        try move(to: "https://example.com/page", .command)
+        #expect(display.link == "https://example.com/page")
+        try move(to: "plain", .command)
+        #expect(display.link == nil)
+
+        // The pointer rests on the link before the key goes down.
+        try move(to: "https://example.com/page", [])
+        #expect(display.link == nil)
+        try command(isHeld: true)
+        #expect(display.link == "https://example.com/page")
+        try command(isHeld: false)
+        #expect(display.link == nil)
+    }
+
     @Test func aResetTakesBackWhatAProgramLeft() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }

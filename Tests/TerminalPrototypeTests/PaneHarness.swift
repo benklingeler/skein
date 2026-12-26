@@ -177,14 +177,24 @@ final class PaneHarness {
         view.mouseUp(with: try event(.leftMouseUp))
     }
 
-    /// Clicks on the last place of the screen that shows a text.
-    func click(on text: String, grid: (columns: Int, rows: Int)) throws {
-        let rows = pane.session.text.split(separator: "\n", omittingEmptySubsequences: false)
-        guard let row = rows.lastIndex(where: { $0.contains(text) }), let place = rows[row].range(of: text) else {
-            throw Timeout(description: "\(text) is not in \(rows)")
-        }
-        let column = rows[row].distance(from: rows[row].startIndex, to: place.lowerBound)
+    /// Clicks on a text in the line that is being typed.
+    func click(on text: String, grid: (columns: Int, rows: Int), at place: Int = #line) async throws {
+        // The shell reports a line before it draws it.
+        try await wait(at: place) { self.place(of: text) != nil }
+        guard let (row, column) = self.place(of: text) else { throw Timeout(description: "\(text) is gone") }
         try click(row: row, column: column, grid: grid, modifiers: [])
+    }
+
+    /// Where the line behind the prompt shows a text. What was typed before the first prompt is on the screen a second
+    /// time, above it and without a prompt.
+    private func place(of text: String) -> (row: Int, column: Int)? {
+        let line = pane.shell.line.trimmingCharacters(in: .whitespaces)
+        let rows = pane.session.text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard !line.isEmpty, let row = rows.lastIndex(where: { $0.contains(line) }),
+              let start = rows[row].range(of: line)?.lowerBound, start > rows[row].startIndex,
+              let found = rows[row][start...].range(of: text)
+        else { return nil }
+        return (row, rows[row].distance(from: rows[row].startIndex, to: found.lowerBound))
     }
 
     /// The size of the terminal in characters, as the shell knows it. Clears the screen, as a line that goes on in the

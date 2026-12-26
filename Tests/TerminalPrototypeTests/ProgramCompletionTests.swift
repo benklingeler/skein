@@ -144,6 +144,8 @@ struct ProgramCompletionTests {
         try await harness.wait { harness.pane.shell.menu.completions.map(\.label) == ["backup"] }
         #expect(harness.pane.shell.menu.completions.first?.note == "Save it")
         harness.type("ba")
+        // On a busy Mac the shell can take longer to report the line than Tab waits for it.
+        try await harness.wait { harness.pane.shell.line == "velero ba" }
         harness.press(.tab)
         try await harness.wait { harness.pane.shell.line == "velero backup " }
     }

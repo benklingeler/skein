@@ -228,6 +228,8 @@ struct SelectionTests {
         defer { harness.close() }
         let view = try #require(harness.pane.session.view as? KeyedTerminalView)
         #expect(view.validRequestor(forSendType: .string, returnType: nil) == nil)
+        // Typed any earlier, the text would be on the screen twice.
+        try await harness.wait { harness.isEditingLine }
         harness.type("echo needle")
         try await harness.wait { harness.pane.session.text.contains("echo needle") }
         view.selectAll(nil)

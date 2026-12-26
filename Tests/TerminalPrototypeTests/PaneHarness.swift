@@ -265,7 +265,7 @@ final class PaneHarness {
         try await wait { finishedCommands > count && pane.session.text.contains("\nresized\n") }
     }
 
-    func wait(seconds: Double = 10, for condition: () -> Bool) async throws {
+    func wait(seconds: Double = 10, at place: Int = #line, for condition: () -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < end {
             if phases.last != .some(pane.agent?.phase) { phases.append(pane.agent?.phase) }
@@ -273,6 +273,7 @@ final class PaneHarness {
             try await Task.sleep(for: .milliseconds(20))
         }
         throw Timeout(description: """
+        still waiting in line \(place)
         phases: \(phases)
         title: \(pane.title)
         line: \(pane.shell.line), menu: \(pane.shell.menu.completions.map(\.label)), question: \(pane.shell.question.state)

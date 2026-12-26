@@ -82,6 +82,8 @@ The Shortcuts page of the settings changes most of these.
 | Shift+Cmd+F | Find in all terminals |
 | Cmd+I, Shift+Cmd+I | Let an agent write a command, fix the last one |
 | Cmd+Up, Cmd+Down | Previous, next command in the output |
+| Cmd+PageUp, Cmd+PageDown | Scroll by a page |
+| Cmd+Home, Cmd+End | Scroll to the start, to the end |
 | Shift+Cmd+C | Copy the output of the last command |
 | Cmd+S | Save the output to a file |
 | Shift+Cmd+U | Next terminal where an agent waits, failed or finished since you last looked |

@@ -45,6 +45,7 @@ SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
 - `window-*` is the first picture, and `scene-2-*` and `scene-3-*` are the later states of its sidebar.
 - `width-*` is the same window every 50 points, for the one that visitors drag.
 - The lines beside the window end at the sidebar rows. If the rows move, correct `ROWS` and `SCENES` in `site/skein.js`.
+- `git-*` is the panel for Git with the changes of the first project, and `git-narrow-*` its list alone, for phones.
 - `social.png` is a picture of the page itself, 1200 by 630, for link previews.
 
 Everything that moves must stop with "Pause motion" and under reduced motion, in its last state.
@@ -54,6 +55,22 @@ The page is live at https://skein.synode.dev, as static assets on Cloudflare Wor
 ```bash
 pnpm dlx wrangler@4 deploy
 ```
+
+## Release
+
+People install the finished app with Homebrew, from the formula in [homebrew-tap](https://github.com/benklingeler/homebrew-tap/blob/main/Formula/skein.rb). For a new version, the maintainer raises `CFBundleShortVersionString` and `CFBundleVersion` in `Bundle/Info.plist`, commits, and packs the app:
+
+```bash
+scripts/release.sh
+```
+
+This builds `build/Skein-<version>.tar.gz` for Apple silicon and Intel, and prints its checksum. Then:
+
+1. Push the commit, and publish the file: `gh release create v<version> build/Skein-<version>.tar.gz --generate-notes`.
+2. Put the new address and checksum into the formula.
+3. Run `brew update && brew upgrade skein && brew test skein`.
+
+The app has no signature of an Apple developer account. Homebrew does not mark what a formula downloads as coming from the internet, so macOS opens it. A DMG or a cask needs that signature and Apple's notarization first.
 
 ## Icon and banner
 

@@ -26,7 +26,20 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 
 ## Install
 
-There is no download yet. You need macOS 15 or later and Xcode 26 or later.
+With [Homebrew](https://brew.sh), on macOS 15 or later:
+
+```bash
+brew install benklingeler/tap/skein
+skein
+```
+
+This installs the finished app, for Apple silicon and Intel. `brew upgrade skein` gets a new version; quit Skein before. There is no DMG yet, because macOS blocks an app from a website until Apple has checked it, and that needs a paid developer account.
+
+In Skein, choose **Install sk and Agent Hooks** in the Skein menu. This connects your [agents](#agents) and links the `sk` command into `~/.local/bin`. Claude Code works in a Skein terminal without it.
+
+### Build it yourself
+
+You need Xcode 26 or later.
 
 ```bash
 git clone https://github.com/benklingeler/skein.git
@@ -34,8 +47,6 @@ cd skein
 scripts/bundle.sh
 open build/Skein.app
 ```
-
-Then choose **Install sk and Agent Hooks** in the Skein menu. This connects your [agents](#agents) and links the `sk` command into `~/.local/bin`. Claude Code works in a Skein terminal without it.
 
 ## Agents
 

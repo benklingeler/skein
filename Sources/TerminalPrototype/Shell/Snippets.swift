@@ -39,16 +39,7 @@ final class SnippetStore {
 
     init(file: URL? = nil) {
         self.file = file
-        guard let file, let data = try? Data(contentsOf: file) else { return }
-        do {
-            snippets = try JSONDecoder().decode([Snippet].self, from: data)
-        } catch {
-            NSLog("The snippets could not be read: %@", "\(error)")
-            // The next change must not write over what the user may still repair.
-            try? FileManager.default.moveItem(
-                at: file, to: file.deletingPathExtension().appendingPathExtension("unreadable \(UUID().uuidString).json")
-            )
-        }
+        snippets = file.flatMap { SavedFile.read([Snippet].self, from: $0) } ?? []
     }
 
     /// Adds a snippet, or puts it in place of the one with the same id. Without a name, it is called like its command.
@@ -73,15 +64,6 @@ final class SnippetStore {
 
     private func write() {
         guard let file else { return }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(snippets).write(to: file, options: .atomic)
-            // A command can hold what others should not read.
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        } catch {
-            NSLog("The snippets could not be saved: %@", error.localizedDescription)
-        }
+        SavedFile.write(snippets, to: file)
     }
 }

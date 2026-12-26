@@ -290,6 +290,7 @@ struct CompletionList: View {
                     ForEach(Array(completions.enumerated()), id: \.element.id) { index, completion in
                         row(completion, isSelected: index == selected)
                             .onTapGesture { accept(completion) }
+                            .accessibilityAction { accept(completion) }
                     }
                 }
                 .padding(Self.padding)

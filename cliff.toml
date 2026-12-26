@@ -1,0 +1,33 @@
+# Changelog and next version from Conventional Commits. https://git-cliff.org/docs/configuration
+
+[changelog]
+header = "# Changelog\n"
+body = """
+
+## {{ version | default(value="Unreleased") | trim_start_matches(pat="v") }}{% if timestamp %} ({{ timestamp | date(format="%Y-%m-%d") }}){% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in commits -%}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | upper_first }}{% if commit.breaking %} **Breaking:** {{ commit.breaking_description | split(pat="\n") | first }}{% endif %}
+{% endfor %}{% endfor %}"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+protect_breaking_commits = true
+tag_pattern = "v[0-9].*"
+commit_parsers = [
+  { message = "^chore\\(release\\)", skip = true },
+  # The website is no part of the app that a release brings.
+  { message = "^[a-z]+\\(site\\)", skip = true },
+  { message = "^feat", group = "<!-- 0 -->New" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = "^perf", group = "<!-- 2 -->Faster" },
+  { message = "^revert", group = "<!-- 3 -->Reverted" },
+  { message = ".*", skip = true },
+]
+
+[bump]
+breaking_always_bump_major = false

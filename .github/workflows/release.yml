@@ -1,0 +1,43 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  publish:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write # these three only for the attestation
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Bundle/Info.plist)
+          found=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [ -n "$found" ]; then echo "v$version exists already, nothing to do."; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.version.outputs.new
+        run: |
+          echo "DEVELOPER_DIR=/Applications/Xcode_$(cat .xcode-version).app/Contents/Developer" >> "$GITHUB_ENV"
+      - if: steps.version.outputs.new
+        run: scripts/release.sh
+      - if: steps.version.outputs.new
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: build/Skein-*.tar.gz
+      - if: steps.version.outputs.new
+        run: scripts/publish-release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

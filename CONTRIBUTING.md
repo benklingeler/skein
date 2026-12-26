@@ -1,24 +1,29 @@
 # Contributing
 
-Bug reports, ideas and pull requests are welcome. For a larger change, open an issue first, so that nobody works for nothing.
+Bug reports, ideas and pull requests are welcome. For a larger change, open an [issue](https://github.com/benklingeler/skein/issues) first, so that nobody works for nothing.
 
-## Build
+## Start
 
-```bash
-scripts/bundle.sh
-```
-
-This builds `build/Skein.app`. `scripts/bundle.sh test` builds `build/SkeinTest.app`, which runs beside Skein with data of its own, to try a change. Start it from there: macOS refuses notifications to an app in the temporary folder.
-
-The Swift module still has the first name of the app, `TerminalPrototype`. `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar.
-
-## Test
+You need Xcode 26 or later. The checks also use ShellCheck and Gitleaks: `brew install shellcheck gitleaks`. CI builds with the Xcode in `.xcode-version`.
 
 ```bash
-scripts/test.sh
+scripts/setup.sh
+scripts/dev.sh
 ```
 
-`scripts/test.sh --filter SplitTreeTests` runs one suite. Six suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `GitPictureTests` of everything about git, `MotionPictureTests` of the way between two states, and `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
+The setup downloads the engine and turns on two Git hooks. One checks the commit message, the other uses Gitleaks to look for keys and tokens in what you commit.
+
+`scripts/dev.sh` builds and opens `build/SkeinTest.app`, which runs beside Skein with data of its own, to try a change. Start it from there: macOS refuses notifications to an app in the temporary folder. `scripts/bundle.sh` builds `build/Skein.app`.
+
+The Swift module still has the first name of the app, `TerminalPrototype`. `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar. [AGENTS.md](AGENTS.md) lists the rules and traps, for people as much as for coding agents.
+
+## Before a commit
+
+```bash
+scripts/check.sh
+```
+
+This runs the linters, checks the paths in the documents, and runs all tests. `scripts/test.sh` runs the tests alone, and `scripts/test.sh --filter SplitTreeTests` one suite. Six suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `GitPictureTests` of everything about git, `MotionPictureTests` of the way between two states, and `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
 
 If a change is visible in the window, draw the pictures with `WindowPictureTests` or `GitPictureTests` in light and dark, and keep to [BRAND.md](BRAND.md).
 
@@ -26,9 +31,9 @@ The tests for git work with real repositories in temporary folders, see `GitSand
 
 ## Commits
 
-`<type>(<scope>): <subject>`, for example `fix(sidebar): keep the open row in view`. The types are feat, fix, docs, style, refactor, test, chore and perf.
+`<type>(<scope>): <subject>`, for example `fix(sidebar): keep the open row in view`. The types are feat, fix, docs, style, refactor, perf, test, build, ci, chore and revert. A `!` before the colon marks a breaking change. The changelog and the next version come from these messages.
 
-## Website
+## Website and pictures
 
 `site` holds the landing page: plain HTML, CSS and JavaScript without a build step. To see it on your Mac:
 
@@ -36,7 +41,7 @@ The tests for git work with real repositories in temporary folders, see `GitSand
 python3 -m http.server 8741 --bind 127.0.0.1 --directory site
 ```
 
-The window pictures come from the real app with made-up projects and sessions. Draw them again when the window changes:
+The window pictures, also those in the README, come from the real app with made-up projects and sessions. Draw them again when the window changes:
 
 ```bash
 SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
@@ -50,28 +55,14 @@ SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
 
 Everything that moves must stop with "Pause motion" and under reduced motion, in its last state.
 
-The page is live at https://skein.synode.dev, as static assets on Cloudflare Workers. The account and the domain are in `wrangler.jsonc`. The maintainer deploys a change with:
-
-```bash
-pnpm dlx wrangler@4 deploy
-```
-
-## Release
-
-People install the finished app with Homebrew, from the formula in [homebrew-tap](https://github.com/benklingeler/homebrew-tap/blob/main/Formula/skein.rb). For a new version, the maintainer raises `CFBundleShortVersionString` and `CFBundleVersion` in `Bundle/Info.plist`, commits, and packs the app:
-
-```bash
-scripts/release.sh
-```
-
-This builds `build/Skein-<version>.tar.gz` for Apple silicon and Intel, and prints its checksum. Then:
-
-1. Push the commit, and publish the file: `gh release create v<version> build/Skein-<version>.tar.gz --generate-notes`.
-2. Put the new address and checksum into the formula.
-3. Run `brew update && brew upgrade skein && brew test skein`.
-
-The app has no signature of an Apple developer account. Homebrew does not mark what a formula downloads as coming from the internet, so macOS opens it. A DMG or a cask needs that signature and Apple's notarization first.
-
-## Icon and banner
-
 `scripts/icon.sh` draws the app icon and `node scripts/banner.mjs` the lines at the top of the README. Both use the geometry of [Mark.swift](scripts/icon/Mark.swift).
+
+[RUNBOOK.md](RUNBOOK.md) says how the maintainer releases the app and deploys the website.
+
+## Security problems
+
+Do not describe the problem in a public issue, because everyone can read it. Open an issue that only says you found one, and the maintainer will arrange a private way to send the details.
+
+## Conduct
+
+The [Code of Conduct](CODE_OF_CONDUCT.md) applies everywhere in this project.

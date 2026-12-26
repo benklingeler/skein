@@ -1,6 +1,6 @@
 #!/bin/sh
-# Packs Skein for other Macs: build/Skein-<version>.tar.gz, for Apple silicon and Intel, and its checksum.
-# The version comes from Bundle/Info.plist. CONTRIBUTING.md says how to publish the result.
+# Packs Skein for other Macs: build/Skein-<version>.tar.gz, for Apple silicon and Intel, and build/SHA256SUMS.
+# The version comes from Bundle/Info.plist. The workflow "release" runs this, and publish-release.sh after it.
 set -e
 cd "$(dirname "$0")/.."
 
@@ -15,8 +15,12 @@ if grep -rqF "$HOME" build/release/Skein.app; then
     grep -rlF "$HOME" build/release/Skein.app >&2
     exit 1
 fi
+# The command inside starts and answers.
+build/release/Skein.app/Contents/MacOS/sk --help | grep -q "sk status"
 
 # Without the name of the user who packs it, and without the extended attributes of this Mac.
 tar --uid 0 --gid 0 --uname "" --gname "" --no-xattrs --no-mac-metadata \
     -czf "$archive" -C build/release Skein.app -C ../.. LICENSE
-shasum -a 256 "$archive"
+cd build
+shasum -a 256 "$(basename "$archive")" > SHA256SUMS
+cat SHA256SUMS

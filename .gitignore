@@ -1,4 +1,15 @@
+# Secrets and personal settings
+.env
+.env.*
+.dev.vars
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Results of builds and tools
 .build/
 build/
 .swiftpm/
 .wrangler/
+
+# System
+.DS_Store

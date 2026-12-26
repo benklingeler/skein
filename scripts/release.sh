@@ -10,6 +10,12 @@ version=$(plutil -extract CFBundleShortVersionString raw Bundle/Info.plist)
 archive=build/Skein-$version.tar.gz
 scripts/bundle.sh release
 
+if grep -rqF "$HOME" build/release/Skein.app; then
+    echo "The app contains paths of your home folder:" >&2
+    grep -rlF "$HOME" build/release/Skein.app >&2
+    exit 1
+fi
+
 # Without the name of the user who packs it, and without the extended attributes of this Mac.
 tar --uid 0 --gid 0 --uname "" --gname "" --no-xattrs --no-mac-metadata \
     -czf "$archive" -C build/release Skein.app -C ../.. LICENSE

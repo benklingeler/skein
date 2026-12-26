@@ -39,6 +39,9 @@ cp -R Bundle/shell "$stage/Contents/Resources/"
 cp -R "$products/GhosttyKit_GhosttyTerminal.bundle" "$stage/Contents/Resources/"
 plutil -lint -s "$stage/Contents/Info.plist"
 
+# The debug records name the folders of the Mac that built it, and only help there.
+[ "$folder" != build/release ] || strip -S "$stage/Contents/MacOS/TerminalPrototype" "$stage/Contents/MacOS/sk"
+
 # A development certificate only counts on the Mac of its owner and names their Apple account, so a release has none.
 [ "$folder" = build/release ] ||
     identity=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: .*\)"$/\1/p' | head -1)

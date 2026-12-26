@@ -197,7 +197,8 @@ struct TerminalSessionTests {
         let size = try await harness.output(of: "print -r -- $COLUMNS $LINES").split(separator: " ").compactMap { Int($0) }
         harness.type("clear; printf '\(mouseMode)./notes.txt:3\\n'; sleep 5")
         harness.press(.return)
-        try await Task.sleep(for: .milliseconds(700))
+        try await harness.wait { harness.pane.session.text.hasPrefix("./notes.txt:3") }
+        try await Task.sleep(for: .milliseconds(200))
         try harness.click(row: 0, column: 4, grid: (size[0], size[1]), modifiers: modifiers)
         try await harness.wait(seconds: 2) { harness.store.active.tabs.count == 2 }
     }

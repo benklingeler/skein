@@ -45,7 +45,8 @@ SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
 - `window-*` is the first picture, and `scene-2-*` and `scene-3-*` are the later states of its sidebar.
 - `width-*` is the same window every 50 points, for the one that visitors drag.
 - The lines beside the window end at the sidebar rows. If the rows move, correct `ROWS` and `SCENES` in `site/skein.js`.
-- `git-*` is the panel for Git with the changes of the first project, and `git-narrow-*` its list alone, for phones.
+- `git-*` is the panel for Git with the changes of the first project, and `git-narrow-*` its list alone, for phones. The list is there first, and the file opens as the page scrolls. If the list gets another width, correct `LIST_SHARE`.
+- The line of "Allow Bash?" runs on to the coral line in `icon.png`. If the icon changes, correct `TILE`.
 - `social.png` is a picture of the page itself, 1200 by 630, for link previews.
 
 Everything that moves must stop with "Pause motion" and under reduced motion, in its last state.

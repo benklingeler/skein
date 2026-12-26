@@ -105,6 +105,8 @@
   </section>
 
   <section class="away page">
+    <!-- The line of "Allow Bash?" runs on, to the icon in the Dock. -->
+    <svg class="thread" aria-hidden="true"></svg>
     <div class="dock">
       <img class="icon" src="images/icon.png" width="1024" height="1024" alt="The Skein icon in the Dock with the number 2" loading="lazy">
       <span class="badge" aria-hidden="true">2</span>
@@ -158,7 +160,7 @@
         <p><code><i>❯</i> du -ah | sort -rh | head -5<span class="cursor"></span></code></p>
         <picture>
           <source srcset="images/answer-dark.png" media="(prefers-color-scheme: dark)">
-          <img class="answer" src="images/answer-light.png" width="350" height="30" loading="lazy"
+          <img class="hint" src="images/answer-light.png" width="350" height="30" loading="lazy"
             alt="A hint under the command says: Lists the five largest files and folders, the largest first.">
         </picture>
       </div>
@@ -178,31 +180,37 @@
       <p>You commit the files that you saw. One that an agent adds in the meantime waits for the next commit.</p>
       <p>Skein runs the Git of your Mac, with your settings, keys and hooks.</p>
     </div>
-    <picture>
-      <source srcset="images/git-narrow-dark.png" width="400" height="330" media="(max-width: 760px) and (prefers-color-scheme: dark)">
-      <source srcset="images/git-narrow-light.png" width="400" height="330" media="(max-width: 760px)">
-      <source srcset="images/git-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="images/git-light.png" width="881" height="330" loading="lazy"
-        alt="Two changed files, callback.ts and callback.test.ts, with a message for the commit and the buttons Commit and Push and Commit">
-    </picture>
+    <div class="panel">
+      <div class="frame">
+        <picture>
+          <source srcset="images/git-narrow-dark.png" width="400" height="330" media="(max-width: 760px) and (prefers-color-scheme: dark)">
+          <source srcset="images/git-narrow-light.png" width="400" height="330" media="(max-width: 760px)">
+          <source srcset="images/git-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="images/git-light.png" width="881" height="330" loading="lazy"
+            alt="Two changed files, callback.ts and callback.test.ts, with a message for the commit and the buttons Commit and Push and Commit">
+        </picture>
+      </div>
+    </div>
   </section>
 
   <section class="sizes page">
-    <div class="text">
-      <h2>Small windows keep the overview.</h2>
-      <p>Below 820 points the sidebar folds into project icons, symbols and numbers. When the halves of a split get too narrow, they go on top of each other.</p>
-    </div>
-    <div class="stage" id="stage">
-      <div class="frame">
-        <picture>
-          <source srcset="images/width-780-dark.avif" media="(prefers-color-scheme: dark)">
-          <img src="images/width-780-light.avif" width="780" height="600" loading="lazy"
-            alt="The Skein window at different widths. Below 820 points the sidebar is a narrow rail. In a narrow window the halves of the split are on top of each other.">
-        </picture>
+    <div class="hold">
+      <div class="text">
+        <h2>Small windows keep the overview.</h2>
+        <p>Below 820 points the sidebar folds into project icons, symbols and numbers. When the halves of a split get too narrow, they go on top of each other.</p>
       </div>
-      <div class="grip" role="slider" tabindex="0" aria-label="Width of the window" hidden></div>
+      <div class="stage" id="stage">
+        <div class="frame">
+          <picture>
+            <source srcset="images/width-780-dark.avif" media="(prefers-color-scheme: dark)">
+            <img src="images/width-780-light.avif" width="780" height="600" loading="lazy"
+              alt="The Skein window at different widths. Below 820 points the sidebar is a narrow rail. In a narrow window the halves of the split are on top of each other.">
+          </picture>
+        </div>
+        <div class="grip" role="slider" tabindex="0" aria-label="Width of the window" hidden></div>
+      </div>
+      <p class="width" id="width" hidden><output></output> Drag the right edge of the window.</p>
     </div>
-    <p class="width" id="width" hidden><output></output> Drag the right edge of the window.</p>
   </section>
 
   <section class="commands page" id="commands">
@@ -243,76 +251,89 @@
 
   <section class="details page">
     <h2>Before you switch.</h2>
-    <dl>
-      <div>
-        <dt>Does it change my Claude settings?</dt>
-        <dd>Only if you install the hooks, from the menu or with <code>sk install</code>. That adds a plugin, and <code>sk uninstall</code> takes it out again. Without it, Skein hands its hooks to <code>claude</code> when you start it in a pane. Your own hooks still run.</dd>
+    <!-- A small Skein window: the questions are its sidebar, the answer is the terminal beside it. On phones each answer opens under its question. -->
+    <div class="faq" id="faq">
+      <div class="group">
+        <h3>Agents and privacy</h3>
+        <details name="faq" open>
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Does it change my Claude settings?</summary>
+          <div class="answer"><p>Only if you install the hooks, from the menu or with <code>sk install</code>. That adds a plugin, and <code>sk uninstall</code> takes it out again. Without it, Skein hands its hooks to <code>claude</code> when you start it in a pane. Your own hooks still run.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Where do the hooks report to?</summary>
+          <div class="answer"><p>To the app on your Mac, at <code>127.0.0.1</code>, with a token that is new each time Skein starts.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>What leaves my Mac?</summary>
+          <div class="answer"><p>Skein looks for new commits on the host of the repository that you are in, which you can turn off. If you connect an account on GitHub or GitLab, it also asks there about your branch. Completions come from your shell and from the programs themselves, and a program can ask its own server. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Can other apps read my passwords?</summary>
+          <div class="answer"><p>Not while <code>sudo</code> or <code>ssh</code> asks for one: Skein then keeps your keys from other apps. It does not notice a program on another computer that asks through <code>ssh</code>. For that, turn on Secure Keyboard Entry in the Skein menu.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Does it work with other agents?</summary>
+          <div class="answer"><p>Gemini CLI shows its states too, after <code>sk install</code>. Codex and Copilot CLI are built in, but not yet tested with the real programs. Without an agent, Skein is a terminal with workspaces, tabs and splits.</p></div>
+        </details>
       </div>
-      <div>
-        <dt>Where do the hooks report to?</dt>
-        <dd>To the app on your Mac, at <code>127.0.0.1</code>, with a token that is new each time Skein starts.</dd>
+      <div class="group">
+        <h3>Projects and windows</h3>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>What survives a restart?</summary>
+          <div class="answer"><p>Windows, tabs, splits, folders, Claude sessions and the last 2,000 lines of output. A session continues with <code>claude --resume</code> once you open its tab. Other programs are not started again.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Can it start everything a project needs?</summary>
+          <div class="answer"><p>Yes. Save Workspace as Layout in the Shell menu keeps the tabs, the splits and a command for each terminal. Open Layout brings them back and starts the commands.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Can I use several windows?</summary>
+          <div class="answer"><p>Yes. <kbd>⇧⌘N</kbd> opens one, and a workspace can move to another while its terminals go on. Keep in Front in the Window menu leaves a window over all other apps.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Can I close something by accident?</summary>
+          <div class="answer"><p>Skein asks first while Claude is busy, a program is running, or something in the background listens on a port.</p></div>
+        </details>
       </div>
-      <div>
-        <dt>What survives a restart?</dt>
-        <dd>Windows, tabs, splits, folders, Claude sessions and the last 2,000 lines of output. A session continues with <code>claude --resume</code> once you open its tab. Other programs are not started again.</dd>
+      <div class="group">
+        <h3>In the terminal</h3>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>How do I find my way in a long output?</summary>
+          <div class="answer"><p>While you scroll up, the command stays in view at the upper edge, and a click goes back to it. <kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> go from one command to the next.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>How do I copy what a command wrote?</summary>
+          <div class="answer"><p>Right-click its output and choose Copy Output of This Command. That works for earlier commands too. <kbd>⌘E</kbd> searches for the text that you selected.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Can I use the mouse in a command?</summary>
+          <div class="answer"><p>Yes. Click into the line and the cursor moves there, in zsh, fish and bash. To open or copy a web address or the path of a file, right-click it.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>What else can it do with Git?</summary>
+          <div class="answer"><p>You pull, push, switch branches, clone and open pull or merge requests. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are. Creating repositories and requests is new, and so far only tested against stand-ins for both.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Can I change how it looks?</summary>
+          <div class="answer"><p>The settings have the themes of Ghostty for light and dark, any font of your Mac with a fixed width, the height of the lines and the opacity of the window.</p></div>
+        </details>
       </div>
-      <div>
-        <dt>Can it start everything a project needs?</dt>
-        <dd>Yes. Save Workspace as Layout in the Shell menu keeps the tabs, the splits and a command for each terminal. Open Layout brings them back and starts the commands.</dd>
+      <div class="group">
+        <h3>Before you install</h3>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Which shell do I need?</summary>
+          <div class="answer"><p>zsh, which macOS starts with, fish, or bash from version 5 on. You choose it in the settings. The older bash that comes with macOS has no menu of completions and no questions with <code>#</code>.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Does it work with VoiceOver?</summary>
+          <div class="answer"><p>Skein gives VoiceOver the title and the text of each terminal, the cursor and the selection. This is new, and not yet tried with VoiceOver itself.</p></div>
+        </details>
+        <details name="faq">
+          <summary><svg class="seen" aria-hidden="true"><use href="#check"/></svg>Is there a DMG?</summary>
+          <div class="answer"><p>Not yet. macOS blocks an app from a website until Apple has checked it, and that needs a paid developer account. Homebrew installs the finished app without that block.</p></div>
+        </details>
       </div>
-      <div>
-        <dt>What leaves my Mac?</dt>
-        <dd>Skein looks for new commits on the host of the repository that you are in, which you can turn off. If you connect an account on GitHub or GitLab, it also asks there about your branch. Completions come from your shell and from the programs themselves, and a program can ask its own server. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
-      </div>
-      <div>
-        <dt>What else can it do with Git?</dt>
-        <dd>You pull, push, switch branches, clone and open pull or merge requests. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are. Creating repositories and requests is new, and so far only tested against stand-ins for both.</dd>
-      </div>
-      <div>
-        <dt>Can other apps read my passwords?</dt>
-        <dd>Not while <code>sudo</code> or <code>ssh</code> asks for one: Skein then keeps your keys from other apps. It does not notice a program on another computer that asks through <code>ssh</code>. For that, turn on Secure Keyboard Entry in the Skein menu.</dd>
-      </div>
-      <div>
-        <dt>Can I close something by accident?</dt>
-        <dd>Skein asks first while Claude is busy, a program is running, or something in the background listens on a port.</dd>
-      </div>
-      <div>
-        <dt>Can I use several windows?</dt>
-        <dd>Yes. <kbd>⇧⌘N</kbd> opens one, and a workspace can move to another while its terminals go on. Keep in Front in the Window menu leaves a window over all other apps.</dd>
-      </div>
-      <div>
-        <dt>How do I find my way in a long output?</dt>
-        <dd>While you scroll up, the command stays in view at the upper edge, and a click goes back to it. <kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> go from one command to the next.</dd>
-      </div>
-      <div>
-        <dt>How do I copy what a command wrote?</dt>
-        <dd>Right-click its output and choose Copy Output of This Command. That works for earlier commands too. <kbd>⌘E</kbd> searches for the text that you selected.</dd>
-      </div>
-      <div>
-        <dt>Can I use the mouse in a command?</dt>
-        <dd>Yes. Click into the line and the cursor moves there, in zsh, fish and bash. To open or copy a web address or the path of a file, right-click it.</dd>
-      </div>
-      <div>
-        <dt>Does it work with VoiceOver?</dt>
-        <dd>Skein gives VoiceOver the title and the text of each terminal, the cursor and the selection. This is new, and not yet tried with VoiceOver itself.</dd>
-      </div>
-      <div>
-        <dt>Which shell do I need?</dt>
-        <dd>zsh, which macOS starts with, fish, or bash from version 5 on. You choose it in the settings. The older bash that comes with macOS has no menu of completions and no questions with <code>#</code>.</dd>
-      </div>
-      <div>
-        <dt>Can I change how it looks?</dt>
-        <dd>The settings have the themes of Ghostty for light and dark, any font of your Mac with a fixed width, the height of the lines and the opacity of the window.</dd>
-      </div>
-      <div>
-        <dt>Does it work with other agents?</dt>
-        <dd>Gemini CLI shows its states too, after <code>sk install</code>. Codex and Copilot CLI are built in, but not yet tested with the real programs. Without an agent, Skein is a terminal with workspaces, tabs and splits.</dd>
-      </div>
-      <div>
-        <dt>Is there a DMG?</dt>
-        <dd>Not yet. macOS blocks an app from a website until Apple has checked it, and that needs a paid developer account. Homebrew installs the finished app without that block.</dd>
-      </div>
-    </dl>
+    </div>
   </section>
 
   <div class="dusk" id="dusk" aria-hidden="true"><svg class="lines"></svg></div>

@@ -75,6 +75,8 @@ function addPicture(parent, name) {
 
 const isLoaded = (image) => image.complete && image.naturalWidth > 0;
 
+const narrowPage = matchMedia("(max-width: 760px)");
+
 // Motion
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -125,13 +127,35 @@ function moveInView(element, step) {
   whenStillChanges.push(start);
 }
 
-/** Calls `run` the first time that this share of the element is in view. */
-function onceInView(element, share, run) {
+/** Calls `run` the first time that this share of the element is in view. The options are those of an IntersectionObserver. */
+function onceInView(element, share, run, options) {
   new IntersectionObserver((entries, observer) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
     run();
-  }, { threshold: share }).observe(element);
+  }, { threshold: share, ...options }).observe(element);
+}
+
+/**
+ * Calls `draw` with how far the page has scrolled past the element: 0 while its upper edge is at the share `from` of the
+ * height of the browser window, 1 once it is at `to`. It runs a little behind, so that the steps of a mouse wheel do not show.
+ */
+function followScroll(element, from, to, draw) {
+  const passed = () => isStill()
+    ? 1
+    : clamp((from - element.getBoundingClientRect().top / innerHeight) / (from - to), 0, 1);
+  let share = passed();
+  new ResizeObserver(() => draw(share)).observe(element);
+  whenStillChanges.push(() => {
+    share = passed();
+    draw(share);
+  });
+  moveInView(element, (seconds) => {
+    const goal = passed();
+    if (goal === share) return;
+    share = Math.abs(goal - share) < 0.002 ? goal : mix(share, goal, 1 - Math.exp(-seconds * 12));
+    draw(share);
+  });
 }
 
 function offerPause(button) {
@@ -143,6 +167,37 @@ function offerPause(button) {
   });
   whenStillChanges.push(update);
   update();
+}
+
+// Headings and rows come in one after the other, the first time they are in view
+
+/** Puts every word into a box of its own, so that the flock of them can land from left to right. */
+function landWords(heading) {
+  const words = heading.textContent.split(" ").map((text, index) => {
+    const word = document.createElement("span");
+    word.className = "word";
+    word.textContent = text;
+    word.style.setProperty("--at", index);
+    return word;
+  });
+  heading.replaceChildren(...words.flatMap((word, index) => (index ? [" ", word] : [word])));
+  heading.classList.add("moves");
+  arrive(heading, 1);
+}
+
+function landRows(list, rows) {
+  rows.forEach((row, index) => row.style.setProperty("--at", index));
+  list.classList.add("rows");
+  arrive(list, 0.15);
+}
+
+function arrive(element, share) {
+  if (isStill()) return;
+  const show = () => element.classList.remove("before");
+  element.classList.add("before");
+  // What is above the window counts as seen. Otherwise a page that opens in the middle would hide the text of a heading above.
+  onceInView(element, share, show, { rootMargin: "1000000px 0px 0px" });
+  whenStillChanges.push(() => { if (isStill()) show(); });
 }
 
 // The field behind the window
@@ -226,10 +281,12 @@ function drawField(field) {
     time += seconds;
     arrival = Math.min(1, arrival + seconds / 1.7);
     const scene = showScene(Math.floor(time / SCENE_SECONDS) % SCENES.length);
-    // The wing never stands still: it drifts around its place, or follows the pointer.
+    // The wing never stands still: it drifts around its place, follows the pointer, and flies on as the page scrolls.
+    const box = field.getBoundingClientRect();
+    const passed = clamp(-box.top / box.height, 0, 1);
     const goal = pointer ?? {
-      x: 0.5 + 0.09 * Math.sin(time * 0.9),
-      y: homeOf(scene.needed) + 0.05 * Math.sin(time * 0.63),
+      x: 0.5 + 0.09 * Math.sin(time * 0.9) + 0.3 * passed,
+      y: homeOf(scene.needed) + 0.05 * Math.sin(time * 0.63) + 0.35 * passed,
     };
     const pull = 1 - Math.exp(-seconds * 4);
     now.x += (goal.x - now.x) * pull;
@@ -274,9 +331,12 @@ function addScenes(frame, paths) {
 }
 
 // One line per state. `loop` is in seconds, `once` in milliseconds, `rest` is the share to show without motion.
+// The lines come from the right as one bundle, and spread to their rows as the page scrolls.
 
 const LINE = 9;
 const BREAK = 0.42;
+/** The distance between two lines in the bundle. */
+const BUNDLE = 27;
 
 /** A straight line with one bump, which thins where it rises. */
 function bump(x, middle, crest, height) {
@@ -287,13 +347,13 @@ function bump(x, middle, crest, height) {
 
 const TRACES = {
   // The bump passes through again and again.
-  working: { parts: 1, loop: 3.2, rest: 0.41, draw: ([line], width, middle, share) => {
-    line(0, width, (x) => bump(x, middle, mix(-0.1, 1.15, share) * width, middle * 0.5));
+  working: { parts: 1, loop: 3.2, rest: 0.41, draw: ([line], width, middle, share, spread) => {
+    line(0, width, (x) => bump(x, middle, mix(-0.1, 1.15, share) * width, middle * 0.5 * spread));
   } },
   // It stays up and waves twice.
-  waiting: { parts: 1, loop: 3, rest: 0, draw: ([line], width, middle, share) => {
+  waiting: { parts: 1, loop: 3, rest: 0, draw: ([line], width, middle, share, spread) => {
     const dip = bell(share - 0.3, 0.07) + bell(share - 0.5, 0.07);
-    line(0, width, (x) => bump(x, middle, width * BREAK, middle * (0.92 - 0.34 * dip)));
+    line(0, width, (x) => bump(x, middle, width * BREAK, middle * (0.92 - 0.34 * dip) * spread));
   } },
   // The end breaks off and falls.
   failed: { parts: 2, once: 1300, rest: 1, draw: ([line, end], width, middle, share) => {
@@ -320,22 +380,36 @@ const TRACES = {
   } },
 };
 
-function drawTrace(row) {
+function drawTraces(list) {
+  const rows = [...list.children];
+  const draws = rows.map((row, index) => drawTrace(row, index - (rows.length - 1) / 2));
+  followScroll(list, 0.85, 0.42, (share) => draws.forEach((draw) => draw(share)));
+}
+
+/** `place` counts the rows from the middle one. Returns how to draw the line with another spread. */
+function drawTrace(row, place) {
   const svg = row.querySelector(".trace");
   const trace = TRACES[row.dataset.trace];
+  let spread = 1;
   const lines = addPaths(svg, trace.parts).map((path) => Object.assign((from, to, edges) => {
-    path.setAttribute("d", band(range(from, to, 5), edges));
+    const width = svg.clientWidth;
+    // On a narrow page the text of the other rows is in the way of a bundle.
+    const pull = narrowPage.matches ? 0 : (1 - spread) * place * (svg.clientHeight - BUNDLE);
+    path.setAttribute("d", band(range(from, to, 5), (x) => edges(x).map((y) => y - pull * smooth(0, width, x))));
   }, { path }));
   let share = trace.loop || isStill() ? trace.rest : 0;
-  const draw = () => trace.draw(lines, svg.clientWidth, svg.clientHeight / 2, share);
-  new ResizeObserver(draw).observe(svg);
+  function draw(newSpread = spread) {
+    spread = newSpread;
+    trace.draw(lines, svg.clientWidth, svg.clientHeight / 2, share, narrowPage.matches ? 1 : smooth(0, 1, spread));
+  }
+  new ResizeObserver(() => draw()).observe(svg);
 
   if (trace.loop) {
     moveInView(row, (seconds) => {
       share = (share + seconds / trace.loop) % 1;
       draw();
     });
-    return;
+    return draw;
   }
   let isRunning = false;
   function run() {
@@ -348,46 +422,146 @@ function drawTrace(row) {
   }
   row.addEventListener("pointerenter", () => { if (!isStill()) run(); });
   onceInView(row, 1, run);
+  return draw;
 }
 
-// The notification: it slides in, and the number in the Dock goes up
+// The line that needs you runs on to the icon in the Dock. When it is there, the notification slides in and the number goes up.
 
-function playNotice(dock) {
-  if (isStill()) return;
+/** The tile in images/icon.png and its coral line, as shares of the picture. */
+const TILE = { right: 924 / 1024, line: 512 / 1024, thickness: 34 / 1024 };
+
+function drawThread(section) {
+  const svg = section.querySelector(".thread");
+  const dock = section.querySelector(".dock");
+  const icon = dock.querySelector(".icon");
+  const text = section.querySelector(".text");
+  const [path] = addPaths(svg, 1);
+  const showNotice = prepareNotice(dock);
+
+  followScroll(dock, 1, 0.45, (share) => {
+    const outer = svg.getBoundingClientRect();
+    const tile = icon.getBoundingClientRect();
+    const end = {
+      x: tile.left - outer.left + tile.width * TILE.right,
+      y: tile.top - outer.top + tile.height * TILE.line,
+      half: (tile.width * TILE.thickness) / 2,
+    };
+    // Through the space above the heading, or on a narrow page from the edge beside the icon.
+    const start = narrowPage.matches
+      ? { x: outer.width, y: end.y - tile.height * 0.25 }
+      : { x: text.getBoundingClientRect().left - outer.left, y: parseFloat(getComputedStyle(section).paddingTop) / 2 };
+    const tip = mix(outer.width, end.x - 4, share);
+    path.setAttribute("d", share === 0 ? "" : band(range(tip, outer.width, 6), (x) => {
+      const along = smooth(end.x, start.x, x);
+      const middle = mix(end.y, start.y, along);
+      const half = mix(end.half, LINE, along);
+      return [middle - half, middle + half];
+    }));
+    if (share === 1) showNotice();
+  });
+}
+
+/** Takes the notification away. Returns how to bring it back. */
+function prepareNotice(dock) {
+  if (isStill()) return () => {};
   const badge = dock.querySelector(".badge");
+  let isShown = false;
   dock.classList.add("before");
   badge.textContent = "1";
-  onceInView(dock, 0.6, () => {
+  return () => {
+    if (isShown) return;
+    isShown = true;
     dock.classList.remove("before");
     setTimeout(() => {
       badge.textContent = "2";
       if (!isStill()) badge.animate({ scale: [1, 1.22, 1] }, { duration: 320, easing: "ease-out" });
     }, isStill() ? 0 : 750);
+  };
+}
+
+// The window folds to its sidebar. Then the pointer moves to a terminal, and its card opens.
+
+const SIDEBAR_SHARE = 52;
+
+function playCard(hover) {
+  const crop = hover.querySelector(".crop");
+  if (!isStill()) hover.classList.add("before");
+  followScroll(hover, 0.95, 0.5, (share) => {
+    crop.style.width = `${mix(100, SIDEBAR_SHARE, smooth(0, 1, share))}%`;
+    if (share === 1) hover.classList.remove("before");
   });
 }
 
-// The pointer moves to a terminal, and its card opens
+// The commands are typed, and then the shell answers
 
-function playCard(hover) {
+const KEY_MILLISECONDS = 55;
+
+function playTyping(typed) {
   if (isStill()) return;
-  hover.classList.add("before");
-  onceInView(hover, 0.6, () => hover.classList.remove("before"));
+  const sheets = [...typed.querySelectorAll(".sheet")].map((sheet) => {
+    const text = sheet.querySelector("i").nextSibling;
+    const command = text.data;
+    text.data = " ";
+    sheet.classList.add("before");
+    return { sheet, text, command };
+  });
+  onceInView(typed, 0.6, function next() {
+    if (!sheets.length) return;
+    const { sheet, text, command } = sheets.shift();
+    animate(command.length * KEY_MILLISECONDS, (share) => {
+      text.data = command.slice(0, Math.max(1, Math.round(share * command.length)));
+    }, () => {
+      setTimeout(() => {
+        sheet.classList.remove("before");
+        setTimeout(next, isStill() ? 0 : 450);
+      }, isStill() ? 0 : 250);
+    });
+  });
+}
+
+// The panel for Git: the list is there first, and the file opens left of it
+
+/** The list takes 400 of the 881 points of images/git-*. */
+const LIST_SHARE = (400 / 881) * 100;
+
+function openFile(panel) {
+  const frame = panel.querySelector(".frame");
+  followScroll(panel, 0.85, 0.45, (share) => {
+    frame.style.width = narrowPage.matches ? "" : `${mix(LIST_SHARE, 100, smooth(0, 1, share))}%`;
+  });
 }
 
 // The window that changes its width. There is a picture from the app every 50 points.
 
+// On a large page the section stays while the page scrolls, and scrolling changes the width.
+
 const NARROWEST = 380;
 const STEP = 50;
+/** How wide the window is at which share of the way: through the three layouts and back. */
+const ROUTE = [[0.06, 1180], [0.34, 730], [0.44, 730], [0.66, 480], [0.74, 480], [0.96, 1180]];
+/** How far the page has to scroll until it takes the window back from somebody who moved the grip. */
+const HOLD = 0.08;
+
+function widthAt(passed) {
+  const next = ROUTE.findIndex(([at]) => passed < at);
+  if (next < 1) return ROUTE.at(next)[1];
+  const [[from, before], [to, after]] = [ROUTE[next - 1], ROUTE[next]];
+  return mix(before, after, smooth(from, to, passed));
+}
 
 function makeResizable(stage, label) {
+  const section = stage.closest("section");
+  const largePage = matchMedia("(min-width: 761px) and (min-height: 700px)");
   const frame = stage.querySelector(".frame");
   const grip = stage.querySelector(".grip");
   const output = label.querySelector("output");
-  const narrowPage = matchMedia("(max-width: 760px)");
   const pictures = new Map();
   let widest;
   let width;
   let stop = () => {};
+  let isPinned = false;
+  /** Where the page was when somebody last moved the grip. */
+  let heldAt;
 
   const snap = (value) => NARROWEST + STEP * Math.round((clamp(value, NARROWEST, widest) - NARROWEST) / STEP);
 
@@ -426,8 +600,38 @@ function makeResizable(stage, label) {
     show(width ?? widest);
   }
 
-  /** Through the three layouts and back, until somebody takes the grip. */
+  function pin() {
+    const wasPinned = isPinned;
+    isPinned = largePage.matches && !isStill();
+    section.classList.toggle("pinned", isPinned);
+    if (wasPinned && !isPinned) show(widest);
+  }
+
+  /** How far the page has scrolled through the section, from 0 to 1. */
+  function passed() {
+    const box = section.getBoundingClientRect();
+    return clamp(-box.top / (box.height - innerHeight), 0, 1);
+  }
+
+  function hold() {
+    stop();
+    heldAt = passed();
+  }
+
+  function follow(seconds) {
+    if (!isPinned) return;
+    const at = passed();
+    if (heldAt !== undefined && Math.abs(at - heldAt) < HOLD) return;
+    if (heldAt !== undefined) stop();
+    heldAt = undefined;
+    const goal = widthAt(at);
+    if (goal === width) return;
+    show(Math.abs(goal - width) < 0.5 ? goal : mix(width, goal, 1 - Math.exp(-seconds * 10)));
+  }
+
+  /** Where the section does not stay: through the three layouts and back, until somebody takes the grip. */
   function play() {
+    if (isPinned) return;
     const stops = [[730, 1500], [480, 1100], [widest, 1700]];
     (function next() {
       if (!stops.length || isStill()) return;
@@ -438,7 +642,7 @@ function makeResizable(stage, label) {
   }
 
   grip.addEventListener("pointerdown", (event) => {
-    stop();
+    hold();
     grip.setPointerCapture(event.pointerId);
     const start = { x: event.clientX, width };
     const move = ({ clientX }) => show(start.width + ((clientX - start.x) / stage.clientWidth) * widest);
@@ -456,7 +660,7 @@ function makeResizable(stage, label) {
     }[event.key];
     if (goal === undefined) return;
     event.preventDefault();
-    stop();
+    hold();
     show(goal);
   });
 
@@ -474,7 +678,78 @@ function makeResizable(stage, label) {
     observer.disconnect();
     load();
   }, { rootMargin: "900px" }).observe(stage);
+  pin();
+  largePage.addEventListener("change", pin);
+  whenStillChanges.push(pin);
+  moveInView(section, follow);
   onceInView(stage, 0.6, play);
+}
+
+// The questions: a sidebar with one open answer. On a narrow page they are a list, and several can be open.
+
+function makeQuestions(faq) {
+  const questions = [...faq.querySelectorAll("details")];
+  const summaries = questions.map((question) => question.querySelector("summary"));
+  const mark = document.createElement("span");
+  mark.className = "mark";
+  mark.setAttribute("aria-hidden", "true");
+  faq.prepend(mark);
+  faq.classList.add("marked");
+  let last = questions[0];
+
+  function placeMark() {
+    const summary = last.querySelector("summary");
+    mark.style.translate = `0 ${summary.offsetTop}px`;
+    mark.style.height = `${summary.offsetHeight}px`;
+  }
+
+  function open(question) {
+    last = question;
+    question.open = true;
+    question.classList.add("read");
+    if (!narrowPage.matches) questions.forEach((other) => { if (other !== question) other.open = false; });
+    placeMark();
+  }
+
+  questions.forEach((question, index) => {
+    // The question stands in the terminal like a command. Screen readers have just read it.
+    const ask = document.createElement("p");
+    ask.className = "ask";
+    ask.setAttribute("aria-hidden", "true");
+    const prompt = document.createElement("i");
+    prompt.textContent = "❯";
+    ask.append(prompt, ` ${summaries[index].textContent}`);
+    question.querySelector(".answer").prepend(ask);
+
+    question.addEventListener("toggle", () => { if (question.open) open(question); });
+    summaries[index].addEventListener("click", (event) => {
+      if (narrowPage.matches) return;
+      event.preventDefault();
+      open(question);
+    });
+    summaries[index].addEventListener("keydown", (event) => {
+      if (narrowPage.matches) return;
+      const goal = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: questions.length - 1 }[event.key];
+      if (goal === undefined) return;
+      event.preventDefault();
+      if (!questions[goal]) return;
+      summaries[goal].focus();
+      open(questions[goal]);
+    });
+  });
+
+  function fit() {
+    // With a name, the browser closes one when another opens.
+    questions.forEach((question) => {
+      if (narrowPage.matches) question.removeAttribute("name");
+      else question.name = "faq";
+    });
+    if (!narrowPage.matches) open(last);
+  }
+  narrowPage.addEventListener("change", fit);
+  new ResizeObserver(placeMark).observe(faq);
+  fit();
+  landRows(faq, summaries);
 }
 
 // The lines that close into the last section, as far as the page is scrolled
@@ -532,9 +807,14 @@ function offerCopy(button) {
 updateStill();
 offerPause(document.getElementById("motion"));
 drawField(document.getElementById("field"));
-document.querySelectorAll("[data-trace]").forEach(drawTrace);
-playNotice(document.querySelector(".dock"));
+document.querySelectorAll("main h2").forEach(landWords);
+drawTraces(document.querySelector(".states ul"));
+drawThread(document.querySelector(".away"));
 playCard(document.querySelector(".hover"));
+playTyping(document.querySelector(".typed"));
+openFile(document.querySelector(".panel"));
 makeResizable(document.getElementById("stage"), document.getElementById("width"));
+document.querySelectorAll("table").forEach((table) => landRows(table, [...table.rows]));
+makeQuestions(document.getElementById("faq"));
 drawDusk(document.getElementById("dusk"));
 offerCopy(document.getElementById("copy"));

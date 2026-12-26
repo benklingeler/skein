@@ -76,7 +76,7 @@ main { overflow-x: clip; }
 img, svg { display: block; }
 picture { display: contents; }
 source { display: none; }
-p, dd { text-wrap: pretty; }
+p { text-wrap: pretty; }
 /* A hairline around the light tile, which would disappear on the light page. */
 .icon { filter: drop-shadow(0 0 0.6px rgb(17 19 21 / 0.55)); }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
@@ -92,7 +92,7 @@ h1, h2 {
 h2 { font-size: clamp(1.75rem, 3.5vw, 3.1rem); line-height: 1.04; }
 h3 { font-size: 1.375rem; font-weight: 600; line-height: 1.2; }
 code, pre { font-family: var(--mono); font-size: 0.86em; font-variant-ligatures: none; }
-p code, dd code { white-space: nowrap; }
+p code { white-space: nowrap; }
 p .path { white-space: normal; }
 kbd { font: 500 1em/1 system-ui, sans-serif; white-space: nowrap; }
 
@@ -105,6 +105,15 @@ kbd { font: 500 1em/1 system-ui, sans-serif; white-space: nowrap; }
 .text { max-width: 31rem; }
 .text p { margin-top: 1.25rem; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* What stands in the text comes in once, when its heading does. The script sets "before", and --at to the place in the row. */
+.word { display: inline-block; }
+.moves:not(.before) .word { transition: translate 0.7s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s; transition-delay: calc(var(--at) * 50ms); }
+.moves.before .word { translate: 0 0.6em; opacity: 0; }
+.moves:not(.before) ~ p { transition: translate 0.6s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.35s; transition-delay: 0.2s; }
+.moves.before ~ p { translate: 0 18px; opacity: 0; }
+.rows:not(.before) :is(th, td, summary) { transition: translate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.25s; transition-delay: calc(var(--at) * 35ms); }
+.rows.before :is(th, td, summary) { translate: 0 14px; opacity: 0; }
 
 /* Top */
 .top {
@@ -249,7 +258,18 @@ h1 span { display: block; white-space: nowrap; }
 .quiet .trace { fill: var(--muted); }
 
 /* Notifications */
+.thread {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 100%;
+  fill: var(--coral);
+}
 .away {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   align-items: center;
@@ -304,13 +324,13 @@ h1 span { display: block; white-space: nowrap; }
 .crop {
   position: absolute;
   inset: 0 auto auto 0;
+  /* The sidebar, 232 points. The script starts with more of the window and folds it to this width. */
   width: 52%;
-  /* Ends in the gap below the third terminal. */
-  aspect-ratio: 232 / 215;
+  /* Ends in the gap below the third terminal, at 215 of the 690 points of the window. */
+  height: calc(52% * 215 / 232 * 660 / 370);
   border-radius: 12px;
   outline: 1px solid var(--edge);
-  /* The sidebar is 232 of the 1180 points of the window. */
-  background: var(--shot) 0 0 / calc(100% * 1180 / 232) auto no-repeat;
+  background: var(--shot) 0 0 / auto calc(100% * 690 / 215) no-repeat;
 }
 .card {
   position: absolute;
@@ -335,7 +355,7 @@ h1 span { display: block; white-space: nowrap; }
   stroke-width: 1.4;
 }
 .hover:not(.before) .pointer { transition: translate 1s cubic-bezier(0.3, 0, 0.15, 1); }
-.hover:not(.before) .card { transition: opacity 0.18s 1.35s; }
+.hover:not(.before) .card { transition: opacity 0.18s 1.1s; }
 .hover.before .pointer { translate: 110px 190px; }
 .hover.before .card { opacity: 0; }
 
@@ -377,7 +397,9 @@ h1 span { display: block; white-space: nowrap; }
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
 /* The hint stands under the start of the line, 33 points from its edge. */
-.sheet img.answer { width: calc(350 * var(--pt)); margin-left: calc((2 * 7.8 - 33) * var(--pt)); }
+.sheet img.hint { width: calc(350 * var(--pt)); margin-left: calc((2 * 7.8 - 33) * var(--pt)); }
+.sheet:not(.before) img { transition: opacity 0.12s; }
+.sheet.before img { opacity: 0; }
 
 /* Git */
 .git {
@@ -387,10 +409,24 @@ h1 span { display: block; white-space: nowrap; }
   gap: clamp(40px, 5vw, 88px);
   padding-top: var(--between);
 }
-.git img { width: 100%; height: auto; border-radius: 12px; outline: 1px solid var(--edge); }
+.panel { aspect-ratio: 881 / 330; }
+/* The list keeps its place at the right, and the file opens left of it. */
+.panel .frame { height: 100%; margin-left: auto; }
+.panel img { position: absolute; right: 0; width: auto; max-width: none; height: 100%; }
 
 /* Window sizes */
 .sizes { padding-top: var(--between); }
+/* Stays on the screen while the page scrolls the window through its layouts. */
+.sizes.pinned { height: 230svh; margin-top: calc(var(--between) * 0.6); padding-top: 0; }
+.pinned .hold {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100svh;
+}
+.pinned .stage { flex: none; min-height: 0; width: min(1180px, 100% - 28px, (100svh - 340px) * 1180 / 600); margin-top: clamp(28px, 4svh, 56px); }
 .sizes .text {
   display: flex;
   align-items: flex-end;
@@ -399,7 +435,7 @@ h1 span { display: block; white-space: nowrap; }
   max-width: none;
 }
 .sizes h2 { max-width: 12em; }
-.sizes p { flex: 0 1 29rem; margin-top: 0; }
+.sizes .text p { flex: 0 1 29rem; margin-top: 0; }
 /* As wide as the widest window, with room for the grip. */
 .stage {
   --widest: 1180;
@@ -451,15 +487,73 @@ td { width: 58%; }
 /* Questions */
 .details {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 40px clamp(40px, 7vw, 120px);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  align-items: start;
+  gap: 40px clamp(40px, 5vw, 88px);
   padding-block: var(--between);
 }
-.details h2 { max-width: 9em; }
-dl > div + div { margin-top: 36px; }
-dt { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
-dd { max-width: 38rem; margin-top: 8px; color: var(--muted); }
-dd code, dd kbd { color: var(--ink); }
+/* Stays beside the questions as long as they are in view. */
+.details h2 { position: sticky; top: 48px; max-width: 9em; }
+.faq h3 { font-size: 0.9375rem; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
+@media (min-width: 761px) {
+  .faq {
+    --list: 348px;
+    position: relative;
+    padding: 16px calc(100% - var(--list)) 16px 8px;
+    border-radius: 12px;
+    outline: 1px solid var(--edge);
+    background: var(--sidebar);
+  }
+  .group + .group { margin-top: 14px; }
+  .faq h3 { padding: 6px 12px; }
+  summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    margin-right: 8px;
+    padding: 5px 12px;
+    border-radius: 7px;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  summary:hover { background: color-mix(in srgb, var(--selected) 55%, var(--sidebar)); }
+  summary:focus-visible { outline-offset: -3px; border-radius: 7px; }
+  [open] > summary, .mark { background: var(--selected); }
+  .marked [open] > summary { background: none; }
+  /* The selection, which moves from one question to the next. */
+  .mark {
+    position: absolute;
+    top: 0;
+    left: 8px;
+    width: calc(var(--list) - 16px);
+    border-radius: 7px;
+    transition: translate 0.2s ease-out, height 0.2s ease-out;
+  }
+  /* As in Skein, a check stands out until you have looked. */
+  .seen { flex: none; width: 16px; height: 16px; fill: currentColor; transition: fill 0.12s; }
+  [open] .seen, .read .seen { fill: var(--muted); }
+  /* Every answer has the same place, and the empty terminal behind it shows if none is open. */
+  .answer, .faq::after {
+    content: "";
+    position: absolute;
+    inset: 8px 8px 8px var(--list);
+    border-radius: 8px;
+    outline: 1px solid var(--edge);
+    background: var(--terminal);
+  }
+  .answer { z-index: 1; overflow-y: auto; padding: 24px 28px; }
+  .ask { margin-bottom: 16px; font: 500 0.9375rem/1.5 var(--mono); font-variant-ligatures: none; }
+  .ask i { color: var(--muted); font-style: normal; }
+  [open] .ask { animation: type 0.32s steps(24) backwards; }
+  [open] .ask ~ p { animation: appear 0.24s 0.2s ease-out backwards; }
+}
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes appear { from { opacity: 0; translate: 0 6px; } }
 
 /* The lines thicken until they close, and the page turns to ink. */
 .dusk { position: relative; height: clamp(260px, 36vw, 520px); overflow: clip; }
@@ -491,6 +585,8 @@ footer a { white-space: nowrap; }
   .intro { display: block; }
   .pitch { max-width: 32rem; margin-top: 28px; }
   h1 { font-size: clamp(3rem, 8.4vw, 5.5rem); }
+  .details { grid-template-columns: minmax(0, 1fr); }
+  .details h2 { position: static; max-width: none; }
 }
 
 @media (max-width: 760px) {
@@ -517,11 +613,37 @@ footer a { white-space: nowrap; }
   /* The menu needs the whole width to be readable. */
   .typed { margin-inline: calc(8px - var(--gutter)); }
   .sheet { --pt: min(1.4px, 100cqw / 386); }
-  .sheet img:not(.answer) { width: calc(330 * var(--pt)); }
+  .sheet img:not(.hint) { width: calc(330 * var(--pt)); }
   .sizes .text { display: block; }
-  .sizes p { margin-top: 1.25rem; }
+  .sizes .text p { margin-top: 1.25rem; }
   .hover { justify-self: stretch; }
+  .hover.before .pointer { translate: 26vw 10vw; }
   .stage { --widest: 880; }
+  .panel { aspect-ratio: 400 / 330; }
+  .faq { interpolate-size: allow-keywords; }
+  .group + .group { margin-top: 32px; }
+  .faq h3 { padding-bottom: 10px; color: var(--muted); }
+  details { border-top: 1px solid var(--rule); }
+  .group details:last-child { border-bottom: 1px solid var(--rule); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 13px; font-weight: 600; line-height: 1.3; }
+  .seen, .ask, .mark { display: none; }
+  /* A chevron, which points down and then up. */
+  summary::after {
+    content: "";
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: -5px 4px 0 0;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+    transition: rotate 0.2s, margin 0.2s;
+  }
+  [open] > summary::after { margin-top: 5px; rotate: 225deg; }
+  details::details-content { height: 0; overflow: clip; transition: height 0.2s ease-out, content-visibility 0.2s allow-discrete; }
+  details[open]::details-content { height: auto; }
+  .answer { padding-bottom: 18px; color: var(--muted); }
+  .answer code, .answer kbd { color: var(--ink); }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .badge { min-width: 48px; height: 48px; font-size: 1.6rem; line-height: 48px; }
   th, td { display: block; width: auto; }
@@ -534,7 +656,8 @@ footer a { white-space: nowrap; }
 }
 
 /* Set by the script for "Pause motion" and for reduced motion. */
-.still *, .still *::before { animation: none !important; transition: none !important; }
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+.still details::details-content { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

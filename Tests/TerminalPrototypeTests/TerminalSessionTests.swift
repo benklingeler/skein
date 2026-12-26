@@ -132,8 +132,8 @@ struct TerminalSessionTests {
         #expect(RunningWork(in: [harness.pane]).isEmpty)
         harness.type("sleep 60")
         harness.press(.return)
-        try await harness.wait { !RunningWork(in: [harness.pane]).isEmpty }
-        #expect(RunningWork(in: [harness.pane]).programs == ["sleep"])
+        // Not for just any program, because the shell may start one of its own for a moment.
+        try await harness.wait { RunningWork(in: [harness.pane]).programs == ["sleep"] }
     }
 
     @Test func pastedTextArrivesUnchanged() async throws {

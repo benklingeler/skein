@@ -26,7 +26,10 @@ jobs:
       # The image signs in with the old bash. The tests expect the shell that macOS gives a new user.
       - run: sudo chsh -s /bin/zsh "$USER"
       - run: scripts/setup.sh
+      # Fewer tests at once than on a Mac of one's own, or the main thread is so busy that they run out of time.
       - run: scripts/check.sh
+        env:
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 2
 
   # The app as a release brings it, for both kinds of processors.
   package:

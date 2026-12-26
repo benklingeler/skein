@@ -140,6 +140,23 @@ final class TerminalSession {
     /// The terminal device of the shell, such as "/dev/ttys004", once it runs.
     var device: String? { terminal.ttyName.flatMap { $0.isEmpty ? nil : $0 } }
 
+    /// How the terminal treats what is typed, set by the program that reads it.
+    var inputModes: tcflag_t? {
+        guard let device else { return nil }
+        let file = Darwin.open(device, O_RDONLY | O_NOCTTY | O_NONBLOCK)
+        guard file >= 0 else { return nil }
+        defer { Darwin.close(file) }
+        var settings = termios()
+        return tcgetattr(file, &settings) == 0 ? settings.c_lflag : nil
+    }
+
+    /// Whether a program reads a whole line without showing it, as sudo and ssh do with a password. A shell at its
+    /// prompt does not show the keys either, but reads them one by one.
+    var asksForPassword: Bool {
+        guard let modes = inputModes else { return false }
+        return modes & tcflag_t(ICANON) != 0 && modes & tcflag_t(ECHO) == 0
+    }
+
     func paste(_ text: String) {
         terminal.paste(text: text)
     }

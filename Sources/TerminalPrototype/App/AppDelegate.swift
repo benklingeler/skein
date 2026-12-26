@@ -7,7 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notifier: AttentionNotifier?
     private var shortcuts: MenuShortcuts?
     private var settingsController: SettingsWindowController?
-    private lazy var secureKeyboard = SecureKeyboard()
+    private lazy var secureKeyboard = SecureKeyboard { [weak self] in
+        guard let controller = self?.windows?.current, controller.window?.isKeyWindow == true else { return false }
+        return controller.store.active.focusedPane?.session.asksForPassword == true
+    }
     private lazy var hotkey = GlobalHotkey { [weak self] in self?.windows?.current?.toggleApp() }
     private let openedItems = OpenedItems()
 

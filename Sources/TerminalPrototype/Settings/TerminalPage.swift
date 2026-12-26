@@ -28,7 +28,8 @@ struct TerminalPage: View {
                 Toggle("Copy text when it is selected", isOn: $settings.copiesOnSelect)
                 Toggle(isOn: $settings.securesKeyboard) {
                     Explained("Secure keyboard entry", "Keeps other apps from reading what you type while Skein is in "
-                        + "front. Apps that expand text or have shortcuts of their own do not get your keys then.")
+                        + "front. Apps that expand text or have shortcuts of their own do not get your keys then. "
+                        + "While a program asks for a password, it is always on.")
                 }
             }
             Section("Output") {

@@ -131,12 +131,7 @@ final class PaneHarness {
 
     /// Until the shell reads single keys, the terminal itself edits the line and knows only a few of them.
     var isEditingLine: Bool {
-        guard let device = pane.session.device else { return false }
-        let file = open(device, O_RDONLY | O_NOCTTY | O_NONBLOCK)
-        guard file >= 0 else { return false }
-        defer { Darwin.close(file) }
-        var settings = termios()
-        return tcgetattr(file, &settings) == 0 && settings.c_lflag & tcflag_t(ICANON) == 0
+        pane.session.inputModes.map { $0 & tcflag_t(ICANON) == 0 } ?? false
     }
 
     func forgetTitles() {

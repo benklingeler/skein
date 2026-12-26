@@ -131,7 +131,7 @@ The Terminal page of the settings has two entries for this:
 
 Drop a folder on the Skein icon in the Dock to open a tab there. In the Finder, right-click a folder and choose New Skein Tab Here or New Skein Workspace Here under Services. If they are missing, turn them on in System Settings, Keyboard, Keyboard Shortcuts, Services.
 
-Secure Keyboard Entry in the Skein menu keeps other apps from reading what you type.
+While a program such as `sudo` or `ssh` asks for a password, Skein keeps other apps from reading what you type. Secure Keyboard Entry in the Skein menu does so all the time that Skein is in front. A program on another computer that asks for a password through `ssh` is not noticed, so turn it on for that.
 
 ## Look and keys
 

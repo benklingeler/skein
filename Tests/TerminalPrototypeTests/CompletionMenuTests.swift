@@ -128,12 +128,15 @@ struct CompletionMenuTests {
         shell.find(["checkout", "commit"], typed: 1, in: "git c", id: 1)
         #expect(!shell.menu.isOpen, "the line is gone")
 
-        shell.menu.lineStarted()
+        shell.menu.lineStarted(ShellLine(id: 2, text: "", cursor: 0))
         shell.find(["checkout", "commit"], typed: 1, in: "git c", id: 1)
+        #expect(!shell.menu.isOpen, "the matches are for the line before")
+        shell.type("git c", id: 3)
+        shell.find(["checkout", "commit"], typed: 1, in: "git c", id: 3)
         #expect(shell.menu.handle(.down) && shell.menu.handle(.down))
         #expect(shell.menu.selected == 1)
         #expect(shell.menu.handle(.accept))
-        #expect(shell.edits == [.replace(line: 1, from: 4, to: 5, text: "commit ")])
+        #expect(shell.edits == [.replace(line: 3, from: 4, to: 5, text: "commit ")])
         #expect(!shell.menu.isOpen)
     }
 

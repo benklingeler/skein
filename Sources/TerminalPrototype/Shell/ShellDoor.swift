@@ -13,6 +13,10 @@ final class ShellDoor {
     private(set) var isOpen = false
     private var edits: [ShellEdit] = []
     private var ringing: Task<Void, Never>?
+    /// Whether Control-C was the last key and the shell has not told an empty line since.
+    private var isCancelling = false
+    /// Whether the user typed for the next line before it started.
+    private var isTypedAhead = false
     private let send: (String) -> Void
 
     init(send: @escaping (String) -> Void) {
@@ -23,10 +27,13 @@ final class ShellDoor {
         close()
         self.shell = shell
         isOpen = !shell.watchesItsLine
+        if isOpen, isTypedAhead { ringSoon() }
+        isTypedAhead = false
     }
 
     func close() {
         isOpen = false
+        isCancelling = false
         edits = []
         ringing?.cancel()
         ringing = nil
@@ -34,6 +41,7 @@ final class ShellDoor {
 
     func edit(_ edit: ShellEdit) {
         guard !shell.watchesItsLine else { return send(edit.keys) }
+        isCancelling = false
         edits.append(edit)
         ring()
     }
@@ -44,8 +52,19 @@ final class ShellDoor {
         send(Self.bell)
     }
 
-    /// The changes for a shell that has just told its line.
-    func takeEdits() -> String {
+    private func ringSoon() {
+        guard ringing == nil else { return }
+        ringing = Task { [weak self] in
+            try? await Task.sleep(for: Self.delay)
+            if !Task.isCancelled { self?.ring() }
+        }
+    }
+
+    /// The changes for a shell that has just told its line. A Control-C that comes while fish does that only ends the
+    /// telling and not the line, so the app empties it. The answer can get lost the same way.
+    func takeEdits(for line: ShellLine) -> String {
+        if line.scalars.isEmpty { isCancelling = false }
+        if isCancelling { edits.append(.set("", line: line.id)) }
         defer { edits = [] }
         return edits.map(\.answer).joined()
     }
@@ -55,6 +74,8 @@ final class ShellDoor {
         case changes
         /// It can be, but the bell would end what the key goes on with, such as a way through the history.
         case mayChange
+        /// The line is given up. fish starts the next one without a new prompt.
+        case cancels
         /// The keys after this one are not for the line, or the line is done.
         case leaves
 
@@ -69,7 +90,8 @@ final class ShellDoor {
             case _ where modifiers.contains(.control):
                 switch event.charactersIgnoringModifiers?.lowercased() {
                 case "a", "b", "e", "f", "h", "k", "t", "u", "w", "y": self = .changes
-                case "c", "d", "g", "l", "n", "p": self = .mayChange
+                case "c": self = .cancels
+                case "d", "g", "l", "n", "p": self = .mayChange
                 default: self = .leaves
                 }
             case _ where modifiers.contains(.option) && !optionTypes: self = .leaves
@@ -80,16 +102,15 @@ final class ShellDoor {
 
     /// Call it with every key that goes to the shell, before it goes there.
     func pressed(_ effect: Effect) {
-        guard isOpen else { return }
+        guard isOpen else {
+            if effect != .mayChange { isTypedAhead = effect == .changes }
+            return
+        }
+        isCancelling = effect == .cancels
         switch effect {
         case .leaves: close()
         case .mayChange: break
-        case .changes:
-            guard ringing == nil else { return }
-            ringing = Task { [weak self] in
-                try? await Task.sleep(for: Self.delay)
-                if !Task.isCancelled { self?.ring() }
-            }
+        case .changes, .cancels: ringSoon()
         }
     }
 }

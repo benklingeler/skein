@@ -264,6 +264,57 @@ struct OtherShellTests {
         }
     }
 
+    /// While a command runs, and while a slow prompt appears.
+    @Test(arguments: Shell.installed)
+    func theMenuOpensForWhatWasTypedAhead(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        let slowPrompt = switch shell {
+        case .fish: "function fish_prompt; sleep 0.5; echo -n 'slow > '; end"
+        case .bash: "PS1='$(sleep 0.5)slow $ '"
+        }
+        for (command, pause) in [("sleep 1", 300), (slowPrompt, 200), ("true", 0), ("true", 100), ("true", 300)] {
+            harness.type(command)
+            harness.press(.return)
+            try await Task.sleep(for: .milliseconds(pause))
+            harness.type("cd ")
+            try await harness.wait { labels(harness) == ["apples", "pears"] }
+            #expect(!harness.pane.session.text.contains("24;16"), "after \(command) and \(pause) ms")
+            harness.press(.escape)
+            harness.press("u", keyCode: 32, .control)
+            try await harness.wait { harness.pane.shell.line == "" }
+        }
+    }
+
+    /// The key can come while the shell tells the app about the line.
+    @Test(arguments: Shell.installed)
+    func controlCEndsTheLineAtAnyMoment(shell: Shell) async throws {
+        let home = try Self.makeHome(for: shell)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let harness = try await Self.harness(shell, home: home)
+        defer { harness.close() }
+        harness.type("cd ")
+        try await harness.wait { labels(harness) == ["apples", "pears"] }
+        harness.press("c", keyCode: 8, .control)
+        try await harness.wait { harness.pane.shell.line == "" && labels(harness).isEmpty }
+
+        for delay in stride(from: 0, through: 120, by: 10) {
+            harness.type("cd ")
+            try await Task.sleep(for: .milliseconds(delay))
+            harness.press("c", keyCode: 8, .control)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(harness.pane.shell.line == "", "after \(delay) ms")
+            #expect(labels(harness).isEmpty, "after \(delay) ms")
+            harness.type("cd ")
+            try await harness.wait { labels(harness) == ["apples", "pears"] }
+            harness.press(.escape)
+            harness.press("u", keyCode: 32, .control)
+            try await harness.wait { harness.pane.shell.line == "" }
+        }
+    }
+
     @Test(arguments: Shell.installed)
     func aTabStartsWithACommandLikeATypedOne(shell: Shell) async throws {
         let home = try Self.makeHome(for: shell)
@@ -385,11 +436,31 @@ struct ShellDoorTests {
         door.lineStarted(in: .fish)
         door.edit(.replace(line: 4, from: 1, to: 2, text: "a\0b ü"))
         #expect(sent == [ShellDoor.bell])
-        #expect(door.takeEdits() == "replace\u{0}4\u{0}1\u{0}2\u{0}ab ü\u{0}")
-        #expect(door.takeEdits().isEmpty)
+        let line = ShellLine(id: 4, text: "abc", cursor: 3)
+        #expect(door.takeEdits(for: line) == "replace\u{0}4\u{0}1\u{0}2\u{0}ab ü\u{0}")
+        #expect(door.takeEdits(for: line).isEmpty)
         door.lineStarted(in: .zsh)
         door.edit(.run("ls"))
         #expect(sent.last == ShellEdit.run("ls").keys)
         #expect(!door.isOpen)
+    }
+
+    @Test func aLostControlCEmptiesTheLine() {
+        let door = ShellDoor { _ in }
+        let line = ShellLine(id: 7, text: "make", cursor: 4)
+        door.lineStarted(in: .fish)
+        door.pressed(.cancels)
+        for _ in 0 ..< 2 {
+            #expect(door.takeEdits(for: line) == ShellEdit.set("", line: 7).answer, "until the line is empty")
+        }
+        #expect(door.takeEdits(for: ShellLine(id: 8, text: "", cursor: 0)).isEmpty)
+        #expect(door.takeEdits(for: line).isEmpty, "typed after the line was empty")
+
+        door.pressed(.cancels)
+        door.pressed(.changes)
+        #expect(door.takeEdits(for: line).isEmpty, "the user goes on typing")
+        door.pressed(.cancels)
+        door.edit(.set("ls"))
+        #expect(door.takeEdits(for: line) == ShellEdit.set("ls").answer, "the app has a new line for it")
     }
 }

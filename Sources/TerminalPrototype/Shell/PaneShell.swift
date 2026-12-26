@@ -100,8 +100,9 @@ final class PaneShell {
             editsLines = true
             onLine = nil
             door.lineStarted(in: shell)
-            menu.lineStarted()
-            changeLine(ShellLine(id: id, text: "", cursor: 0))
+            let line = ShellLine(id: id, text: "", cursor: 0)
+            menu.lineStarted(line)
+            changeLine(line)
         case .waiting:
             isAtPrompt = true
             editsLines = false
@@ -111,7 +112,7 @@ final class PaneShell {
             let action = onLine
             onLine = nil
             action?()
-            return door.takeEdits()
+            return door.takeEdits(for: line)
         case let .matches(matches):
             menu.found(matches)
         case let .ask(line, text, environment):
@@ -194,9 +195,8 @@ final class PaneShell {
     /// Whether the app took a key before the terminal gets it.
     func handle(_ event: NSEvent) -> Bool {
         if takes(event) { return true }
-        guard door.isOpen else { return false }
         let effect = ShellDoor.Effect(event, isVi: usesVi, optionTypes: services.settings.optionKey == .characters)
-        if effect == .leaves { lineAccepted() }
+        if door.isOpen, effect == .leaves { lineAccepted() }
         door.pressed(effect)
         return false
     }

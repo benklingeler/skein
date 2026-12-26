@@ -46,9 +46,11 @@ final class CompletionMenu {
 
     // MARK: - From the shell
 
-    func lineStarted() {
+    /// Matches for the line before this one can still be on their way.
+    func lineStarted(_ line: ShellLine) {
         close()
         isEditing = true
+        self.line = line
     }
 
     func lineAccepted() {

@@ -110,6 +110,8 @@ end
 function _skein_read_line
     set -l line "$(commandline)"
     set -l cursor (commandline -C)
+    # Control-C can empty the line without a new prompt, and can end the function that would do this later.
+    test -n "$line"; or set _skein_asked ''
     test "$line" != "$_skein_line" -o "$cursor" != "$_skein_cursor"; or return 1
     set -l length (string length -- "$_skein_line")
     set _skein_line "$line"

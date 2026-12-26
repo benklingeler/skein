@@ -21,6 +21,9 @@ struct SearchResult: Identifiable {
     var shortcut = ""
     /// Whether the title is something to type into a terminal.
     var isCode = false
+    /// What Shift+Return and Option+Return do instead, once the panel is closed.
+    var copy: (() -> Void)?
+    var open: (() -> Void)?
     let choose: () -> Step
 }
 

@@ -77,6 +77,7 @@ Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, 
 | Shift+Cmd+H | commands you ran, with their folder, how long they took and whether they failed |
 | Shift+Cmd+S | your snippets |
 | Shift+Cmd+F | text in the output of all terminals |
+| Shift+Cmd+E | files, folders, web addresses, commits, IDs and IP addresses in the output of this terminal |
 | Shift+Cmd+O | repositories on this Mac |
 
 Return puts a command into the terminal without running it. Cmd+Backspace takes one out of the history.
@@ -84,6 +85,8 @@ Return puts a command into the terminal without running it. Cmd+Backspace takes 
 Skein keeps its own list of the last 10,000 commands in a file that only you can read. What your zsh leaves out with `HISTORY_IGNORE` or `HIST_IGNORE_SPACE` is left out here too, and so is what bash leaves out with `HISTIGNORE` or `ignorespace`. The Commands page of the settings clears the list or keeps it only until you quit.
 
 A snippet is a command with a name. Write `{{host}}` for a part that changes, and Skein asks for it each time. Save as Snippet in the Command menu starts one from the line you are typing, or from the last command.
+
+Shift+Cmd+E picks something from the last 2,000 lines of the output, the newest first. Return puts it into the terminal, for a shell in quotes where it needs them. Shift+Return copies it, and Option+Return opens a file, folder or web address in a new tab or the browser. A name counts as a file only if it exists, seen from the folder of the terminal.
 
 Cmd+F searches one terminal and its scrollback. Return goes to the next match, from the newest to the oldest, and Shift+Return to the previous one. Escape closes the bar. Cmd+G opens it again with the last text. Cmd+E takes the selected text for the search.
 
@@ -98,6 +101,12 @@ Files that you drop on a terminal come as paths, for example to finish a command
 Cmd+K clears the output. If a program leaves strange characters or no cursor behind, Opt+Cmd+R resets the terminal.
 
 A program that reports its progress, such as a download, shows it as a line at the upper edge of the terminal and in the sidebar. A command that took longer than 15 seconds sends a notification when it ends, if you are not looking at its terminal.
+
+## Layouts
+
+A layout is a workspace to open again and again: its folder, its tabs and splits, and a command for each terminal. Save Workspace as Layout in the Shell menu starts one from the workspace you are in, with the commands that run in it at that moment. Open Layout opens a new workspace like it and starts the commands, also in tabs that you do not see yet. The layouts are in the search of Shift+Cmd+P too.
+
+The Layouts page of the settings changes the name and the commands, or deletes a layout. An agent starts with a new session each time. If a folder is gone, the terminal opens in the folder of the layout.
 
 ## What is running
 

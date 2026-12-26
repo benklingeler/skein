@@ -31,6 +31,8 @@ final class Pane: Identifiable {
     /// The session to continue after a restart. A session without a prompt cannot be continued.
     private(set) var resumable: AgentSession?
     private(set) var hasStarted = false
+    /// Whether the shell starts before the user first looks at it, for a command that runs beside others.
+    @ObservationIgnored var startsHidden = false
     /// The shell sets titles of its own before a restored session runs again.
     @ObservationIgnored private var keepsTitle = false
     @ObservationIgnored private var titleShowsSpinner = false

@@ -114,6 +114,27 @@ final class WorkspaceStore {
         open(workspace)
     }
 
+    /// Opens a new workspace like a layout and starts its commands.
+    func open(_ layout: SavedLayout) {
+        let layout = layout.withNewTerminals()
+        func existing(_ folder: String) -> String? { OpenRequest(path: folder).isFolder ? folder : nil }
+        let folder = existing(layout.folder) ?? FileManager.default.homeDirectoryForCurrentUser.path
+        let panes = layout.terminals.map { terminal in
+            let pane = newPane(
+                terminal.id, in: existing(terminal.folder) ?? folder,
+                running: terminal.command.isEmpty ? nil : .command(terminal.command)
+            )
+            pane.rename(to: terminal.name ?? "")
+            pane.startsHidden = !terminal.command.isEmpty
+            return pane
+        }
+        let workspace = Workspace(
+            name: layout.name, folder: folder, tabs: layout.tabs, selectedIndex: layout.selectedIndex, panes: panes
+        )
+        workspaces.append(workspace)
+        open(workspace)
+    }
+
     /// Gives a name that the user did not choose the one that fits the new folder.
     /// A name of their own stays, and the new one is only offered.
     func changeFolder(of workspace: Workspace, to folder: String) async {
@@ -420,8 +441,9 @@ final class WorkspaceStore {
 
     private var currentDirectory: String { active.focusedPane?.directory ?? active.folder }
 
-    private func newPane(in directory: String? = nil, running start: StartCommand? = nil) -> Pane {
-        let id = UUID()
+    private func newPane(
+        _ id: UUID = UUID(), in directory: String? = nil, running start: StartCommand? = nil
+    ) -> Pane {
         let directory = directory ?? currentDirectory
         let pane = Pane(
             id: id, directory: directory, session: makeSession(id, directory, start), services: services

@@ -21,6 +21,7 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 - **Commands from your own agent.** Type `# find large files` and press Tab. Claude, Codex, Gemini or Ollama on your Mac writes the command, and you decide whether to run it.
 - **Git beside the work.** The bar at the bottom shows the branch, the changes and the next step, such as Push 2. A click opens files, branches and history. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are.
 - **One search for everything.** Shift+Cmd+P finds commands and terminals, and there is one each for the history, your snippets and the output of all terminals.
+- **Layouts.** Save a workspace with its tabs, splits and commands, and open it again with everything running.
 - **Sessions survive a restart.** Windows, tabs, splits, folders, agent sessions and the last output come back. A session continues when you open its tab.
 - **Workspaces with the icon of their project**, with tabs and splits that adapt to the width of the window, down to a narrow rail. A workspace can move to a window of its own while its terminals go on.
 
@@ -92,6 +93,7 @@ The Shortcuts page of the settings changes most of these.
 | Shift+Cmd+H | Search the history |
 | Shift+Cmd+S | Search snippets |
 | Shift+Cmd+F | Find in all terminals |
+| Shift+Cmd+E | Pick a file, web address or commit from the output |
 | Cmd+I, Shift+Cmd+I | Let an agent write a command, fix the last one |
 | Cmd+Up, Cmd+Down | Previous, next command in the output |
 | Cmd+PageUp, Cmd+PageDown | Scroll by a page |

@@ -136,6 +136,8 @@ final class AgentIntegration {
             environment[Variable.command] = address.command
         case let .run(path):
             environment[Variable.command] = "'\(path.replacing("'", with: "'\\''"))'"
+        case let .command(command):
+            environment[Variable.command] = command
         case let .edit(file):
             environment[Variable.file] = file.path
             environment[Variable.line] = file.line.map(String.init)

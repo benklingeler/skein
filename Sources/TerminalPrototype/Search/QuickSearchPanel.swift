@@ -120,7 +120,17 @@ struct QuickSearchView: View {
     private func command(_ command: Selector) -> Bool {
         switch command {
         case #selector(NSResponder.insertNewline):
-            if let result = search.selectedResult { choose(result) }
+            guard let result = search.selectedResult else { break }
+            if let copy = result.copy, NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
+                close()
+                copy()
+            } else {
+                choose(result)
+            }
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor):
+            guard let open = search.selectedResult?.open else { return true }
+            close()
+            open()
         case #selector(NSResponder.moveDown), #selector(NSResponder.insertTab):
             search.move(by: 1)
         case #selector(NSResponder.moveUp), #selector(NSResponder.insertBacktab):

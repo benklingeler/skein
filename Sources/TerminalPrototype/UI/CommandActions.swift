@@ -144,6 +144,37 @@ extension MainWindowController {
         }, over: window)
     }
 
+    @objc func pickFromOutput(_: Any?) {
+        guard let window, let pane else { return }
+        let picks = OutputPick.find(in: pane.session.text, folder: pane.directory)
+        quickSearch.show(.picks(picks, actions: .init(insert: { [store] pick in
+            pane.shell.changesWithoutKey()
+            // A program gets the text as it is, a shell as one word.
+            pane.session.paste(pane.shell.isAtPrompt ? pick.quoted : pick.insertion)
+            store.focus(pane)
+        }, copy: { text in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        }, open: { [store] pick in
+            if pick.kind == .folder {
+                store.addTab(in: pick.path(in: pane.directory))
+            } else {
+                pane.session.open(link: pick.text)
+            }
+        })), over: window)
+    }
+
+    @objc func searchLayouts(_: Any?) {
+        guard let window else { return }
+        quickSearch.show(.layouts(in: store) { [weak self] in self?.saveAsLayout(nil) }, over: window)
+    }
+
+    @objc func saveAsLayout(_: Any?) {
+        guard !store.active.tabs.isEmpty else { return }
+        store.services.layouts.draft = SavedLayout(store.active)
+        NSApp.sendAction(#selector(AppDelegate.showSettings), to: nil, from: nil)
+    }
+
     @objc func searchOutput(_: Any?) {
         guard let window else { return }
         quickSearch.show(.output(of: [store] + otherStores), over: window)
@@ -184,7 +215,7 @@ extension MainWindowController {
             return shell?.canAsk == true
         case #selector(fixLastCommand):
             return shell?.canFix == true
-        case #selector(searchHistory), #selector(searchSnippets), #selector(previousCommand), #selector(nextCommand),
+        case #selector(searchHistory), #selector(searchSnippets), #selector(pickFromOutput), #selector(previousCommand), #selector(nextCommand),
              #selector(saveOutput), #selector(showFolder), #selector(copyFolderPath), #selector(resetTerminal):
             return pane != nil
         case #selector(useSelectionForFind):
@@ -198,6 +229,8 @@ extension MainWindowController {
             return snippetCommand != nil
         case #selector(searchOutput):
             return !store.panes.isEmpty
+        case #selector(saveAsLayout):
+            return !store.active.tabs.isEmpty
         default:
             return nil
         }

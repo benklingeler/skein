@@ -310,7 +310,14 @@ struct WindowPictureTests: PictureSuite {
 
         let snippets = QuickSearch.snippets(store.services.snippets, insert: { _ in }, add: {})
         guard case let .ask(blank) = snippets.results[0].choose() else { Issue.record("no question"); return }
+        let picks = OutputPick.find(in: """
+        commit 1177ce3 10.0.0.1:8080 6f1c1d9e-0b0a-4c3e-9d59-3f0a5b7c1a2b /etc/hosts:12 /usr/bin
+        https://example.com/a/rather/long/path/that/does/not/fit/in/one/line/of/the/panel/because/it/goes/on?of=the&panel=here
+        """, folder: "/")
+        let actions = QuickSearch.PickActions(insert: { _ in }, copy: { _ in }, open: { _ in })
         let searches: [(String, QuickSearch, String)] = [
+            ("picks", .picks(picks, actions: actions), ""), ("picks-empty", .picks([], actions: actions), ""),
+            ("layouts-empty", .layouts(in: store) {}, ""),
             ("commands", .commands(of: menu, store: store, perform: { _ in }, insert: { _ in }), ""),
             ("commands-typed", .commands(of: menu, store: store, perform: { _ in }, insert: { _ in }), "spl"),
             ("history", .history(store.services.history, insert: { _ in }), ""),
@@ -337,6 +344,31 @@ struct WindowPictureTests: PictureSuite {
             SnippetsPage(store: store.services.snippets).frame(width: 520, height: 260), in: window.appearance,
             "settings-snippets-\(theme)"
         )
+
+        var layout = SavedLayout(store.active)
+        layout.name = "Shop"
+        layout.folder = "/Users/me/Code/shop"
+        layout.terminals = [
+            .init(id: UUID(), folder: "/Users/me/Code/shop", command: "pnpm run dev"),
+            .init(id: UUID(), folder: "/Users/me/Code/shop/a-folder-with-a-name-that-is-longer-than-the-window-is-wide-by-far"),
+        ]
+        var large = layout
+        large.id = UUID()
+        large.name = "A layout with a name that is much longer than the page of the settings is wide, by far"
+        large.terminals += (1 ... 7).map { .init(id: UUID(), folder: "/tmp", name: "Log \($0)", command: "tail -f \($0).log") }
+        for (name, layout) in [("new", layout), ("many", large)] {
+            store.services.layouts.save(layout)
+            let editor = LayoutEditor(layout: layout, isNew: name == "new", save: { _ in }, cancel: {})
+            try await saveCard(editor, in: window.appearance, "layout-\(name)-\(theme)")
+        }
+        try await saveCard(
+            LayoutsPage(store: store.services.layouts).frame(width: 520, height: 260), in: window.appearance,
+            "settings-layouts-some-\(theme)"
+        )
+        main.quickSearch.show(.layouts(in: store) {}, over: window)
+        try await Task.sleep(for: .milliseconds(300))
+        try await save(window, "search-layouts-\(theme)")
+        main.quickSearch.close()
     }
 
     @Test(.enabled(if: folder != nil), arguments: ["light", "dark"])

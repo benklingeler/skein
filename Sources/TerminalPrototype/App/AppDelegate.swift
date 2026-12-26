@@ -58,7 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showSettings(_: Any?) {
-        showSettings(windows?.services.snippets.draft == nil ? nil : .snippets)
+        let services = windows?.services
+        showSettings(services?.snippets.draft != nil ? .snippets : services?.layouts.draft != nil ? .layouts : nil)
     }
 
     private func showSettings(_ page: SettingsWindowController.Page?) {
@@ -124,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let services = ShellServices(settings: settings, history: CommandHistory(
             file: Self.folder.appending(path: "commands.jsonl"), isSaving: settings.keepsHistory
         ), snippets: SnippetStore(file: Self.folder.appending(path: "snippets.json")),
+        layouts: LayoutStore(file: Self.folder.appending(path: "layouts.json")),
         output: SavedOutput(in: Self.folder), git: makeGit(settings))
         observe(settings) { services.history.isSaving = settings.keepsHistory }
         let windows = AppWindows(folder: Self.folder, services: services) { pane, directory, start in

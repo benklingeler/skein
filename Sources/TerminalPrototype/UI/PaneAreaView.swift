@@ -84,9 +84,11 @@ final class PaneAreaView: NSView {
                 card.removeFromSuperview()
             }
         }
-        for pane in panes where cards[pane.id] == nil && openIDs.contains(pane.id) {
+        for pane in panes where cards[pane.id] == nil && (openIDs.contains(pane.id) || pane.startsHidden) {
             let card = PaneCardView(pane: pane, settings: store.services.settings)
             card.isSolid = isSolid
+            // A command that starts out of sight needs a width for its output.
+            card.frame = CGRect(origin: .zero, size: bounds.size)
             cards[pane.id] = card
             addSubview(card)
         }

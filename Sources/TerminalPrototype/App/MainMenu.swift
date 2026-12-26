@@ -64,6 +64,9 @@ enum MainMenu {
         ))
         menu.addItem(item("Open File…", #selector(MainWindowController.openFile), "o", target: controller))
         menu.addItem(.separator())
+        menu.addItem(item("Open Layout…", #selector(MainWindowController.searchLayouts), target: controller))
+        menu.addItem(item("Save Workspace as Layout…", #selector(MainWindowController.saveAsLayout), target: controller))
+        menu.addItem(.separator())
         menu.addItem(item("Split Right", #selector(MainWindowController.splitRight), "d", target: controller))
         menu.addItem(item(
             "Split Down", #selector(MainWindowController.splitDown), "d", [.command, .shift], target: controller
@@ -145,6 +148,10 @@ enum MainMenu {
         ))
         menu.addItem(item(
             "Find in All Terminals…", #selector(MainWindowController.searchOutput), "f", [.command, .shift],
+            target: controller
+        ))
+        menu.addItem(item(
+            "Pick from Output…", #selector(MainWindowController.pickFromOutput), "e", [.command, .shift],
             target: controller
         ))
         menu.addItem(.separator())

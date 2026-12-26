@@ -12,6 +12,7 @@ extension QuickSearch {
         let all = menuResults(of: menu, perform: perform) + placeResults(in: store)
             + others.flatMap { placeResults(in: $0, isOther: true) }
             + store.services.snippets.snippets.map { snippetResult($0, insert: insert) }
+            + store.services.layouts.layouts.map { layoutResult($0, in: store) }
         return QuickSearch(
             prompt: "Search commands and terminals", hint: "Return runs a command or opens a terminal."
         ) { text in
@@ -153,6 +154,48 @@ extension QuickSearch {
                 fill(snippet, with: values.merging([blank: text]) { $1 }, insert: insert)
             }]
         })
+    }
+
+    // MARK: - Layouts
+
+    static func layouts(in store: WorkspaceStore, add: @escaping () -> Void) -> QuickSearch {
+        let new = SearchResult(id: "new", title: "Save Workspace as Layout…", symbol: "plus") { .finish(add) }
+        return QuickSearch(
+            prompt: "Search layouts", hint: "Return opens a workspace and starts its commands."
+        ) { text in
+            let found = SearchRank.sort(store.services.layouts.layouts, by: text, name: \.name, note: \.folder)
+            return found.map { layoutResult($0, in: store) } + [new]
+        }
+    }
+
+    private static func layoutResult(_ layout: SavedLayout, in store: WorkspaceStore) -> SearchResult {
+        SearchResult(
+            id: "layout \(layout.id)", title: layout.name, note: layout.summary, symbol: "rectangle.split.2x1"
+        ) { .finish { store.open(layout) } }
+    }
+
+    // MARK: - Picks
+
+    struct PickActions {
+        let insert: (OutputPick) -> Void
+        let copy: (String) -> Void
+        let open: (OutputPick) -> Void
+    }
+
+    /// Files, web addresses and more in the output of one terminal, the newest first.
+    static func picks(_ picks: [OutputPick], actions: PickActions) -> QuickSearch {
+        QuickSearch(
+            prompt: "Pick from the output", hint: "Return puts it in the terminal. ⇧↩ copies it. ⌥↩ opens a file or web address.",
+            empty: { $0.isEmpty ? "No files, web addresses or commits in the output" : "Nothing found" }
+        ) { text in
+            SearchRank.sort(picks, by: text, name: \.text, note: \.name).map { pick in
+                let canOpen = [.web, .file, .folder].contains(pick.kind)
+                return SearchResult(
+                    id: pick.text, title: pick.text, note: pick.name, symbol: pick.symbol, isCode: true,
+                    copy: { actions.copy(pick.text) }, open: canOpen ? { actions.open(pick) } : nil
+                ) { .finish { actions.insert(pick) } }
+            }
+        }
     }
 
     // MARK: - Output

@@ -11,6 +11,8 @@ enum StartCommand: Equatable {
     case connect(SSHAddress)
     /// Runs a file that the user opened, such as one that ends in .command.
     case run(path: String)
+    /// A line from a layout, for the shell as the user wrote it.
+    case command(String)
 }
 
 /// A session that its agent can continue.

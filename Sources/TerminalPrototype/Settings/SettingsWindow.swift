@@ -22,6 +22,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.add("Terminal", "terminal", height: 814, TerminalPage(settings: settings))
         tabs.add("Commands", "text.cursor", height: 456, CommandsPage(settings: settings, services: services))
         tabs.add(Page.snippets.rawValue, "curlybraces", height: 440, SnippetsPage(store: services.snippets))
+        tabs.add(Page.layouts.rawValue, "rectangle.split.2x1", height: 440, LayoutsPage(store: services.layouts))
         tabs.add(Page.git.rawValue, "arrow.triangle.branch", height: 640, GitPage(settings: settings, git: services.git))
         tabs.add("Shortcuts", "keyboard", height: 520, ShortcutsPage(settings: settings, shortcuts: shortcuts))
         tabs.add("Detail", "list.bullet.indent", height: 440, DetailPage(settings: settings))
@@ -38,6 +39,7 @@ final class SettingsWindowController: NSWindowController {
 
     enum Page: String {
         case snippets = "Snippets"
+        case layouts = "Layouts"
         case git = "Git"
     }
 

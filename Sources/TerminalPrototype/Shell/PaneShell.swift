@@ -6,6 +6,7 @@ final class ShellServices {
     let settings: AppSettings
     let history: CommandHistory
     let snippets: SnippetStore
+    let layouts: LayoutStore
     /// Nil where nothing is kept.
     let output: SavedOutput?
     let git: GitService
@@ -15,8 +16,10 @@ final class ShellServices {
 
     init(
         settings: AppSettings = AppSettings(), history: CommandHistory = CommandHistory(),
-        snippets: SnippetStore = SnippetStore(), output: SavedOutput? = nil, git: GitService? = nil
+        snippets: SnippetStore = SnippetStore(), layouts: LayoutStore = LayoutStore(), output: SavedOutput? = nil,
+        git: GitService? = nil
     ) {
+        self.layouts = layouts
         self.output = output
         self.git = git ?? GitService(settings: settings)
         self.settings = settings

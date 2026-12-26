@@ -1,5 +1,5 @@
 # Which version of the repo standard applies here, and what is different on purpose.
-standard: 1
+standard: 2
 host: github
 owner: own
 visibility: public

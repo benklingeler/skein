@@ -8,7 +8,9 @@ struct RenameField: NSViewRepresentable {
     let name: String
     /// What an empty field stands for.
     let placeholder: String
-    /// Gets no name after Escape. The keyboard is free unless a click already gave it to something else.
+    /// Whether the name is only offered, so that it counts without a change too.
+    var isOffer = false
+    /// Gets no name after Escape or without a change, as a program can have set another title by then. The keyboard is free unless a click already gave it to something else.
     let finish: (_ name: String?, _ isKeyboardFree: Bool) -> Void
 
     func makeNSView(context: Context) -> NSTextField {
@@ -23,17 +25,20 @@ struct RenameField: NSViewRepresentable {
         return field
     }
 
-    func updateNSView(_: NSTextField, context: Context) {
+    func updateNSView(_ field: NSTextField, context: Context) {
+        if field.placeholderString != placeholder { field.placeholderString = placeholder }
         context.coordinator.finish = finish
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+    func makeCoordinator() -> Coordinator { Coordinator(unchanged: isOffer ? nil : name, finish: finish) }
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var finish: (String?, Bool) -> Void
+        private let unchanged: String?
         private var isDone = false
 
-        init(finish: @escaping (String?, Bool) -> Void) {
+        init(unchanged: String?, finish: @escaping (String?, Bool) -> Void) {
+            self.unchanged = unchanged
             self.finish = finish
         }
 
@@ -54,7 +59,7 @@ struct RenameField: NSViewRepresentable {
         private func end(_ name: String?, isKeyboardFree: Bool) {
             guard !isDone else { return }
             isDone = true
-            finish(name, isKeyboardFree)
+            finish(name == unchanged ? nil : name, isKeyboardFree)
         }
     }
 }

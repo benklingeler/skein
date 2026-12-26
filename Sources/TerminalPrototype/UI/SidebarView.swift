@@ -68,7 +68,7 @@ private struct WorkspaceSection: View {
             if showsField {
                 RenameField(
                     label: "Workspace name", name: workspace.offeredName ?? workspace.name,
-                    placeholder: store.proposedName(for: workspace)
+                    placeholder: store.proposedName(for: workspace), isOffer: workspace.offeredName != nil
                 ) { name, isKeyboardFree in
                     // A click elsewhere is no yes to an offered name.
                     if let name, isKeyboardFree || name != workspace.offeredName { store.rename(workspace, to: name) }
@@ -148,8 +148,7 @@ private struct WorkspaceSection: View {
         RenameField(
             label: "Terminal name", name: pane.displayTitle, placeholder: pane.automaticTitle
         ) { name, isKeyboardFree in
-            // The title that a program set stays one that programs can change.
-            if let name, pane.name != nil || name != pane.automaticTitle { pane.rename(to: name) }
+            if let name { pane.rename(to: name) }
             pane.isRenaming = false
             if isKeyboardFree { store.active.focusedPane?.session.focus() }
         }

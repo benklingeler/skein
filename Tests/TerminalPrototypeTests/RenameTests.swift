@@ -41,6 +41,7 @@ final class RenameTests {
     /// On the first terminal below it.
     private var row: NSPoint { NSPoint(x: 60, y: name.y - 34) }
     private var editor: NSTextView? { window.firstResponder as? NSTextView }
+    private var placeholder: String? { (editor?.delegate as? NSTextField)?.placeholderString }
 
     private func wait(for condition: () -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(10)
@@ -55,11 +56,12 @@ final class RenameTests {
     }
 
     private func click(times: Int, at place: NSPoint? = nil) async throws {
+        // Without a pause, as clicks that a busy Mac pulls apart are no double click.
         for count in 1 ... times {
             window.sendEvent(try mouse(.leftMouseDown, clicks: count, at: place))
             window.sendEvent(try mouse(.leftMouseUp, clicks: count, at: place))
-            try await Task.sleep(for: .milliseconds(50))
         }
+        try await Task.sleep(for: .milliseconds(50))
     }
 
     private func press(_ key: String, code: UInt16) throws {
@@ -147,7 +149,7 @@ final class RenameTests {
         store.rename(store.workspaces[0], to: "Client work")
         try await click(times: 2)
         try await wait { self.editor != nil }
-        #expect((editor?.delegate as? NSTextField)?.placeholderString == "Ticket Shop")
+        #expect(placeholder == "Ticket Shop")
         try #require(editor).insertText("", replacementRange: NSRange(location: 0, length: 11))
         try press("\r", code: 36)
         try await wait { self.store.workspaces[0].name == "Ticket Shop" }
@@ -158,7 +160,9 @@ final class RenameTests {
         let pane = try #require(store.active.focusedPane)
         try await click(times: 2, at: row)
         try await wait { self.editor != nil }
-        #expect((editor?.delegate as? NSTextField)?.placeholderString == pane.automaticTitle)
+        // The shell can set its title now.
+        try await wait { self.placeholder == pane.automaticTitle }
+        #expect(placeholder == pane.automaticTitle)
         try #require(editor).insertText("Server", replacementRange: NSRange(location: 0, length: editor?.string.count ?? 0))
         try press("\r", code: 36)
         try await wait { self.window.firstResponder === self.terminal }
@@ -171,6 +175,8 @@ final class RenameTests {
         let pane = try #require(store.active.focusedPane)
         controller.renameTerminal(nil)
         try await wait { self.editor != nil }
+        pane.titleChanged(to: "Another title")
+        try await wait { self.placeholder == "Another title" }
         try press("\r", code: 36)
         try await wait { self.window.firstResponder === self.terminal }
         #expect(pane.name == nil)

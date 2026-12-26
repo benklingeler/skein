@@ -20,12 +20,12 @@ struct SitePictureTests {
     func windowIsDrawn(theme: String) async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         unsetenv("NO_COLOR")
-        let home = try Self.makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
+        let sandbox = try await Self.makeSandbox()
+        let home = sandbox.folder.appending(path: "home")
         setenv("HOME", home.path, 1)
         setenv("CFFIXED_USER_HOME", home.path, 1)
 
-        let store = try await Self.makeStore(home: home)
+        let store = try await Self.makeStore(home: home, git: sandbox.service)
         let controller = MainWindowController(store: store, defaults: try #require(UserDefaults(suiteName: "site-pictures")))
         let window = try #require(controller.window)
         window.setFrameAutosaveName("")
@@ -36,6 +36,9 @@ struct SitePictureTests {
         defer { window.orderOut(nil) }
         try await Task.sleep(for: .seconds(3))
         Self.stage(store.panes)
+        let repository = try #require(controller.gitFocus.repository)
+        await repository.refresh()
+        await repository.askHost()
 
         try await save(window, "window-\(theme).png")
         try await save(window, "window-\(theme).avif")
@@ -98,16 +101,50 @@ struct SitePictureTests {
 
     // MARK: - The made-up projects
 
-    private static func makeHome() throws -> URL {
-        let home = FileManager.default.temporaryDirectory.appending(path: "site-home-\(UUID().uuidString)")
-        for (project, branch) in [("storefront", "fix/login-redirect"), ("billing-api", "main"), ("infra", "main")] {
-            let git = home.appending(path: "code/\(project)/.git")
-            try FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
-            try Data("ref: refs/heads/\(branch)\n".utf8).write(to: git.appending(path: "HEAD"))
+    /// The projects are real repositories. GitHub is made up, and knows a request for the first one.
+    private static func makeSandbox() async throws -> GitSandbox {
+        let github = FakeHost([
+            "GET user": #"{"id": 7, "login": "ada", "name": "Ada Example"}"#,
+            "GET repos/acme/storefront": #"{"full_name": "acme/storefront", "default_branch": "main"}"#,
+            "GET repos/acme/storefront/pulls": """
+            [{"number": 128, "title": "Go back after the login", "state": "open",
+              "html_url": "https://github.com/acme/storefront/pull/128", "base": {"ref": "main"}}]
+            """,
+        ])
+        let accounts = AccountStore(transport: github.transport)
+        let sandbox = try GitSandbox(accounts: accounts)
+        for project in ["storefront", "billing-api", "infra"] {
+            try await sandbox.host("acme/\(project)", on: "github.com")
+            let folder = "home/code/\(project)"
+            try await sandbox.clone("acme/\(project)", on: "github.com", to: folder)
+            guard let icon = icons[project] else { continue }
+            try sandbox.write(icon, to: "\(folder)/favicon.svg")
+            try await sandbox.commit("Add the icon", in: folder)
+            try await sandbox.git("push", "--quiet", in: folder)
         }
-        for (project, icon) in icons {
-            try Data(icon.utf8).write(to: home.appending(path: "code/\(project)/favicon.svg"))
-        }
+
+        let storefront = "home/code/storefront"
+        try await sandbox.git("switch", "--quiet", "--create", "fix/login-redirect", in: storefront)
+        try sandbox.write("export {}\n", to: "\(storefront)/src/auth/local.ts")
+        try await sandbox.commit("Tell local pages from others", in: storefront)
+        try await sandbox.git("push", "--quiet", "--set-upstream", "origin", "HEAD", in: storefront)
+        let commit = try await sandbox.git("rev-parse", "HEAD", in: storefront)
+        github["GET repos/acme/storefront/commits/\(commit)/check-runs"] =
+            #"{"check_runs": [{"status": "completed", "conclusion": "success"}]}"#
+        try sandbox.write("export {}\n", to: "\(storefront)/src/auth/callback.ts")
+        try await sandbox.commit("Keep the page people came from", in: storefront)
+        try sandbox.write("export default {}\n", to: "\(storefront)/src/auth/callback.ts")
+        try sandbox.write("export {}\n", to: "\(storefront)/src/auth/callback.test.ts")
+
+        try await accounts.connect(
+            HostAccount(kind: .github, host: "github.com", username: "", keeper: .keychain), token: "one"
+        )
+        try fillHome(sandbox.folder.appending(path: "home"))
+        return sandbox
+    }
+
+    /// What the terminals show and run.
+    private static func fillHome(_ home: URL) throws {
         try Data(claudeText.utf8).write(to: home.appending(path: "claude.txt"))
         try Data(serverText.utf8).write(to: home.appending(path: "server.txt"))
         try Data(serverProgram.utf8).write(to: home.appending(path: "vite"))
@@ -121,7 +158,6 @@ struct SitePictureTests {
             server) clear; cat "$ZDOTDIR/server.txt"; node "$ZDOTDIR/vite"; exec sleep 120 ;;
         esac
         """.utf8).write(to: home.appending(path: ".zshrc"))
-        return home
     }
 
     /// A shopping bag and a receipt. The third project has no icon, so its workspace shows a letter.
@@ -139,7 +175,7 @@ struct SitePictureTests {
     ]
 
     /// Restores one session from a file, so that it shows as paused.
-    private static func makeStore(home: URL) async throws -> WorkspaceStore {
+    private static func makeStore(home: URL, git: GitService) async throws -> WorkspaceStore {
         let file = home.appending(path: "workspaces.json")
         func directory(_ project: String) -> String { home.appending(path: "code/\(project)").path }
         func environment(_ scene: String) -> [String: String] { ["SITE_SCENE": scene, "ZDOTDIR": home.path] }
@@ -166,7 +202,7 @@ struct SitePictureTests {
         first.saveForQuit()
 
         var scenes = ["claude", "server"]
-        return WorkspaceStore(file: file) { _, directory, _ in
+        return WorkspaceStore(file: file, services: ShellServices(settings: git.settings, git: git)) { _, directory, _ in
             TerminalSession(directory: directory, environment: environment(scenes.isEmpty ? "" : scenes.removeFirst()))
         }
     }

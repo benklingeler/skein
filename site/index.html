@@ -216,6 +216,7 @@
         <tr><th scope="row"><kbd>⇧⌘P</kbd></th><td>Search commands and terminals</td></tr>
         <tr><th scope="row"><kbd>⇧⌘H</kbd></th><td>Search the history</td></tr>
         <tr><th scope="row"><kbd>⇧⌘F</kbd></th><td>Find in all terminals</td></tr>
+        <tr><th scope="row"><kbd>⌃⌘G</kbd></th><td>Changes in the repository</td></tr>
         <tr><th scope="row"><kbd>⌃⌘S</kbd></th><td>Fold the sidebar</td></tr>
       </table>
     </div>
@@ -238,7 +239,11 @@
       </div>
       <div>
         <dt>What leaves my Mac?</dt>
-        <dd>Skein itself sends nothing. Completions come from your shell. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
+        <dd>Skein looks for new commits on the host of the repository that you are in, which you can turn off. If you connect an account on GitHub or GitLab, it also asks there about your branch. Completions come from your shell. A question with <code>#</code> goes to the agent that you use, together with the path of the folder and the names of project files such as <code>package.json</code>. If you ask it to fix a command, it also gets the command and the end of its output. You can turn questions off.</dd>
+      </div>
+      <div>
+        <dt>What can it do with Git?</dt>
+        <dd>The bar at the bottom shows the branch, the changes and the next step. You commit, pull, push, switch branches and open requests from there. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are.</dd>
       </div>
       <div>
         <dt>Can I close something by accident?</dt>

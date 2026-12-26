@@ -9,6 +9,8 @@ A Mac terminal that shows which coding agent needs you. Its sidebar tells you wh
 
 It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws the terminals. [skein.synode.dev](https://skein.synode.dev) shows it in motion.
 
+**Status:** Active. The first version came out in December 2026, so keys, settings and saved layouts can still change from one version to the next. The [changelog](CHANGELOG.md) names what is new.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/images/window-dark.png">
   <img src="site/images/window-light.png" alt="The Skein window. The sidebar lists eleven terminals in three workspaces. One of them is marked in coral and asks: Allow Bash?">
@@ -136,7 +138,7 @@ The Shortcuts page of the settings changes most of these.
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and draw the pictures. [BRAND.md](BRAND.md) holds the name, mark, colors and layout rules. Problems and ideas go into the [issues](https://github.com/benklingeler/skein/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and draw the pictures, and [RUNBOOK.md](RUNBOOK.md) how a release is made. [BRAND.md](BRAND.md) holds the name, mark, colors and layout rules. The [Code of Conduct](CODE_OF_CONDUCT.md) applies to everyone here. Problems and ideas go into the [issues](https://github.com/benklingeler/skein/issues).
 
 ## License
 

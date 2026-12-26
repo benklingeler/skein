@@ -185,7 +185,8 @@ extension QuickSearch {
     /// Files, web addresses and more in the output of one terminal, the newest first.
     static func picks(_ picks: [OutputPick], actions: PickActions) -> QuickSearch {
         QuickSearch(
-            prompt: "Pick from the output", hint: "Return puts it in the terminal. ⇧↩ copies it. ⌥↩ opens a file or web address.",
+            prompt: "Pick from the output",
+            hint: "Return puts it in the terminal. ⇧↩ copies it. ⌥↩ opens files, folders and web addresses.",
             empty: { $0.isEmpty ? "No files, web addresses or commits in the output" : "Nothing found" }
         ) { text in
             SearchRank.sort(picks, by: text, name: \.text, note: \.name).map { pick in

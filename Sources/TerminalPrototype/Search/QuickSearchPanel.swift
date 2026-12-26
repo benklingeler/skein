@@ -82,7 +82,8 @@ struct QuickSearchView: View {
 
     static func height(of search: QuickSearch) -> CGFloat {
         let rows = max(1, min(search.results.count, maximumRows))
-        return fieldHeight + CGFloat(rows) * rowHeight + 2 * padding + hintHeight + 2
+        let list = fieldHeight + 1 + CGFloat(rows) * rowHeight + 2 * padding
+        return search.results.isEmpty ? list : list + 1 + hintHeight
     }
 
     @Bindable var search: QuickSearch
@@ -104,15 +105,15 @@ struct QuickSearchView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 list
+                PanelLine()
+                Text(search.hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.brandMuted)
+                    .lineLimit(1)
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: Self.hintHeight)
             }
-            PanelLine()
-            Text(search.hint)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.brandMuted)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: Self.hintHeight)
         }
         .panelSurface()
     }

@@ -55,8 +55,9 @@ nonisolated struct OutputPick: Equatable {
         var seen = Set<Substring>()
         var found = Set<String>()
         var picks: [OutputPick] = []
-        for line in text.split(whereSeparator: \.isNewline).suffix(lineLimit).reversed() {
-            for word in line.split(whereSeparator: { $0.isWhitespace || "\"'`<>|│".contains($0) }).reversed() {
+        // As bytes, since most of a long output is only passed over.
+        for line in text.utf8.split(separator: UInt8(ascii: "\n")).suffix(lineLimit).reversed() {
+            for word in Substring(line).split(whereSeparator: { $0.isWhitespace || "\"'`<>|│".contains($0) }).reversed() {
                 let word = trimmed(word)
                 guard word.count > 1, seen.insert(word).inserted, let pick = pick(String(word), folder: folder),
                       found.insert(pick.text).inserted else { continue }

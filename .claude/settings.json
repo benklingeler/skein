@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(scripts/setup.sh)",
+      "Bash(scripts/lint.sh)",
+      "Bash(scripts/check-docs.sh)",
+      "Bash(scripts/test.sh)",
+      "Bash(scripts/test.sh --filter *)",
+      "Bash(scripts/check.sh)",
+      "Bash(scripts/bundle.sh)",
+      "Bash(scripts/bundle.sh test)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh release *)",
+      "Bash(scripts/publish-release.sh *)",
+      "Bash(pnpm dlx wrangler*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./.dev.vars)",
+      "Bash(git push --force *)"
+    ]
+  }
+}

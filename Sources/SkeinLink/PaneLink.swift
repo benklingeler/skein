@@ -37,14 +37,15 @@ public struct PaneLink: Sendable {
     }
 
     public func send(_ message: PaneMessage) async throws {
-        guard await post(try JSONEncoder().encode(message), to: Self.messagePath) else {
+        // A failure can end the script that sent it, so a busy Mac gets more time than for a hook.
+        guard await answer(to: try JSONEncoder().encode(message), at: Self.messagePath, timeout: 5) != nil else {
             throw Command.Failure(description: "Skein does not answer")
         }
     }
 
     /// Passes on the payload of an agent's hook. A lost event must never get in the agent's way.
     public func forward(hook payload: Data, of agent: Agent) async {
-        _ = await post(payload, to: Self.hookPath, headers: [Self.agentHeader: agent.rawValue])
+        _ = await answer(to: payload, at: Self.hookPath, headers: [Self.agentHeader: agent.rawValue])
     }
 
     /// Passes on a message of the shell, whose fields end with a zero byte each, and returns the answer.
@@ -53,14 +54,12 @@ public struct PaneLink: Sendable {
         return await answer(to: Data(fields), at: Self.shellPath) ?? Data()
     }
 
-    private func post(_ body: Data, to path: String, headers: [String: String] = [:]) async -> Bool {
-        await answer(to: body, at: path, headers: headers) != nil
-    }
-
-    private func answer(to body: Data, at path: String, headers: [String: String] = [:]) async -> Data? {
+    private func answer(
+        to body: Data, at path: String, headers: [String: String] = [:], timeout: TimeInterval = 1
+    ) async -> Data? {
         guard let url = URL(string: address + path) else { return nil }
         let own = [Self.paneHeader: pane, Connection.tokenHeader: token]
-        return await url.post(body, headers: own.merging(headers) { own, _ in own }, timeout: 1)
+        return await url.post(body, headers: own.merging(headers) { own, _ in own }, timeout: timeout)
     }
 }
 

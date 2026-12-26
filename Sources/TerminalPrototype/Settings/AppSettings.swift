@@ -19,7 +19,7 @@ final class AppSettings {
 
     /// The command line agent that writes commands from a question.
     enum Assistant: String, CaseIterable {
-        case automatic, claude, gemini, codex, ollama, off
+        case automatic, claude, gemini, codex, agy, ollama, off
     }
 
     /// How often the app looks for new commits on its own.

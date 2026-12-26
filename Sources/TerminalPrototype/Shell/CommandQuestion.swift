@@ -59,7 +59,7 @@ final class CommandQuestion {
         stop()
         guard let (assistant, program) = services.assistant else {
             return show(.failed(services.settings.assistant == .automatic
-                    ? "Install claude, codex, gemini or ollama to let one of them write commands."
+                    ? "Install claude, codex, gemini, agy or ollama to let one of them write commands."
                     : "\(services.settings.assistant.rawValue) is not installed."))
         }
         show(.waiting(assistant.title))

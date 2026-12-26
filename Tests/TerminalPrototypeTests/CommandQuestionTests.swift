@@ -153,6 +153,37 @@ struct CommandAssistantTests {
         await #expect(throws: CommandAssistant.Failure.noModel) { try await answer(.ollama, "echo NAME") }
     }
 
+    /// It gets the question as an event, and its answer stands in the last one.
+    @Test func antigravityAnswersInEvents() async throws {
+        let script = #"""
+        read -r event
+        case "$event" in *'"event":"user"'*"where am I?"*) ;; *) exit 1 ;; esac
+        case "$*" in *"where am I?"*) exit 1 ;; *'"deny":["command(*)"'*) ;; *) exit 1 ;; esac
+        echo '{"event":"init","init":{"model":"m"}}'
+        printf '%s\n' '{"event":"result","result":{"status":"SUCCESS","response":"pwd\nShows the folder."}}'
+        """#
+        #expect(try await answer(.agy, script) == Suggestion(command: "pwd", explanation: "Shows the folder."))
+        await #expect(throws: CommandAssistant.Failure.noAnswer) {
+            try await answer(.agy, #"echo '{"event":"result","result":{"status":"SUCCESS","response":"none"}}'"#)
+        }
+    }
+
+    @Test func aFailureOfAntigravityIsShown() async throws {
+        await #expect(throws: CommandAssistant.Failure.signedOut) {
+            try await answer(.agy, "echo 'Error: authentication required' >&2; exit 1")
+        }
+        await #expect(throws: CommandAssistant.Failure.refused("Quota is used up")) {
+            try await answer(
+                .agy, #"echo '{"event":"result","result":{"status":"ERROR","response":"","error":"Quota is used up"}}'"#
+            )
+        }
+        await #expect(throws: CommandAssistant.Failure.refused("unknown flag")) {
+            try await answer(.agy, "echo 'unknown flag' >&2; exit 2")
+        }
+        #expect(CommandAssistant.Failure.signedOut.message(from: .agy)
+            == "Antigravity is not signed in. Run \"agy\" once to do that.")
+    }
+
     @Test func theReasonOfAFailureIsShown() async throws {
         await #expect(throws: CommandAssistant.Failure.refused("Not signed in")) {
             try await answer(.codex, "echo; echo 'Not signed in' >&2; exit 1")
@@ -184,6 +215,14 @@ struct CommandAssistantTests {
         #expect(CommandAssistant.find(.ollama, in: agents.path)?.assistant == .ollama)
         #expect(CommandAssistant.find(.claude, in: agents.path) == nil)
         #expect(CommandAssistant.find(.off, in: agents.path) == nil)
+    }
+
+    @Test(arguments: CommandAssistant.allCases)
+    func everyAgentCanBeChosen(assistant: CommandAssistant) throws {
+        let agents = try FakeAgents([assistant.rawValue: ""])
+        defer { agents.remove() }
+        let choice = try #require(AppSettings.Assistant(rawValue: assistant.rawValue))
+        #expect(CommandAssistant.find(choice, in: agents.path)?.assistant == assistant)
     }
 }
 

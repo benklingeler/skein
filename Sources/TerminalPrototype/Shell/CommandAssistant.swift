@@ -2,12 +2,12 @@ import Foundation
 import SkeinLink
 
 /// A command line agent that writes commands. It is the user's own program with the user's own account. None of them
-/// may change anything: Claude gets no tools, Codex and Gemini can only read.
+/// may change anything: Claude gets no tools, Codex and Gemini can only read, Antigravity is denied files and commands.
 nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
     /// In the order in which the app looks for them.
-    case claude, codex, gemini, ollama
+    case claude, codex, gemini, agy, ollama
 
-    var title: String { rawValue.capitalized }
+    var title: String { self == .agy ? "Antigravity" : rawValue.capitalized }
 
     /// What the answer has to look like.
     static let instructions = """
@@ -36,6 +36,12 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
         case .gemini:
             (["-m", "gemini-2.5-flash", "--approval-mode", "plan", "--skip-trust", "-e", "none", "-p", Self.instructions],
              question)
+        case .agy:
+            // It takes plain text only as an argument, which every program on the Mac can see.
+            ([
+                "--input-format", "stream-json", "--output-format", "stream-json", "--mode", "default",
+                "--disable-slash-commands", "--settings", Self.agyDenials,
+            ], AgyEvent.question(whole))
         case .ollama:
             (["run", model ?? "", "--hidethinking", "--nowordwrap"], whole)
         }
@@ -43,6 +49,12 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
 
     /// The status with which Gemini CLI ends when it has no account. Its text only names a file and variables.
     private static let geminiSignedOut: Int32 = 41
+
+    /// Antigravity has no switch for its tools. What is denied here wins over its modes and what the user allows.
+    private static let agyDenials = """
+    {"permissions":{"deny":["command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)",\
+    "download_url(*)","mcp(*)"]}}
+    """
 
     enum Failure: Error, Equatable {
         case noModel
@@ -93,10 +105,11 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
                 program, arguments, input: input, environment: environment, timeout: timeout
             )
             if self == .gemini, result.status == Self.geminiSignedOut { throw Failure.signedOut }
+            let output = self == .agy ? try Self.agyResponse(in: result) : result.output
             guard result.status == 0 else {
-                throw Failure.refused(Self.reason(in: result.errors) ?? Self.reason(in: result.output) ?? "")
+                throw Failure.refused(Self.reason(in: result.errors) ?? Self.reason(in: output) ?? "")
             }
-            guard let suggestion = Suggestion(result.output) else { throw Failure.noAnswer }
+            guard let suggestion = Suggestion(output) else { throw Failure.noAnswer }
             return suggestion
         } catch let failure as Failure {
             throw failure
@@ -107,6 +120,15 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
         } catch {
             throw .noAnswer
         }
+    }
+
+    /// The text of the answer, without the events around it.
+    private static func agyResponse(in result: LocalCommand.Result) throws(Failure) -> String {
+        let end = AgyEvent.result(in: result.output)
+        if result.status == 0, end?.status == "SUCCESS" { return end?.response ?? "" }
+        let reason = end?.error.flatMap(reason) ?? reason(in: result.errors) ?? ""
+        let said = result.errors + result.output
+        throw said.localizedCaseInsensitiveContains("authentication required") ? .signedOut : .refused(reason)
     }
 
     /// Without what ties a program to the terminal, so that its hooks do not report to the app, and without what a
@@ -128,6 +150,30 @@ nonisolated enum CommandAssistant: String, CaseIterable, Sendable {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first { $0.contains(where: \.isLetter) }
             .map { $0.count > 200 ? $0.prefix(199) + "…" : $0 }
+    }
+}
+
+/// One line of what Antigravity CLI reads and prints with "stream-json".
+private nonisolated struct AgyEvent: Decodable {
+    struct Result: Decodable {
+        let status: String?
+        let response: String?
+        let error: String?
+    }
+
+    let result: Result?
+
+    static func question(_ text: String) -> String {
+        let event: [String: Any] = ["event": "user", "message": ["content": text]]
+        let data = (try? JSONSerialization.data(withJSONObject: event, options: .sortedKeys)) ?? Data()
+        return String(decoding: data, as: UTF8.self) + "\n"
+    }
+
+    /// How the question ended.
+    static func result(in output: String) -> Result? {
+        output.split(whereSeparator: \.isNewline).reversed().lazy
+            .compactMap { try? JSONDecoder().decode(Self.self, from: Data($0.utf8)).result }
+            .first
     }
 }
 

@@ -274,6 +274,8 @@ struct WindowPictureTests: PictureSuite {
             ("offered", .offered("Claude")), ("waiting", .waiting("Claude")), ("answered", .answered("")),
             ("explained", .answered("Finds the ten largest files in this folder and below, and sorts them by size, with the largest first.")),
             ("failed", .failed("Claude is not signed in. Run claude once in a terminal.")),
+            ("offered-long", .offered("Antigravity")),
+            ("missing", .failed("Install claude, codex, gemini, agy or ollama to let one of them write commands.")),
         ]
         for (name, state) in states {
             try await saveCard(QuestionHint(state: state), in: appearance, "hint-\(name)-\(theme)")

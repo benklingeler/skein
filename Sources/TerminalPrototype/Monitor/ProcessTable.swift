@@ -16,10 +16,6 @@ nonisolated struct ProcessTable: Sendable {
 
     let entries: [Entry]
 
-    init(entries: [Entry]) {
-        self.entries = entries
-    }
-
     static func current() -> ProcessTable {
         var query = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
         var size = 0

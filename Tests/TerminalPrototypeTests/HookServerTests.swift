@@ -1,6 +1,6 @@
 import Foundation
-@testable import SkeinLink
 import Testing
+@testable import SkeinLink
 @testable import TerminalPrototype
 
 @MainActor

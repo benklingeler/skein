@@ -25,6 +25,8 @@ jobs:
       - run: brew install --quiet shellcheck fish bash
       # The image signs in with the old bash. The tests expect the shell that macOS gives a new user.
       - run: sudo chsh -s /bin/zsh "$USER"
+      # Without the name of the machine, which is so long here that the prompt does not fit into one line.
+      - run: echo "PS1='%1~ %# '" >> ~/.zshrc
       - run: scripts/setup.sh
       # Fewer tests at once than on a Mac of one's own, or the main thread is so busy that they run out of time.
       - run: scripts/check.sh

@@ -15,6 +15,8 @@ struct AgentStatus: Equatable {
         case question
         case plan
         case input
+        /// Of any program, not of an agent.
+        case password
     }
 
     var phase: Phase
@@ -102,7 +104,7 @@ extension AgentStatus {
         switch request(for: event.toolName) {
         case .question, .plan:
             return afterRequest(current, event: event, now: now)
-        case .permission, .input:
+        case .permission, .input, .password:
             // A parallel tool can start while another one still waits for an answer.
             if case .waiting = current?.phase { return current }
             return event.agentID == nil ? current.moved(to: .working, now: now) : current

@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var integration: AgentIntegration?
     private var windows: AppWindows?
     private var notifier: AttentionNotifier?
+    private lazy var passwordWatch = PasswordWatch { [weak self] in self?.windows?.stores ?? [] }
     private var shortcuts: MenuShortcuts?
     private var settingsController: SettingsWindowController?
     private lazy var secureKeyboard = SecureKeyboard { [weak self] in
@@ -128,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openedItems.store = controller.store
         }
         startNotifier(for: windows)
+        passwordWatch.check()
         windows.show()
         NSApp.activate()
         openedItems.store = controller.store

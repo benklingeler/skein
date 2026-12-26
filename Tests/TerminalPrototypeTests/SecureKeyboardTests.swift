@@ -72,6 +72,34 @@ struct SecureKeyboardTests {
         #expect(!harness.pane.session.asksForPassword, "after the password")
     }
 
+    @Test func aPasswordCountsAsWaitingWhileTheUserLooksAway() async throws {
+        let harness = try await PaneHarness()
+        defer { harness.close() }
+        let watch = PasswordWatch { [harness.store] }
+        try await harness.wait { harness.isEditingLine }
+        harness.store.isWindowActive = false
+        // Hides the keys without asking for anything.
+        harness.type("bash -c 'stty -echo; echo Installing; sleep 1; read -s -p \"Password: \" secret'")
+        harness.press(.return)
+        try await harness.wait { harness.pane.session.text.contains("\nInstalling") }
+        watch.check()
+        #expect(harness.pane.session.asksForPassword)
+        #expect(harness.pane.status == nil)
+
+        try await harness.wait { harness.pane.status?.phase == .waiting(.password) }
+        #expect(harness.pane.status?.detail == "Password:")
+        harness.store.isWindowActive = true
+        watch.check()
+        #expect(harness.pane.status == nil, "the user sees it")
+        harness.store.isWindowActive = false
+        watch.check()
+        #expect(harness.pane.isStuck)
+
+        harness.type("letters")
+        harness.press(.return)
+        try await harness.wait { harness.isEditingLine && harness.pane.status == nil }
+    }
+
     private func wait(for condition: () -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(5)
         while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }

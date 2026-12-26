@@ -394,7 +394,7 @@ private struct PaneRow: View {
             }
         }
         // Not with the text: a working session changes it all the time.
-        .fades(with: pane.agent?.phase)
+        .fades(with: pane.status?.phase)
         .lineLimit(1)
         .accessibilityLabel(description)
     }
@@ -408,7 +408,7 @@ private struct PaneRow: View {
 
     @ViewBuilder private var status: some View {
         if pane.statusText() != nil {
-            TimelineView(.periodic(from: pane.agent?.since ?? .now, by: 60)) { context in
+            TimelineView(.periodic(from: pane.status?.since ?? .now, by: 60)) { context in
                 Text(pane.statusText(at: context.date) ?? "")
                     .font(.system(size: 11, weight: pane.isStuck ? .medium : .regular))
                     .foregroundStyle(pane.isStuck ? Color.brandCoral : .brandMuted)
@@ -418,7 +418,7 @@ private struct PaneRow: View {
     }
 
     private var description: String {
-        let status = pane.isPaused ? "Continues when you open it" : pane.statusText(at: pane.agent?.since ?? .now)
+        let status = pane.isPaused ? "Continues when you open it" : pane.statusText(at: pane.status?.since ?? .now)
         return [pane.displayTitle, status].compactMap(\.self).joined(separator: "\n")
     }
 }

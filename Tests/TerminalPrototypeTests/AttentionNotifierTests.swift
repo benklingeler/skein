@@ -56,6 +56,41 @@ struct AttentionNotifierTests {
         try await Task.sleep(for: .milliseconds(100))
     }
 
+    @Test func aPasswordIsARequestUntilItIsTyped() async throws {
+        let (store, pane) = try makeStore()
+        let presenter = FakePresenter()
+        let notifier = AttentionNotifier(stores: { [store] }, presenter: presenter, delay: delay)
+        defer { withExtendedLifetime(notifier) {} }
+        pane.titleChanged(to: "make install")
+
+        // The watch looks again and again.
+        for _ in 0 ..< 3 { pane.passwordAsked("Password:") }
+        try await wait { !presenter.shown.isEmpty }
+        try await pause()
+        #expect(presenter.shown == [Notice(
+            pane: pane.id, title: "make install", subtitle: store.active.name, body: "Asks for a password\nPassword:",
+            playsSound: true
+        )])
+        #expect(presenter.badges == [1])
+        #expect(pane.isStuck)
+        store.addTab()
+        #expect(store.nextWaiting()?.pane === pane)
+
+        pane.passwordAsked(nil)
+        try await wait { presenter.badges == [1, 0] }
+        #expect(presenter.withdrawn == [pane.id])
+        #expect(!pane.isStuck)
+    }
+
+    @Test func aPasswordOverAnAgentLeavesItsStatusAlone() throws {
+        let (store, pane) = try makeStore()
+        send(.userPromptSubmit, to: pane, in: store)
+        pane.passwordAsked("Password:")
+        #expect(pane.statusText() == "Asks for a password")
+        pane.passwordAsked(nil)
+        #expect(pane.statusText() == "Working")
+    }
+
     @Test func aWaitingPaneGivesOneNoticeAndABadge() async throws {
         let (store, pane) = try makeStore()
         let presenter = FakePresenter()

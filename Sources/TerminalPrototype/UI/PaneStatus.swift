@@ -4,12 +4,12 @@ import SkeinLink
 extension Pane {
     /// One line about what goes on in the terminal, or nil when there is nothing to say.
     func statusText(at date: Date = .now) -> String? {
-        guard let agent else { return isPaused ? "Paused" : note ?? session.display.progress?.label }
-        if agent.phase == .working, let activity = note ?? agent.detail ?? tasks.label { return activity }
-        return agent.label(at: date, namesTools: settings.shows(.toolNames))
+        guard let status else { return isPaused ? "Paused" : note ?? session.display.progress?.label }
+        if status.phase == .working, let activity = note ?? status.detail ?? tasks.label { return activity }
+        return status.label(at: date, namesTools: settings.shows(.toolNames))
     }
 
-    var isStuck: Bool { agent?.isStuck == true }
+    var isStuck: Bool { status?.isStuck == true }
 
     /// Whether the title is only the folder.
     var isNamedAfterFolder: Bool { name == nil && titleIsFolder }

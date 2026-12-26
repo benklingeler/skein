@@ -21,14 +21,14 @@ protocol NoticePresenter: AnyObject {
 
 /// Watches the panes and decides when the user has to be told that one needs them.
 final class AttentionNotifier {
-    /// A request of Claude that was taken care of, whether or not a notice came of it.
+    /// A request of an agent or for a password that was taken care of, whether or not a notice came of it.
     private struct Request {
         let phase: AgentStatus.Phase
         let since: Date
         var wait: Task<Void, Never>?
         var isShown = false
 
-        func matches(_ agent: AgentStatus) -> Bool { agent.phase == phase && agent.since == since }
+        func matches(_ status: AgentStatus) -> Bool { status.phase == phase && status.since == since }
     }
 
     /// One for each window.
@@ -134,15 +134,15 @@ final class AttentionNotifier {
 
     private func update() {
         var waiting: [UUID: AgentStatus] = [:]
-        var hasAgent = false
+        var hasStatus = false
         for pane in stores().flatMap(\.panes) {
-            guard let agent = pane.agent else { continue }
-            hasAgent = true
-            if agent.needsAttention { waiting[pane.id] = agent }
+            guard let status = pane.status else { continue }
+            hasStatus = true
+            if status.needsAttention { waiting[pane.id] = status }
         }
 
         // The user is at the Mac when the first session starts.
-        if hasAgent { askForPermissionOnce() }
+        if hasStatus { askForPermissionOnce() }
         if waiting.count != badge {
             badge = waiting.count
             presenter.setBadge(badge)
@@ -152,8 +152,8 @@ final class AttentionNotifier {
             if request.isShown { presenter.withdraw(id) }
             requests[id] = nil
         }
-        for (id, agent) in waiting where requests[id] == nil {
-            requests[id] = Request(phase: agent.phase, since: agent.since, wait: showLater(id))
+        for (id, status) in waiting where requests[id] == nil {
+            requests[id] = Request(phase: status.phase, since: status.since, wait: showLater(id))
         }
     }
 
@@ -168,14 +168,14 @@ final class AttentionNotifier {
     private func show(_ id: UUID) {
         guard let store = store(of: id), !store.isWindowActive, let request = requests[id],
               let pane = store.panes.first(where: { $0.id == id }),
-              let agent = pane.agent, agent.needsAttention, request.matches(agent)
+              let status = pane.status, status.needsAttention, request.matches(status)
         else { return }
         requests[id]?.isShown = true
         programNotices.remove(id)
-        let label = agent.label(namesTools: pane.settings.shows(.toolNames))
+        let label = status.label(namesTools: pane.settings.shows(.toolNames))
         presenter.show(Notice(
             pane: id, title: pane.displayTitle, subtitle: workspaceName(of: id),
-            body: [label, agent.detail].compactMap(\.self).joined(separator: "\n"), playsSound: agent.isStuck
+            body: [label, status.detail].compactMap(\.self).joined(separator: "\n"), playsSound: status.isStuck
         ))
     }
 

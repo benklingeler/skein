@@ -29,7 +29,7 @@ struct StatusGlyph: View {
 
     /// Nil for the spinner.
     private var icon: SolarIcon? {
-        switch pane.agent?.phase {
+        switch pane.status?.phase {
         case .working: nil
         case .idle: .record
         case .waiting: .hand
@@ -73,6 +73,7 @@ extension AgentStatus {
         case .waiting(.question): "Has a question"
         case .waiting(.plan): "Plan to review"
         case .waiting(.input): "Needs your input"
+        case .waiting(.password): "Asks for a password"
         case .finished: "Finished"
         case let .failed(reason): reason
         }

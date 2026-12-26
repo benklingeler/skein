@@ -344,7 +344,7 @@ final class WorkspaceStore {
         let own = panes.map { (store: self, pane: $0) }
         let foreign = others.flatMap { store in store.panes.map { (store: store, pane: $0) } }
         return (own[(current.map { $0 + 1 } ?? 0)...] + foreign + own[..<(current ?? 0)])
-            .first { $0.pane.agent?.needsAttention == true }
+            .first { $0.pane.status?.needsAttention == true }
     }
 
     /// Opens a file that a program in a pane named, for example "src/main.swift:12".

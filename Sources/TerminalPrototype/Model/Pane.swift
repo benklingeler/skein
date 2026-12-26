@@ -17,6 +17,10 @@ final class Pane: Identifiable {
     var isRenaming = false
     private(set) var directory: String
     private(set) var agent: AgentStatus?
+    /// A program that asks for a password while the user looks at something else.
+    private var passwordRequest: AgentStatus?
+    /// What the user has to know about the terminal.
+    var status: AgentStatus? { passwordRequest ?? agent }
     private(set) var tasks = TaskList()
     /// What a program says it is doing, with "sk status".
     private(set) var note: String?
@@ -50,11 +54,11 @@ final class Pane: Identifiable {
         self.session = session
         settings = services.settings
         shell = PaneShell(services: services, session: session)
+        session.readTitle = { [weak self] in self?.displayTitle }
     }
 
     init(_ saved: Saved, session: TerminalSession, services: ShellServices = ShellServices()) {
         settings = services.settings
-        session.readTitle = { [weak self] in self?.displayTitle }
         shell = PaneShell(services: services, session: session)
         id = saved.id
         directory = saved.directory
@@ -64,11 +68,11 @@ final class Pane: Identifiable {
         agentKind = saved.session?.agent ?? .claude
         keepsTitle = saved.session != nil
         self.session = session
+        session.readTitle = { [weak self] in self?.displayTitle }
     }
 
     var saved: Saved {
         Saved(
-        session.readTitle = { [weak self] in self?.displayTitle }
             id: id, directory: directory, title: resumable == nil ? "" : title, claudeSession: resumable?.id,
             agent: resumable.flatMap { $0.agent == .claude ? nil : $0.agent }, name: name
         )
@@ -169,6 +173,12 @@ final class Pane: Identifiable {
         }
     }
 
+    /// Nil when no program asks, or when the user sees it.
+    func passwordAsked(_ prompt: String?, now: Date = .now) {
+        guard prompt != passwordRequest?.detail else { return }
+        passwordRequest = prompt.map { AgentStatus(phase: .waiting(.password), since: now, detail: $0) }
+    }
+
     func markSeen() {
         guard agent?.isSeen == false else { return }
         agent?.isSeen = true
@@ -177,6 +187,7 @@ final class Pane: Identifiable {
     /// An agent reports no end when it is killed; the shell prompt coming back shows it.
     func commandFinished() {
         noteChanged(to: "")
+        passwordAsked(nil)
         keepsTitle = false
         guard agent != nil else { return }
         agent = nil

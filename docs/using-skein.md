@@ -116,6 +116,8 @@ While Skein is not in front, a notification tells you when an agent waits for yo
 
 `sk notify` also comes while Skein is in front, as long as you look at another terminal. Other programs can notify too, with the escape sequences OSC 9 and OSC 777. A bell makes the Dock icon bounce once.
 
+A program that asks for a password while you look at something else also counts as waiting for you, for example a long installation that needs `sudo` at its end. The sidebar marks its terminal, a notification comes, and Shift+Cmd+U goes there. Skein sees it when the program hides what is typed and its last line ends like a question, which works for `sudo` and `ssh`.
+
 macOS asks for permission when the first agent session starts. Sounds and banners can be changed in System Settings, Notifications, Skein.
 
 ## Files

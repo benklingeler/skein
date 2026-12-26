@@ -20,7 +20,7 @@ struct TerminalCard: View {
                 Text(status)
                     .font(.system(size: 11, weight: pane.isStuck ? .medium : .regular))
                     .foregroundStyle(pane.isStuck ? Color.brandCoral : .brandMuted)
-                if let detail = pane.agent?.detail, detail != status {
+                if let detail = pane.status?.detail, detail != status {
                     Text(detail)
                         .font(.system(size: 12))
                         .lineLimit(4)

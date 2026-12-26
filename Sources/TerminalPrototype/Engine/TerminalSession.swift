@@ -162,6 +162,19 @@ final class TerminalSession {
         return modes & tcflag_t(ICANON) != 0 && modes & tcflag_t(ECHO) == 0
     }
 
+    /// The line in which a program asks for a password. Some programs also hide the keys while they work, but do not
+    /// end their last line like a question.
+    var passwordPrompt: String? {
+        guard asksForPassword else { return nil }
+        let first = max(0, display.scroll.total - display.scroll.visible)
+        let lines = (surface?.readScreenText(fromRow: first) ?? "").split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let last = lines.last(where: { !$0.isEmpty }), let end = last.last, ":：?>".contains(end) else {
+            return nil
+        }
+        return last
+    }
+
     func paste(_ text: String) {
         terminal.paste(text: text)
     }

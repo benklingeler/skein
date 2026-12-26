@@ -1,12 +1,12 @@
 import AppKit
 
-/// What the icon in the Dock offers: the terminals where an agent waits or has news, and new places. macOS adds the
+/// What the icon in the Dock offers: the terminals that need the user or have news, and new places. macOS adds the
 /// windows itself.
 enum DockMenu {
     static func make(for windows: AppWindows, activate: @escaping () -> Void = { NSApp.activate() }) -> NSMenu {
         let menu = NSMenu()
         for store in windows.stores {
-            for pane in store.panes where pane.agent?.needsAttention == true {
+            for pane in store.panes where pane.status?.needsAttention == true {
                 let title = [pane.displayTitle, pane.statusText()].compactMap(\.self).joined(separator: ": ")
                 menu.addItem(item(title) {
                     store.show(pane)

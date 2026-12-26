@@ -101,7 +101,7 @@ struct SelectionTests {
         try await harness.wait { harness.pane.shell.lastOutput == "above" }
         harness.type("echo first second")
         try await harness.wait { harness.pane.shell.line == "echo first second" }
-        try harness.click(on: "second", grid: grid)
+        try await harness.click(on: "second", grid: grid)
         harness.type("X")
         try await harness.wait { harness.pane.shell.line == "echo first Xsecond" }
         // Clicks on what is already printed leave the line alone.
@@ -118,7 +118,7 @@ struct SelectionTests {
         defer { harness.close() }
         harness.type("echo first second")
         try await harness.wait { harness.pane.shell.line == "echo first second" }
-        try harness.click(on: "second", grid: grid)
+        try await harness.click(on: "second", grid: grid)
         harness.type("X")
         try await harness.wait { harness.pane.shell.line == "echo first Xsecond" }
         // Below the line, as when somebody clicks to focus the terminal, the cursor goes to the end.

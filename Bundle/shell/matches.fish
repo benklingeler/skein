@@ -24,13 +24,10 @@ end
 set -l token "$(commandline --current-token --cut-at-cursor --input="$before")"
 set -l length (math (string length -- "$token") + $dropped)
 set -l program (commandline --current-process --cut-at-cursor --tokens-expanded --input="$before")[1]
-# The app can read the help of a program that fish knows nothing about.
-if test -z "$program"; or functions -q -- $program; or builtin -q -- $program; or complete -- $program 2>/dev/null | string match -q '*'
-    set program
-end
 
 set -l found
 set -l count 0
+set -l has_words 0
 for match in $matches[1..2000]
     set -l parts (string split -m1 \t -- $match)
     set -l text $parts[1]
@@ -53,8 +50,19 @@ for match in $matches[1..2000]
         set kind file
         set label (path basename -- $plain)
     end
+    test -z "$kind"; and set has_words 1
     set -a found "$text" "$label" "$note" "$kind" "$end"
     set count (math $count + 1)
+end
+
+# The app can read the help of a program that fish knows nothing about. Of claude, fish only knows the first level.
+if test -z "$program"; or builtin -q -- $program
+    set program
+else if functions -q -- $program; and not functions -- $program | string match -q -- "*command $program *"
+    # A function may only add something to the program of the same name.
+    set program
+else if test "$program" != claude -o $has_words = 1; and complete -- $program 2>/dev/null | string match -q '*'
+    set program
 end
 
 # Some programs can tell their completions themselves, and sk asks those where fish has none.

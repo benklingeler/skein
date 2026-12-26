@@ -34,7 +34,9 @@ Tab opens a menu under the line with everything your shell can complete there: s
 
 Skein asks your own shell for all of this, with your completions, functions and folder. Skein sends none of it anywhere. As in any other terminal, a completion can ask the program, and the program can ask its server, for example `kubectl get pods` for the names of your pods.
 
-Where your shell has no completions for a program, Skein asks the ones that can answer: `kubectl`, `docker compose`, `helm`, `terraform`, `npm`, `aws` and others. For `claude`, `codex`, `gemini`, `node`, `uv` and a few more it reads their help. For all other programs the menu shows words that you used with them before. Once you have run the help yourself, such as `tool --help`, it also lists the subcommands and options from there.
+Where your shell has no completions for a program, Skein asks the ones that can answer: `kubectl`, `docker compose`, `helm`, `terraform`, `npm`, `aws` and others. For `claude`, `codex`, `gemini`, `node`, `swift`, `uv` and a few more it reads their help. For all other programs the menu shows words that you used with them before, and behind a `-` the options from their page in the manual. Once you have run the help yourself, such as `tool --help`, it also lists the subcommands and options from there.
+
+Behind `npm run`, `pnpm`, `yarn` and `bun`, each script in your `package.json` shows what it runs.
 
 In gray stands the rest of the last command in the history of your shell that began like the line. The right arrow takes it. If you use the plugin zsh-autosuggestions, that one stays in charge, and in fish its own suggestions do.
 

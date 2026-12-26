@@ -119,6 +119,8 @@ function _skein_copy {
         fi
         return $result
     }
+    # Those of zsh are for the compiler and know nothing about "swift build". The app reads the help.
+    unset '_comps[swift]'
     zle -C _skein_list complete-word _skein_complete
     zle -N zle-line-init _skein_copy_run
     local text=
@@ -142,7 +144,7 @@ function _skein_copy_run {
     # The app can read the help of a program that zsh knows nothing about.
     local -a parts=("${(@z)${LBUFFER##*[|;&(]}}")
     local program="${parts[1]}"
-    if (( $+_comps[$program] || $+builtins[$program] || $+aliases[$program] )) ||
+    if (( _skein_words || $+_comps[$program] || $+builtins[$program] || $+aliases[$program] )) ||
         [[ "$LBUFFER" != *"$program"[[:space:]]* ]] ||
         # A function may only add something to the program of the same name.
         [[ -n "$functions[$program]" && "$functions[$program]" != *"command $program "* ]]; then
@@ -150,8 +152,8 @@ function _skein_copy_run {
     fi
     local -a message=(matches $_skein_copy_id $_skein_copy_reason $_skein_copy_cursor "$_skein_copy_line"
         "${program:+$commands[$program]}" "${_skein_found[@]}")
-    if (( ! _skein_words )) && [[ -x "$TERMINAL_SK" ]]; then
-        # Some programs can tell their completions themselves, and sk asks those.
+    if [[ -x "$TERMINAL_SK" ]] && { (( ! _skein_words )) || [[ "$parts[1]" == (npm|pnpm|yarn|bun) ]]; }; then
+        # Some programs can tell their completions themselves, and sk asks those. It also knows what scripts run.
         print -rn -- "${(pj:\0:)message}"$'\0' | TERMINAL_ALIAS="$aliases[$parts[1]]" "$TERMINAL_SK" shell >/dev/null 2>&1
     else
         _skein_send "${message[@]}"

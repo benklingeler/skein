@@ -93,6 +93,45 @@ struct ProgramCompletionTests {
         #expect(calls(in: folder) == ["|terraform pl|", "completion -- npm run |npm run |2"])
     }
 
+    @Test func scriptsSayWhatTheyRun() async throws {
+        let folder = try programs(["yarn": "echo no", "pnpm": "echo no"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inside = folder.appending(path: "src/deep")
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        try Data(#"{"scripts": {"dev": "vite\n  --port 5173", "add": "own"}}"#.utf8)
+            .write(to: folder.appending(path: "package.json"))
+        #expect(PackageScripts(in: inside).commands["dev"] == "vite --port 5173")
+        #expect(PackageScripts(in: URL(filePath: "/usr/bin")).commands.isEmpty)
+
+        let run = await extend(message("yarn run ", [file]), in: folder)
+        #expect(run == [["add", "add", "own", "", " "], ["dev", "dev", "vite --port 5173", "", " "]])
+        let all = await extend(message("yarn ", [file]), in: folder)
+        #expect(all.first?[0] == "dev")
+        #expect(all.filter { $0[0] == "add" }.count == 1 && all.contains { $0[0] == "install" })
+        let found = [["dev", "dev", "values", "", " "], ["--dir", "--dir", "", "", " "], ["dev", "dev", "", "folder", "/"]]
+        #expect(await extend(message("pnpm run ", found), in: folder).map(\.[2]) == ["vite --port 5173", "", ""])
+        #expect(await extend(message("yarn add ", [file]), in: folder) == [file])
+        #expect(calls(in: folder).isEmpty, "yarn could download itself first")
+    }
+
+    @Test func theTargetsOfAMakefileAreFound() {
+        let targets = MakeTargets("""
+        CC := clang
+        FLAGS = -O2 # a: b
+        .PHONY: test
+        build lib/a.o: main.c ## Build it
+        \techo not: this
+        test: build
+        test:: again
+        %.o: %.c
+        $(OUT): build
+        """).words
+        #expect(targets == [
+            .init(text: "build", note: "Build it"), .init(text: "lib/a.o", note: "Build it"),
+            .init(text: "test", note: "make target"),
+        ])
+    }
+
     /// The whole way through zsh, which knows nothing about the program but its files.
     @Test func zshPassesItsFilesOn() async throws {
         let folder = try programs(["velero": "printf 'backup\\tSave it\\n:4\\n'"])

@@ -223,6 +223,7 @@ _complete_word() {
     else
         case "$name" in
             cd | pushd | rmdir) _collect_files "$word" folders ;;
+            kill) if [[ "$word" == -* ]]; then _collect compgen -A signal -P - -- "${word#-}"; fi ;;
             *) _collect_files "$word" ;;
         esac
     fi
@@ -276,8 +277,9 @@ if (( ! _is_command && ! _has_completions )); then
 fi
 _message=(matches "$_line_id" "$_reason" "$_cursor" "$_line" "$_program"
     $'\1' "" "${#_word}" 0 "$_count" "${_fields[@]}")
-if (( ! _is_command )) && [[ -x "$TERMINAL_SK" ]] && [[ $_count == 0 || "$_options" == *" filenames "* ]]; then
-    # Some programs can tell their completions themselves, and sk asks those.
+if (( ! _is_command )) && [[ -x "$TERMINAL_SK" ]] &&
+    [[ $_count == 0 || "$_options" == *" filenames "* || "${_words[0]}" == @(npm|pnpm|yarn|bun) ]]; then
+    # Some programs can tell their completions themselves, and sk asks those. It also knows what scripts run.
     builtin printf '%s\0' "${_message[@]}" |
         TERMINAL_ALIAS="${_alias[*]}" TERMINAL_QUERY="$_query" "$TERMINAL_SK" shell
 else

@@ -208,6 +208,26 @@ struct OtherShellTests {
         try await harness.wait { Set(labels(harness)) == ["pods", "nodes"] }
     }
 
+    /// The function of Skein only adds something to claude, and the completions of fish end after its first word.
+    @Test(.enabled(if: Shell.installed.contains(.fish)))
+    func fishAsksClaudeForWhatItDoesNotKnow() async throws {
+        let agents = try FakeAgents(["claude": """
+        case "$*" in
+            "mcp --help") printf 'Commands:\\n  add      Add a server\\n  remove   Remove a server\\n' ;;
+            --help) printf 'Commands:\\n  mcp      Manage servers\\n' ;;
+        esac
+        """])
+        defer { agents.remove() }
+        let home = try Self.makeHome(for: .fish)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let own = "\nset -gx PATH '\(agents.path)' $PATH\ncomplete -c claude -f -n __fish_use_subcommand -a mcp\n"
+        try Data((Shell.fish.startup.text + own).utf8).write(to: home.appending(path: Shell.fish.startup.path))
+        let harness = try await Self.harness(.fish, home: home)
+        defer { harness.close() }
+        harness.type("claude mcp ")
+        try await harness.wait { Set(labels(harness)).isSuperset(of: ["add", "remove"]) }
+    }
+
     /// Without the package bash-completion nothing else loads the files that Homebrew brings along.
     @Test(.enabled(if: Shell.installed.contains(.bash)))
     func bashFindsTheFilesOfHomebrewAndVariables() async throws {
@@ -236,7 +256,8 @@ struct OtherShellTests {
         defer { harness.close() }
         for (line, expected) in [
             ("fruiter ", ["peel", "slice"]), ("juicer ", ["mash", "press"]), ("fridge ", ["open"]),
-            ("echo $FRUIT_", ["$FRUIT_KIND", "$FRUIT_SIZE"]), ("echo \"$_FRUIT_", ["$_FRUIT_HIDDEN"]),
+            ("kill -SIGUSR", ["-SIGUSR1", "-SIGUSR2"]), ("echo $FRUIT_", ["$FRUIT_KIND", "$FRUIT_SIZE"]),
+            ("echo \"$_FRUIT_", ["$_FRUIT_HIDDEN"]),
         ] {
             harness.type(line)
             try await harness.wait { harness.pane.shell.line == line && Set(labels(harness)) == Set(expected) }

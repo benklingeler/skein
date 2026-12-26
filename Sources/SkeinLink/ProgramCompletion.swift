@@ -41,13 +41,27 @@ public enum ProgramCompletion {
         folder: URL = URL(filePath: FileManager.default.currentDirectoryPath)
     ) async -> Data {
         guard var matches = ShellMatches(message),
-              let line = CommandWords(matches.textBeforeCursor, alias: alias),
-              let query = queries[line.program] ?? (isCobra ? .cobra : nil),
-              !matches.hasWords || incomplete.contains(line.program),
-              let found = await ask(line, query, environment: environment, folder: folder),
-              !(matches.hasWords && found.words.isEmpty)
+              let line = CommandWords(matches.textBeforeCursor, alias: alias)
         else { return message }
-        matches.take(found.words, before: line.typedCount, keepsFiles: found.allowsFiles)
+        if let query = queries[line.program] ?? (isCobra ? .cobra : nil),
+           !matches.hasWords || incomplete.contains(line.program),
+           let found = await ask(line, query, environment: environment, folder: folder),
+           !(matches.hasWords && found.words.isEmpty) {
+            matches.take(found.words, before: line.typedCount, keepsFiles: found.allowsFiles)
+        }
+        if line.program == "make", !matches.hasWords, !line.typed.hasPrefix("-") {
+            let targets = MakeTargets(in: folder).words
+            if !targets.isEmpty { matches.take(targets, before: line.typedCount, keepsFiles: true) }
+        }
+        if PackageScripts.fits(line) {
+            let scripts = PackageScripts(in: folder)
+            if line.program == "yarn", !matches.hasWords, !line.typed.hasPrefix("-") {
+                let commands = line.arguments.isEmpty ? PackageScripts.yarnCommands : []
+                let own = scripts.words.filter { script in !commands.contains { $0.text == script.text } }
+                matches.take(own + commands, before: line.typedCount, keepsFiles: false)
+            }
+            matches.explain(scripts.commands)
+        }
         return matches.message
     }
 
@@ -159,7 +173,7 @@ struct CommandWords: Equatable {
 struct ShellMatches {
     private struct Group {
         let head: [String]
-        let entries: [[String]]
+        var entries: [[String]]
 
         var isFiles: Bool { entries.allSatisfy { ["file", "folder"].contains($0[3]) } }
     }
@@ -204,6 +218,14 @@ struct ShellMatches {
         ), at: 0)
         // The app needs no help from anywhere else.
         head[5] = ""
+    }
+
+    mutating func explain(_ notes: [String: String]) {
+        for group in groups.indices {
+            for entry in groups[group].entries.indices where groups[group].entries[entry][3].isEmpty {
+                if let note = notes[groups[group].entries[entry][1]] { groups[group].entries[entry][2] = note }
+            }
+        }
     }
 
     var message: Data {

@@ -311,6 +311,46 @@ struct HelpTextTests {
         #expect(help.options[3].note == "Where to write")
     }
 
+    @Test func theOptionsOfAManualPageAreFound() {
+        let page = HelpText(manual: """
+        N\u{8}NA\u{8}AM\u{8}ME\u{8}E
+             tool – does it
+
+             The following options are there:
+
+             -A      Include names that begin with a dot.  Set by -a as well and
+                     -b too.
+             -D format
+                     When printing with
+                     -l, use this format.
+
+             -r, --recursive
+                     Look into folders.
+
+        SEE ALSO
+             other(1)
+        """)
+        #expect(page.options.map(\.name) == ["-A", "-D", "-r", "--recursive"])
+        #expect(page.options.map(\.note) == [
+            "Include names that begin with a dot.  Set by -a as well and", "When printing with", "Look into folders.", "Look into folders.",
+        ])
+        #expect(page.commands.isEmpty)
+    }
+
+    @Test func theManualHelpsWithoutStartingTheProgram() async {
+        let programs = UnknownPrograms(history: CommandHistory())
+        func completions(_ line: String) async -> [Completion] {
+            await programs.completions(for: CompletionMatches(
+                line: ShellLine(id: 1, text: line, cursor: line.count), reason: .typed,
+                unknownProgram: "/nowhere/ls", completions: []
+            ), path: "/usr/bin:/bin")
+        }
+        let options = await completions("ls -")
+        #expect(options.count > 20)
+        #expect(options.first { $0.text == "-S" }?.note.contains("size") == true)
+        #expect(await completions("ls ").isEmpty)
+    }
+
     @Test func aProgramIsOnlyAskedForHelpThatTheUserHasSeen() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "help-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

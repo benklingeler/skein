@@ -11,9 +11,37 @@ nonisolated struct HelpText: Equatable, Sendable {
     private(set) var commands: [Entry] = []
     private(set) var options: [Entry] = []
 
-    init(_ text: String) {
+    /// A page of the manual, which only its options are taken from. What stands further to the right explains them, even
+    /// if a line there begins with an option.
+    init(manual text: String) {
+        let plain = Self.plain(text)
+        let indents = plain.split(separator: "\n").compactMap { line -> Int? in
+            let indent = line.prefix { $0 == " " }.count
+            return indent > 0 && line.dropFirst(indent).hasPrefix("-") ? indent : nil
+        }
+        let limit = (indents.min() ?? 0) + 4
+        var isOpen = false
+        for line in plain.split(separator: "\n") {
+            let content = line.drop { $0 == " " }
+            if line.count - content.count <= limit {
+                isOpen = content.hasPrefix("-") && addOptions(content) != nil
+            } else if isOpen {
+                if let last = options.last, last.note.isEmpty {
+                    let names = options.reversed().prefix { $0.note.isEmpty }.count
+                    for index in options.indices.suffix(names) { options[index].note = Self.shorten(content) }
+                }
+                isOpen = false
+            }
+        }
+    }
+
+    private static func plain(_ text: String) -> String {
         // Some programs underline and embolden their help even for a pipe.
-        let plain = text.replacing(/\x{1B}\[[0-9;]*m/, with: "").replacing(/.\x{08}/, with: "")
+        text.replacing(/\x{1B}\[[0-9;]*m/, with: "").replacing(/.\x{08}/, with: "")
+    }
+
+    init(_ text: String) {
+        let plain = Self.plain(text)
         var openName: (isOption: Bool, index: Int, indent: Int)?
         var isAtArguments = false
         for line in plain.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -85,8 +113,17 @@ final class UnknownPrograms {
     }
 
     /// Programs that are known to do nothing but print their help. Those with subcommands have one for each.
-    private static let withSubcommands: Set = ["cargo", "claude", "codex", "copilot", "gemini", "terraform", "uv"]
+    private static let withSubcommands: Set = ["cargo", "claude", "codex", "copilot", "gemini", "swift", "terraform", "uv"]
     private static let withHelp = withSubcommands.union(["curl", "jq", "node", "tree"])
+    /// The help of the compiler leaves these out.
+    private static let unlisted: [String: [HelpText.Entry]] = ["swift": [
+        .init(name: "build", note: "Build the package"),
+        .init(name: "package", note: "Work with the package and what it depends on"),
+        .init(name: "run", note: "Build and run a program of the package"),
+        .init(name: "test", note: "Build and run the tests of the package"),
+        .init(name: "sdk", note: "Manage Swift SDKs"),
+        .init(name: "repl", note: "Start the interactive Swift"),
+    ]]
 
     /// The help of any other program is read only if the user has asked for exactly this help before. Nobody can know
     /// what such a program does when it is started with "--help".
@@ -107,9 +144,13 @@ final class UnknownPrograms {
             )
         }
         var found: [Completion] = []
-        if let help = await help(of: words, program: URL(filePath: matches.unknownProgram), path: path) {
-            found = (typed.hasPrefix("-") ? help.options : help.commands + help.options)
+        let program = URL(filePath: matches.unknownProgram)
+        if let help = await help(of: words, program: program, path: path) {
+            let commands = help.commands + (words.count == 1 ? Self.unlisted[words[0]] ?? [] : [])
+            found = (typed.hasPrefix("-") ? help.options : commands + help.options)
                 .map { completion($0.name, $0.note) }
+        } else if typed.hasPrefix("-") {
+            found = await manual(of: program, path: path).options.map { completion($0.name, $0.note) }
         }
         let known = Set(found.map(\.text))
         return found + history.words(after: words.joined(separator: " "))
@@ -144,7 +185,26 @@ final class UnknownPrograms {
         guard let name = commands.first, name == program.lastPathComponent else { return false }
         if commands.count == 1 { return Self.withHelp.contains(name) }
         guard Self.withSubcommands.contains(name), let last = commands.last else { return false }
+        if commands.count == 2, Self.unlisted[name]?.contains(where: { $0.name == last }) == true { return true }
         let parent = await help(of: commands.dropLast(), program: program, path: path)
         return parent?.commands.contains { $0.name == last } == true
+    }
+
+    /// The page of the manual about a program. The program itself does not run for it.
+    private func manual(of program: URL, path: String) async -> HelpText {
+        let name = program.lastPathComponent
+        let key = "man \(name) \(path)"
+        if let text = known[key] { return text }
+        guard name.wholeMatch(of: /[A-Za-z0-9_][A-Za-z0-9_.+-]*/) != nil else { return HelpText("") }
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = path
+        environment["MANPAGER"] = "cat"
+        environment["MANWIDTH"] = "200"
+        guard let result = try? await LocalCommand.run(
+            URL(filePath: "/usr/bin/man"), [name], environment: environment, timeout: .seconds(3)
+        ) else { return HelpText("") }
+        let text = HelpText(manual: result.status == 0 ? result.output : "")
+        known[key] = text
+        return text
     }
 }

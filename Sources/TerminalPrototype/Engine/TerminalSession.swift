@@ -36,6 +36,12 @@ final class TerminalSession {
         set { terminal.onClick = newValue }
     }
 
+    /// The title of the terminal, for VoiceOver.
+    var readTitle: () -> String? {
+        get { terminal.readTitle }
+        set { terminal.readTitle = newValue }
+    }
+
     /// The menu for a click with the right button, unless the program in the terminal wants the click.
     var makeMenu: (() -> NSMenu)?
 
@@ -63,7 +69,6 @@ final class TerminalSession {
         terminal.hasSelection = { [weak self] in self?.surface?.hasSelection() == true }
         terminal.readSelection = { [weak self] in self?.selection }
         terminal.readText = { [weak self] in self?.readableText ?? ReadableText("", fromCursorRow: "", column: 0) }
-        terminal.setAccessibilityLabel("Terminal")
         terminal.onMenu = { [weak self] in
             guard let self else { return nil }
             // As everywhere on the Mac, Shift gets the click past a program that uses the mouse.

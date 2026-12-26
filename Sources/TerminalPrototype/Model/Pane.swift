@@ -54,6 +54,7 @@ final class Pane: Identifiable {
 
     init(_ saved: Saved, session: TerminalSession, services: ShellServices = ShellServices()) {
         settings = services.settings
+        session.readTitle = { [weak self] in self?.displayTitle }
         shell = PaneShell(services: services, session: session)
         id = saved.id
         directory = saved.directory
@@ -67,6 +68,7 @@ final class Pane: Identifiable {
 
     var saved: Saved {
         Saved(
+        session.readTitle = { [weak self] in self?.displayTitle }
             id: id, directory: directory, title: resumable == nil ? "" : title, claudeSession: resumable?.id,
             agent: resumable.flatMap { $0.agent == .claude ? nil : $0.agent }, name: name
         )

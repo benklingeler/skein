@@ -51,6 +51,8 @@ struct SelectionTests {
         harness.press(.left)
 
         #expect(view.isAccessibilityElement() && view.accessibilityRole() == .textArea)
+        harness.pane.rename(to: "Server")
+        #expect(view.accessibilityLabel() == "Terminal, Server")
         try await harness.wait {
             (view.accessibilityValue() as? String)?.contains("200\n$ echo hello") == true
                 && view.accessibilityString(for: NSRange(

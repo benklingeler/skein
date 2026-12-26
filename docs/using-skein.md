@@ -141,7 +141,7 @@ The Appearance page of the settings has themes for light and dark, the opacity, 
 
 ## VoiceOver
 
-VoiceOver reads the last 5,000 rows of a terminal line by line, with the place of the cursor and the selected text. It also says the selected entry of the menu of completions and the answer to a question. This is covered by automated tests, but not yet tried with VoiceOver itself.
+VoiceOver reads the last 5,000 rows of a terminal line by line, with the place of the cursor and the selected text. It also says the selected entry of the menu of completions and the answer to a question. Each terminal is called by its title, so that splits can be told apart. This is covered by automated tests, but not yet tried with VoiceOver itself.
 
 ## Closing
 

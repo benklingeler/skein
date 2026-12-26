@@ -13,6 +13,8 @@ final class KeyedTerminalView: TerminalView {
     var onMenu: (() -> NSMenu?)?
     var hasSelection: () -> Bool = { false }
     var readSelection: () -> String? = { nil }
+    /// What tells this terminal apart from the others.
+    var readTitle: () -> String? = { nil }
     var readText: () -> ReadableText = { ReadableText("", fromCursorRow: "", column: 0) }
     /// Where the menu was opened, in the window.
     private(set) var menuPoint = NSPoint.zero
@@ -145,6 +147,9 @@ final class KeyedTerminalView: TerminalView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
+    override func accessibilityLabel() -> String? {
+        ["Terminal", readTitle()].compactMap(\.self).joined(separator: ", ")
+    }
     override func accessibilityValue() -> Any? { content.text }
     override func accessibilityNumberOfCharacters() -> Int { content.length }
     override func accessibilitySelectedText() -> String? { readSelection() }

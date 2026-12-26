@@ -20,7 +20,9 @@ In a window narrower than 820 points the sidebar folds by itself into a rail wit
 
 ## Windows
 
-Shift+Cmd+N opens another window with a workspace for the folder you are in. Each window has its own workspaces. To give one a window of its own, choose Move Workspace to New Window in the Shell menu or right-click it. With several windows, the right-click also moves it to one of the others, which are listed by the workspace that is open there. What runs in it goes on. A window closes when its last workspace moves away.
+Shift+Cmd+N opens another window with a workspace for the folder you are in. Each window has its own workspaces. To give one a window of its own, choose Move Workspace to New Window in the Shell menu or right-click it. With several windows, both also move it to one of the others, which are listed by the workspace that is open there. What runs in it goes on. A window closes when its last workspace moves away.
+
+Keep in Front in the Window menu leaves the window over those of all other apps, until you choose it again or quit.
 
 The search for commands, terminals and output covers all windows, and Shift+Cmd+U also goes to a waiting agent in another one. The history, snippets and settings are the same everywhere.
 
@@ -110,7 +112,7 @@ The words compare a terminal with your whole Mac. CPU is medium from 15% of all 
 
 ## Notifications
 
-While Skein is not in front, a notification tells you when an agent waits for you, fails or finishes, with the command it wants to run, its question or the first line of its answer. A click on it opens that terminal. Requests that are answered within a second stay silent, and only waiting and failed sessions play a sound. The number in the Dock counts the terminals where an agent waits or has news.
+While Skein is not in front, a notification tells you when an agent waits for you, fails or finishes, with the command it wants to run, its question or the first line of its answer. A click on it opens that terminal. Requests that are answered within a second stay silent, and only waiting and failed sessions play a sound. The number in the Dock counts the terminals where an agent waits or has news. A right-click on the icon lists them.
 
 `sk notify` also comes while Skein is in front, as long as you look at another terminal. Other programs can notify too, with the escape sequences OSC 9 and OSC 777. A bell makes the Dock icon bounce once.
 

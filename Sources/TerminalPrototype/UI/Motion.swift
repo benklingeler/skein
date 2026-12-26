@@ -93,6 +93,7 @@ extension NSWindow {
     /// Shows a panel over its parent.
     func fadeIn(over parent: NSWindow) {
         if !Motion.isReduced { alphaValue = 0 }
+        level = parent.level
         parent.addChildWindow(self, ordered: .above)
         Motion.run(Motion.fade) { animator().alphaValue = 1 }
     }

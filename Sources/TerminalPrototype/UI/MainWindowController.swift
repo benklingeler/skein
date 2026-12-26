@@ -184,6 +184,15 @@ final class MainWindowController: NSWindowController {
     @objc func moveWorkspaceToNewWindow(_: Any?) { windows?.move(store.active, from: store) }
 
     /// A window that was never shown stays where it is.
+    @objc func moveWorkspaceToWindow(_ sender: NSMenuItem) {
+        if let other = sender.representedObject as? WorkspaceStore { store.moveToWindow?(store.active, other) }
+    }
+
+    /// Whether the window stays over those of all other apps.
+    private var isKeptInFront: Bool { window?.level == .floating }
+
+    @objc func keepInFront(_: Any?) { window?.level = isKeptInFront ? .normal : .floating }
+
     private func bringForward() {
         guard let window, window.isVisible || window.isMiniaturized, !window.isKeyWindow else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
@@ -324,6 +333,9 @@ extension MainWindowController: NSMenuItemValidation {
             return windows != nil && store.workspaces.count > 1
         case #selector(findNext), #selector(findPrevious):
             return store.active.focusedPane?.session.search.needle.isEmpty == false
+        case #selector(keepInFront):
+            item.state = isKeptInFront ? .on : .off
+            return true
         case #selector(reopenClosed):
             item.title = if case .workspace = store.closed.last { "Reopen Closed Workspace" } else {
                 "Reopen Closed Terminal"

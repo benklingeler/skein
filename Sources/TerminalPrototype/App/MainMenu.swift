@@ -3,7 +3,7 @@ import AppKit
 enum MainMenu {
     static func make(appName: String, controller: MainWindowController) -> NSMenu {
         let menu = NSMenu()
-        let (windows, help) = (windowMenu(), helpMenu(appName))
+        let (windows, help) = (windowMenu(controller), helpMenu(appName))
         for submenu in [
             appMenu(appName, controller),
             shellMenu(controller),
@@ -105,6 +105,13 @@ enum MainMenu {
             "Move Workspace to New Window", #selector(MainWindowController.moveWorkspaceToNewWindow),
             target: controller
         ))
+        let otherWindows = NSMenuItem(title: "Move Workspace to Window", action: nil, keyEquivalent: "")
+        let delegate = OtherWindows()
+        otherWindows.submenu = NSMenu(title: otherWindows.title)
+        otherWindows.submenu?.delegate = delegate
+        // The menu does not keep its delegate.
+        otherWindows.representedObject = delegate
+        menu.addItem(otherWindows)
         menu.addItem(.separator())
         menu.addItem(item("Close Terminal", #selector(MainWindowController.closePane), "w", target: controller))
         // Without a target it also closes the settings.
@@ -239,10 +246,11 @@ enum MainMenu {
         return menu
     }
 
-    private static func windowMenu() -> NSMenu {
+    private static func windowMenu(_ controller: MainWindowController) -> NSMenu {
         let menu = NSMenu(title: "Window")
         menu.addItem(item("Minimize", #selector(NSWindow.miniaturize), "m"))
         menu.addItem(item("Zoom", #selector(NSWindow.zoom)))
+        menu.addItem(item("Keep in Front", #selector(MainWindowController.keepInFront), target: controller))
         return menu
     }
 
@@ -272,5 +280,24 @@ enum MainMenu {
         item.keyEquivalentModifierMask = modifiers
         item.target = target
         return item
+    }
+}
+
+/// The other windows, each called after the workspace that is open in it.
+private final class OtherWindows: NSObject, NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        // The commands beside it always belong to the window in front.
+        let controller = menu.supermenu?.items.lazy.compactMap { $0.target as? MainWindowController }.first
+        for store in controller?.store.otherWindows?() ?? [] {
+            let item = NSMenuItem(
+                title: store.active.name, action: #selector(MainWindowController.moveWorkspaceToWindow),
+                keyEquivalent: ""
+            )
+            item.target = controller
+            item.representedObject = store
+            menu.addItem(item)
+        }
+        if menu.items.isEmpty { menu.addItem(NSMenuItem(title: "No Other Window", action: nil, keyEquivalent: "")) }
     }
 }

@@ -25,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openedItems.open(urls)
     }
 
+    func applicationDockMenu(_: NSApplication) -> NSMenu? {
+        windows.map { DockMenu.make(for: $0) }
+    }
+
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard mayQuit() else { return .terminateCancel }
         windows?.willQuit()
@@ -56,6 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = settingsController ?? SettingsWindowController(services: services, shortcuts: shortcuts)
         settingsController = controller
         if services.snippets.draft != nil { controller.showSnippets() }
+        // Else a window that is kept in front would hide it.
+        if let level = windows?.current?.window?.level { controller.window?.level = level }
         controller.showWindow(nil)
     }
 

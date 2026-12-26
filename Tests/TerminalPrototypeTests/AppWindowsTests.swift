@@ -155,6 +155,82 @@ final class AppWindowsTests {
         #expect(split.target === first)
     }
 
+    @Test func theMenuMovesAWorkspaceToAnotherWindow() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        let menu = MainMenu.make(appName: "Skein", controller: first)
+        windows.onChange = { MainMenu.retarget(menu, to: $0) }
+        let others = try #require(menu.items.compactMap(\.submenu).flatMap(\.items).first {
+            $0.title == "Move Workspace to Window"
+        }?.submenu)
+        // As macOS does before it opens the menu.
+        func open(_ menu: NSMenu) {
+            menu.delegate?.menuNeedsUpdate?(menu)
+            menu.update()
+        }
+        open(others)
+        #expect(others.items.map(\.title) == ["No Other Window"])
+        #expect(others.items.allSatisfy { !$0.isEnabled })
+
+        first.newWindow(nil)
+        first.store.addWorkspace(folder: "/usr/bin")
+        windows.makeCurrent(first)
+        let (workspace, second) = (first.store.active, windows.controllers[1])
+        open(others)
+        #expect(others.items.map(\.title) == [second.store.active.name])
+        #expect(others.items.allSatisfy { $0.isEnabled })
+        others.performActionForItem(at: 0)
+        #expect(second.store.active === workspace)
+        #expect(!first.store.workspaces.contains { $0 === workspace })
+        #expect(windows.current === second)
+    }
+
+    @Test func aWindowStaysInFrontWithItsPanels() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let controller = try #require(windows.current)
+        let window = try #require(controller.window)
+        let item = NSMenuItem(title: "", action: #selector(MainWindowController.keepInFront), keyEquivalent: "")
+        controller.keepInFront(nil)
+        #expect(controller.validateMenuItem(item) && item.state == .on)
+        #expect(window.level == .floating)
+        controller.searchHistory(nil)
+        #expect(controller.quickSearch.panel?.level == .floating)
+        controller.quickSearch.close()
+        controller.keepInFront(nil)
+        #expect(controller.validateMenuItem(item) && item.state == .off)
+        #expect(window.level == .normal)
+    }
+
+    @Test func theDockOffersTheTerminalsThatWait() throws {
+        let windows = try makeWindows()
+        defer { close(windows) }
+        let first = try #require(windows.current)
+        first.newWindow(nil)
+        let second = try #require(windows.current)
+        #expect(DockMenu.make(for: windows).items.map(\.title) == ["New Tab", "New Workspace", "New Window"])
+
+        first.store.addTab()
+        let pane = first.store.panes[0]
+        pane.rename(to: "Shop")
+        pane.received(HookEvent(name: "PermissionRequest", sessionID: "s", toolName: "Bash"), isWatched: false)
+        var activations = 0
+        let menu = DockMenu.make(for: windows) { activations += 1 }
+        let status = try #require(pane.statusText())
+        #expect(menu.items.map(\.title) == ["Shop: \(status)", "", "New Tab", "New Workspace", "New Window"])
+        menu.performActionForItem(at: 0)
+        #expect(first.store.active.focusedPaneID == pane.id)
+
+        let count = second.store.panes.count
+        windows.makeCurrent(second)
+        menu.performActionForItem(at: 2)
+        #expect(second.store.panes.count == count + 1)
+        menu.performActionForItem(at: 4)
+        #expect(windows.controllers.count == 3)
+        #expect(activations == 3)
+    }
+
     @Test func theNextWaitingTerminalCanBeInAnotherWindow() throws {
         let windows = try makeWindows()
         defer { close(windows) }

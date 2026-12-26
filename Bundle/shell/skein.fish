@@ -192,6 +192,52 @@ function _skein_ask_typed
     _skein_ask typed
 end
 
+# Prints the rules for the completions of a program that only this shell has, and the functions they need.
+function _skein_known_about --argument-names program
+    set -l rules (complete -- $program 2>/dev/null)
+    if _skein_has_completion_file $program
+        # The other fish reads the file itself. Rules from there would count twice.
+        set -l name (string escape --style=regex -- (string escape -- $program))
+        set rules (string match -r -- "^complete (?:-\S+ )*$name(?: .*)?\$" $_skein_own_rules)
+    end
+    # fish prints the newest rule first, and some programs depend on the order.
+    test (count $rules) -gt 0; and set rules $rules[-1..1]
+
+    set -l names (functions --all --names)
+    set -l folders $fish_function_path $fish_complete_path embedded:
+    set -l found
+    set -l open
+    functions -q -- $program; and set open $program
+    set -a open (string match -ar '[\w.-]+' -- $rules | sort -u)
+    while set -q open[1]
+        set -l bodies
+        for name in $open
+            contains -- $name $names; and not contains -- $name $found; or continue
+            set -l file "$(functions --details -- $name)"
+            # The other fish finds those in files too. The program itself can be one that this shell has changed.
+            if test "$name" != "$program"
+                for folder in $folders
+                    string match -q -- "$folder*" "$file"; and set file ''; and break
+                end
+                test -n "$file"; or continue
+            end
+            set -a found $name
+            set -a bodies (functions --no-details -- $name)
+        end
+        string join \n -- $bodies
+        set open (string match -ar '[\w.-]+' -- $bodies | sort -u)
+    end
+    string join \n -- $rules
+end
+
+function _skein_has_completion_file --argument-names program
+    for folder in $fish_complete_path
+        test -r "$folder/$program.fish"; and return 0
+    end
+    # Newer versions of fish carry theirs in the program.
+    status list-files "completions/$program.fish" 2>/dev/null | string match -q '*'
+end
+
 # Another fish computes them, in the same folder and without the user's startup files, so that a slow one never stops
 # the typing. It gets the functions and the completions that only this shell knows.
 function _skein_ask --argument-names reason
@@ -206,10 +252,7 @@ function _skein_ask --argument-names reason
             end
         end
     else
-        functions -q -- $program; and set -a known (functions --no-details -- $program)
-        set -l completions (complete -- $program 2>/dev/null)
-        # fish has the long ones in files, where the other one finds them.
-        test (count $completions) -gt 200; or set -a known $completions
+        set known (_skein_known_about $program)
     end
     set -l fish (status fish-path)
     $fish --no-config $_skein_matches $_skein_line_id $reason $_skein_cursor "$_skein_line" \
@@ -284,6 +327,8 @@ end
 
 function _skein_first_prompt
     functions -e _skein_first_prompt
+    # From the startup files of the user, before fish loads others.
+    set -g _skein_own_rules (complete)
     # Where programs and the SSH keys are. The app itself starts without what the user has set in the shell.
     set -l data "$XDG_DATA_HOME"
     test -n "$data"; or set data ~/.local/share

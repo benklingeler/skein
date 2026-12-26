@@ -164,6 +164,50 @@ struct OtherShellTests {
         try await harness.wait { harness.pane.shell.line == "true | frobnicate | cat" }
     }
 
+    /// The files of gh, glab, kubectl and others keep one answer until the next completion, which only works while fish
+    /// has each of their rules once and in order. The rules of the user can need functions of theirs.
+    @Test(.enabled(if: Shell.installed.contains(.fish)))
+    func fishKeepsTheRulesOfAProgramInOrder() async throws {
+        let home = try Self.makeHome(for: .fish)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func rules(_ name: String, _ first: String, _ second: String) -> String {
+            """
+            function __\(name)_prepare
+                set -q __\(name)_results; and return 0
+                set -g __\(name)_results \(first)
+                test (count (commandline -opc)) -gt 1; and set -g __\(name)_results \(second)
+                return 0
+            end
+            function __\(name)_clear; set -e __\(name)_results; return 1; end
+            complete --do-complete "\(name) " >/dev/null 2>&1
+            complete -c \(name) -e
+            complete -c \(name) -n __\(name)_clear
+            complete -c \(name) -f -n __\(name)_prepare -a '$__\(name)_results'
+
+            """
+        }
+        let folder = home.appending(path: ".config/fish/completions")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(rules("ghx", "pull issue", "checkout merge").utf8).write(to: folder.appending(path: "ghx.fish"))
+        let startup = home.appending(path: Shell.fish.startup.path)
+        // fish only loads the file of a command that it knows.
+        let own = "function ghx; end\nfunction kubex; end\n" + rules("kubex", "get apply", "pods nodes")
+        try Data((Shell.fish.startup.text + "\n" + own).utf8).write(to: startup)
+
+        let harness = try await Self.harness(.fish, home: home)
+        defer { harness.close() }
+        harness.type("ghx ")
+        try await harness.wait { Set(labels(harness)) == ["pull", "issue"] }
+        harness.type("pull ")
+        try await harness.wait { Set(labels(harness)) == ["checkout", "merge"] }
+        for _ in 0 ..< "ghx pull ".count { harness.press(.backspace) }
+        try await harness.wait { harness.pane.shell.line.isEmpty }
+        harness.type("kubex ")
+        try await harness.wait { Set(labels(harness)) == ["get", "apply"] }
+        harness.type("get ")
+        try await harness.wait { Set(labels(harness)) == ["pods", "nodes"] }
+    }
+
     @Test(arguments: Shell.installed)
     func foldersAreOfferedWhileTypingAndTabTakesThem(shell: Shell) async throws {
         let home = try Self.makeHome(for: shell)

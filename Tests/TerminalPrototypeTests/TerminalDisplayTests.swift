@@ -97,6 +97,36 @@ struct TerminalDisplayTests {
         try await harness.wait { harness.pane.shell.lastOutput?.hasSuffix("399\n400") == true }
     }
 
+    /// Keys that come before the prompt are on the screen in front of it.
+    @Test(arguments: ["/bin/zsh", "/bin/bash"])
+    func typingAheadOfASlowPromptAddsNoPrompt(shell: String) async throws {
+        let harness = try await PaneHarness(shell: shell)
+        defer { harness.close() }
+        let session = harness.pane.session
+        // The shell takes its time to tell the app about the command.
+        harness.type("_skein_send() { sleep 0.4; }; clear")
+        harness.press(.return)
+        try await harness.wait { harness.finishedCommands == 1 }
+        try await Task.sleep(for: .milliseconds(1200))
+        harness.type("seq 1 100")
+        harness.press(.return)
+        try await harness.wait { harness.finishedCommands == 2 }
+        try await Task.sleep(for: .milliseconds(100))
+        harness.type("seq 101 200")
+        harness.press(.return)
+        try await harness.wait { harness.finishedCommands == 3 && session.text.contains("\n200\n") }
+        try await Task.sleep(for: .milliseconds(1200))
+
+        var stops = [session.display.scroll.offset]
+        for _ in 0 ..< 2 {
+            session.perform(.previousPrompt)
+            try await harness.wait { session.display.scroll.offset < stops[stops.count - 1] }
+            stops.append(session.display.scroll.offset)
+        }
+        #expect(stops[1] - stops[2] > 100)
+        #expect(stops[2] == 0)
+    }
+
     // MARK: - The menu
 
     @Test func theMenuLeavesTheClickToAProgramWithTheMouse() async throws {

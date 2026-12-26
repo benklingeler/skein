@@ -91,13 +91,16 @@ _skein_write() {
     for field in "$@"; do builtin printf '\0%s' "$field"; done
 }
 
-# Sends fields to the app without waiting for the answer.
+# Sends fields to the app without waiting for the answer. The errors go away around the brackets, not behind them: now
+# and then macOS refuses a new process its own group, and bash says so before it looks at what stands behind them.
 _skein_send() {
-    (
-        builtin trap '' PIPE
-        exec 9<>"/dev/tcp/127.0.0.1/$_skein_port" || exit 0
-        _skein_write "$@" >&9
-    ) 2>/dev/null
+    {
+        (
+            builtin trap '' PIPE
+            exec 9<>"/dev/tcp/127.0.0.1/$_skein_port" || exit 0
+            _skein_write "$@" >&9
+        )
+    } 2>/dev/null
     return 0
 }
 
@@ -143,8 +146,6 @@ _skein_prompts() {
     # Where the command line agents are. The app itself starts without the PATH of the shell.
     [[ -n "${_skein_is_ready-}" ]] || _skein_send shell "$PATH" "$HISTFILE"
     if (( _skein_edits )); then _skein_line_starts; else _skein_send waiting; fi
-    # The prompt starts here, and a click in its line moves the cursor.
-    builtin printf '\033]133;A;cl=line\007'
 }
 
 # Runs after everything else that changes the prompt.
@@ -294,12 +295,14 @@ if (( BASH_VERSINFO[0] >= 5 )); then
     # report it as a job.
     _skein_ask() {
         _skein_asked="${_skein_line:0:_skein_cursor}"
-        (
+        {
             (
-                builtin unset READLINE_LINE READLINE_POINT
-                builtin source "$_skein_folder/matches.bash" "$_skein_line_id" "$1" "$_skein_cursor" "$_skein_line"
-            ) &
-        ) >/dev/null 2>&1 </dev/null
+                (
+                    builtin unset READLINE_LINE READLINE_POINT
+                    builtin source "$_skein_folder/matches.bash" "$_skein_line_id" "$1" "$_skein_cursor" "$_skein_line"
+                ) &
+            )
+        } >/dev/null 2>&1 </dev/null
     }
 
     # Lets the app ask a command line agent, about a line like "# find large files" or about the last command. The app
@@ -368,4 +371,9 @@ if [[ -n "${_ghostty_integration_loaded:-}" ]]; then
     # The first one before Ghostty marks the start of the prompt, as it clears everything after it for a new size.
     precmd_functions=(_skein_show_output "${precmd_functions[@]}" _skein_prompts)
     PROMPT_COMMAND+=$'\n_skein_prompt_ends'
+    # Lets a click in the line move the cursor. The terminal has to hear that with the start of the prompt, which its
+    # own hook marks. A second mark could end up in the next row, behind something that was typed in between.
+    _skein_hook="$(builtin declare -f _ghostty_precmd)"
+    builtin eval "${_skein_hook/133;A/133;A;cl=line}"
+    builtin unset _skein_hook
 fi

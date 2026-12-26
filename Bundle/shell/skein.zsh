@@ -361,11 +361,14 @@ function _skein_command_ended {
         _skein_send finished $code $(( EPOCHREALTIME - _skein_started )) "$PWD" "$_skein_command"
         _skein_started= _skein_command=
     fi
-    _skein_mark_prompt
 }
 
-# The prompt starts here, and a click in its line moves the cursor.
-function _skein_mark_prompt { builtin print -n -- $'\e]133;A;cl=line\a' }
+# Lets a click in the line move the cursor. The terminal has to hear that with the start of the prompt, which its own
+# hook marks. A second mark could end up in the next row, behind something that was typed in between.
+function _skein_take_clicks {
+    setopt local_options no_aliases
+    functions[_ghostty_precmd]="${functions[_ghostty_precmd]/133;A/133;A;cl=line}"
+}
 
 # MARK: - Setup
 
@@ -398,8 +401,11 @@ function _skein_setup {
     fi
     # Where the command line agents are. The app itself starts without the PATH of the shell.
     _skein_send shell "$PATH" "$HISTFILE"
-    # The hooks from above run from the second prompt on.
-    _skein_mark_prompt
+    if (( $+functions[_ghostty_precmd] )); then
+        _skein_take_clicks
+        # The first prompt is already marked.
+        builtin print -n -- $'\e]133;A;cl=line\a'
+    fi
 }
 
 # Other computers rarely know the terminal type "xterm-ghostty", and programs there would refuse to start.

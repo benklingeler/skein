@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// The message for the next commit, who it is from, and the buttons that make it.
+/// The message for the next commit, who it is from, and the buttons that make it. Its icons stand below the checkboxes
+/// of the list, and the words beside them below the names of the files.
 struct CommitForm: View {
+    /// The width that puts an icon at the edge of the form below the checkboxes. The history button is as wide.
+    private static let iconWidth = TextButton.Size.regular.height
+
     let model: GitPanelModel
     let ask: (Question) -> Void
     @State private var asksForIdentity = false
@@ -13,8 +17,8 @@ struct CommitForm: View {
         @Bindable var repository = model.repository
         VStack(alignment: .leading, spacing: 8) {
             if let secret = secrets.first {
-                HStack(spacing: 7) {
-                    Alarm()
+                HStack(spacing: 4) {
+                    Alarm().frame(width: Self.iconWidth)
                     Text(secrets.count == 1
                         ? "\(secret.name) can hold passwords or keys" : "\(secrets.count) files can hold passwords or keys")
                         .truncationMode(.middle)
@@ -50,10 +54,11 @@ struct CommitForm: View {
             BarButton(help: "The commit is from \(identity.name), \(identity.email). Click to change it.") {
                 asksForIdentity = true
             } label: {
-                Image(systemName: "person.crop.circle").font(.system(size: 12))
-                Text(identity.email).truncationMode(.middle)
+                Image(systemName: "person.crop.circle")
+                    .font(.system(size: 13))
+                    .frame(width: Self.iconWidth - 2 * BarButton<Text>.padding)
+                Text(identity.email).truncationMode(.middle).padding(.leading, 5)
             }
-            .padding(.leading, -BarButton<Text>.padding)
             .popover(isPresented: $asksForIdentity, arrowEdge: .top) {
                 IdentityForm(identity: identity) {
                     repository.setIdentity($0, everywhere: $1)
@@ -62,6 +67,7 @@ struct CommitForm: View {
                 .padding(16)
                 .frame(width: 320)
             }
+            Spacer(minLength: 0)
             if let other = repository.account?.identity, other.isComplete, other.email != identity.email {
                 TextButton(
                     title: "Use \(other.email)", help: "Your account on \(repository.hostName) commits with this address.",
@@ -69,7 +75,7 @@ struct CommitForm: View {
                 ) { repository.setIdentity(other) }
             }
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
         .foregroundStyle(Color.brandMuted)
     }
 
@@ -77,8 +83,10 @@ struct CommitForm: View {
 
     private var buttons: some View {
         HStack(spacing: 6) {
-            MenuButton(menu: menu) { IconButton(label: "Last commit", symbol: "clock.arrow.circlepath", action: $0) }
-                .disabled(!repository.state.canChangeLastCommit || repository.isBusy)
+            MenuButton(menu: menu) {
+                IconButton(label: "Last commit", symbol: "clock.arrow.circlepath", side: Self.iconWidth, action: $0)
+            }
+            .disabled(!repository.state.canChangeLastCommit || repository.isBusy)
             Spacer(minLength: 0)
             Group {
                 if let word = syncWord {

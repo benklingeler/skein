@@ -108,6 +108,14 @@ struct GitPictureTests: PictureSuite {
         try await save(changes, as: "changes-file-narrow", CGSize(width: 560, height: 480))
         changes.detail = nil
         try await save(changes, as: "changes-alone", isAlone: true)
+        let sender = site.state.config.identity
+        _ = await site.setIdentity(GitIdentity(name: "Ada", email: "ada.example.from.the.harbor@booking.lake.example")).value
+        changes.toggle(changes.choices[1])
+        try await save(changes, as: "changes-part")
+        _ = await site.setIdentity(GitIdentity(name: "", email: "")).value
+        try await save(changes, as: "changes-first")
+        _ = await site.setIdentity(sender).value
+        changes.toggleAll()
 
         try await save(GitPanelModel(repository: stage.repository(GitStage.shop)), as: "clean")
         let tools = GitPanelModel(repository: try await stage.repository(GitStage.tools))

@@ -61,7 +61,7 @@ final class HoverCard {
         guard let window = row.window else { return hide() }
         if panel?.parent !== window { hide() }
         let panel = panel ?? makePanel(over: window)
-        let content = CardHostingView(rootView: AnyView(
+        let content = FirstClickView(rootView: AnyView(
             card
                 .background(PointerArea(entered: { [weak self] _ in self?.next?.cancel() }, left: { [weak self] in
                     self?.pointerLeft()
@@ -147,11 +147,6 @@ private final class CardSheet: NSView {
         layer?.backgroundColor = Palette.selection.cgColor
         layer?.borderColor = Palette.line.cgColor
     }
-}
-
-/// The panel is never the key window, so its buttons have to accept the first click.
-private final class CardHostingView: NSHostingView<AnyView> {
-    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 }
 
 extension View {

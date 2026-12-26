@@ -3,15 +3,14 @@ import SwiftUI
 
 /// Shows a search over the window and has the keyboard until something is chosen, or until another window takes it.
 final class QuickSearchPanel {
-    private(set) var panel: NSPanel?
+    private(set) var panel: KeyPanel?
     private(set) var search: QuickSearch?
-    private var lostKeyboard: (any NSObjectProtocol)?
     private static let distance: CGFloat = 72
 
     func show(_ search: QuickSearch, over window: NSWindow) {
         self.search = search
         let isNew = panel == nil
-        let panel = panel ?? makePanel(over: window)
+        let panel = panel ?? KeyPanel("Search", over: window) { [weak self] in self?.close() }
         self.panel = panel
         // A new view for each search, so that its field starts empty.
         let view = QuickSearchView(search: search, choose: { [weak self] in self?.choose($0) }) { [weak self] in
@@ -29,12 +28,8 @@ final class QuickSearchPanel {
 
     func close() {
         guard let panel else { return }
-        if let lostKeyboard { NotificationCenter.default.removeObserver(lostKeyboard) }
-        (self.panel, search, lostKeyboard) = (nil, nil, nil)
-        let parent = panel.parent
-        let hadKeyboard = panel.isKeyWindow
-        panel.fadeOut()
-        if hadKeyboard { parent?.makeKey() }
+        (self.panel, search) = (nil, nil)
+        panel.dismiss()
     }
 
     private func choose(_ result: SearchResult) {
@@ -45,25 +40,6 @@ final class QuickSearchPanel {
         case let .ask(next):
             if let window = panel?.parent { show(next, over: window) }
         }
-    }
-
-    private func makePanel(over window: NSWindow) -> NSPanel {
-        let panel = KeyPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.appearance = window.effectiveAppearance
-        // Stays while the user looks something up in another app.
-        panel.hidesOnDeactivate = false
-        lostKeyboard = NotificationCenter.default.addObserver(
-            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                if let self, self.panel?.isKeyWindow == false { self.close() }
-            }
-        }
-        return panel
     }
 
     private func observeSize(of search: QuickSearch, over window: NSWindow) {
@@ -96,11 +72,6 @@ final class QuickSearchPanel {
     }
 }
 
-private final class KeyPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
 struct QuickSearchView: View {
     static let width: CGFloat = 620
     private static let fieldHeight: CGFloat = 46
@@ -114,7 +85,7 @@ struct QuickSearchView: View {
         return fieldHeight + CGFloat(rows) * rowHeight + 2 * padding + hintHeight + 2
     }
 
-    let search: QuickSearch
+    @Bindable var search: QuickSearch
     let choose: (SearchResult) -> Void
     let close: () -> Void
 
@@ -122,11 +93,11 @@ struct QuickSearchView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(Color.brandMuted)
-                QuickSearchField(search: search, choose: choose, close: close)
+                CommandField(prompt: search.prompt, text: $search.text, size: 16, onCommand: command)
             }
             .padding(.horizontal, 14)
             .frame(height: Self.fieldHeight)
-            line
+            PanelLine()
             if search.results.isEmpty {
                 Text(search.empty(search.text))
                     .foregroundStyle(Color.brandMuted)
@@ -134,7 +105,7 @@ struct QuickSearchView: View {
             } else {
                 list
             }
-            line
+            PanelLine()
             Text(search.hint)
                 .font(.system(size: 11))
                 .foregroundStyle(Color.brandMuted)
@@ -143,13 +114,26 @@ struct QuickSearchView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: Self.hintHeight)
         }
-        .foregroundStyle(Color.brandText)
-        .background(Color.brandSelection, in: .rect(cornerRadius: 10))
-        .clipShape(.rect(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brandLine) }
+        .panelSurface()
     }
 
-    private var line: some View { Rectangle().fill(Color.brandHighlight).frame(height: 1) }
+    private func command(_ command: Selector) -> Bool {
+        switch command {
+        case #selector(NSResponder.insertNewline):
+            if let result = search.selectedResult { choose(result) }
+        case #selector(NSResponder.moveDown), #selector(NSResponder.insertTab):
+            search.move(by: 1)
+        case #selector(NSResponder.moveUp), #selector(NSResponder.insertBacktab):
+            search.move(by: -1)
+        case #selector(NSResponder.cancelOperation):
+            close()
+        case #selector(NSResponder.deleteToBeginningOfLine) where search.remove != nil:
+            search.removeSelected()
+        default:
+            return false
+        }
+        return true
+    }
 
     private var list: some View {
         ScrollViewReader { scroller in
@@ -222,67 +206,5 @@ private struct QuickSearchRow: View {
 
     private var background: Color {
         isSelected ? .brandHighlight : isHovered ? .brandText.opacity(0.06) : .clear
-    }
-}
-
-private struct QuickSearchField: NSViewRepresentable {
-    let search: QuickSearch
-    let choose: (SearchResult) -> Void
-    let close: () -> Void
-
-    func makeNSView(context: Context) -> KeyboardField {
-        let field = KeyboardField(string: search.text)
-        field.placeholderString = search.prompt
-        field.setAccessibilityLabel(search.prompt)
-        field.font = .systemFont(ofSize: 16)
-        field.isBordered = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.usesSingleLineMode = true
-        field.cell?.isScrollable = true
-        field.delegate = context.coordinator
-        return field
-    }
-
-    func updateNSView(_ field: KeyboardField, context _: Context) {
-        // An accent that waits for its letter is only in the field.
-        let isComposing = (field.currentEditor() as? NSTextView)?.hasMarkedText() == true
-        if !isComposing, field.stringValue != search.text { field.stringValue = search.text }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(search: search, choose: choose, close: close) }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        private let search: QuickSearch
-        private let choose: (SearchResult) -> Void
-        private let close: () -> Void
-
-        init(search: QuickSearch, choose: @escaping (SearchResult) -> Void, close: @escaping () -> Void) {
-            self.search = search
-            self.choose = choose
-            self.close = close
-        }
-
-        func controlTextDidChange(_ notification: Notification) {
-            if let field = notification.object as? NSTextField { search.text = field.stringValue }
-        }
-
-        func control(_: NSControl, textView _: NSTextView, doCommandBy command: Selector) -> Bool {
-            switch command {
-            case #selector(NSResponder.insertNewline):
-                if let result = search.selectedResult { choose(result) }
-            case #selector(NSResponder.moveDown), #selector(NSResponder.insertTab):
-                search.move(by: 1)
-            case #selector(NSResponder.moveUp), #selector(NSResponder.insertBacktab):
-                search.move(by: -1)
-            case #selector(NSResponder.cancelOperation):
-                close()
-            case #selector(NSResponder.deleteToBeginningOfLine) where search.remove != nil:
-                search.removeSelected()
-            default:
-                return false
-            }
-            return true
-        }
     }
 }

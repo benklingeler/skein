@@ -76,6 +76,13 @@ final class CommandQuestion {
         }
     }
 
+    /// Puts a command that needs no assistant in the place of the line with this number.
+    func answer(_ suggestion: Suggestion, line id: Int) {
+        stop()
+        self.suggestion = suggestion
+        edit(.set(suggestion.command, line: id))
+    }
+
     func close() {
         stop()
         if state != .none { state = .none }

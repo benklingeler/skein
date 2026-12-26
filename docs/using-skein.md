@@ -59,6 +59,8 @@ Type `#` and what you want to do, then press Tab:
 
 An agent on your Mac writes the command into the line, and a hint under it says what it does. It never runs by itself: Return does that. Cmd+I starts such a line. Shift+Cmd+I asks for a fix after a command that failed.
 
+If only the name of a program was mistyped, as in `gti status`, Shift+Cmd+I puts the right one into the line at once. Skein finds it among your programs and the commands you have used, without an agent.
+
 Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, or the one that you choose on the Commands page of the settings, where you can also turn this off. The program runs with your own account. Claude gets no tools and Ollama has none, so they can only answer. Codex runs in its read-only sandbox and Gemini in its plan mode, where they can read files but not change them. Each gets your question, the path of the folder, and which project files are in it, such as `package.json`. For a fix it also gets the command and the end of its output, up to 60 lines. All but Ollama send this to their provider.
 
 `claude` is tested. The calls for Codex, Gemini and Ollama follow their documentation and are not yet tested with a real answer. If Gemini has no account yet, the hint tells you to run `gemini` once and sign in.

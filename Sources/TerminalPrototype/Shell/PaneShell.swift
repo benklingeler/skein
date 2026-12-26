@@ -145,10 +145,19 @@ final class PaneShell {
 
     // MARK: - Questions
 
-    /// Whether the last command failed and the shell waits, so that an assistant can look at it.
+    /// Whether the last command failed and the shell waits, so that the app or an assistant can look at it.
     var canFix: Bool {
         guard takesLines, let last, !last.record.command.isEmpty else { return false }
-        return last.record.exitCode != 0 && services.assistant != nil
+        return last.record.exitCode != 0 && (services.assistant != nil || correction != nil)
+    }
+
+    /// The last command with the right name of its program, if only that was wrong.
+    private var correction: Suggestion? {
+        guard let record = last?.record, record.exitCode == MistypedProgram.notFound, let lastOutput else { return nil }
+        return MistypedProgram.correction(
+            of: record.command, output: lastOutput, path: services.path, used: services.history.workingPrograms,
+            uses: services.history.uses
+        )
     }
 
     var canAsk: Bool { takesLines && services.assistant != nil }
@@ -177,6 +186,8 @@ final class PaneShell {
         let context = QuestionContext(shell: door.shell, folder: environment["PWD"] ?? NSHomeDirectory())
         if let text {
             question.ask(context.question(text), line: line, environment: environment)
+        } else if let correction {
+            question.answer(correction, line: line)
         } else if let last {
             question.ask(context.fix(last.record, output: lastOutput), line: line, environment: environment)
         }

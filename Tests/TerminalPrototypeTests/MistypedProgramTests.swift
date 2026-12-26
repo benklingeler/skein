@@ -1,0 +1,49 @@
+import Testing
+@testable import TerminalPrototype
+
+struct MistypedProgramTests {
+    private func correct(_ command: String, output: String, used: [String] = ["git", "ls"]) -> String? {
+        MistypedProgram.correction(of: command, output: output, path: "", used: used, uses: { $0.map { _ in 0 } })?.command
+    }
+
+    @Test(arguments: [
+        ("zsh: command not found: gti", "gti"),
+        ("zsh: command not found: gti\r", "gti"),
+        ("bash: gti: command not found", "gti"),
+        ("bash: line 1: gti: command not found", "gti"),
+        ("fish: Unknown command: gti\ngti status\n^~^", "gti"),
+        ("first\nzsh: command not found: one\nzsh: command not found: two", "two"),
+        ("fatal: not a git repository", nil),
+    ] as [(String, String?)])
+    func theShellSaysWhatItMisses(output: String, word: String?) {
+        #expect(MistypedProgram.missing(in: output) == word)
+    }
+
+    @Test(arguments: [
+        ("git", "git", 0), ("gti", "git", 1), ("gi", "git", 1), ("gitt", "git", 1), ("got", "git", 1),
+        ("dokcer", "docker", 1), ("dcoekr", "docker", 2), ("", "git", 3),
+    ])
+    func mistakesAreCounted(word: String, name: String, count: Int) {
+        #expect(MistypedProgram.mistakes(between: word, and: name) == count)
+    }
+
+    @Test func theOrderOfTheLettersAndTheUseDecide() {
+        let uses = ["sh": 9, "sw": 0, "ls": 1, "cat": 1, "car": 5]
+        func nearest(_ word: String, _ names: [String]) -> String? {
+            MistypedProgram.nearest(to: word, among: names) { $0.map { uses[$0] ?? 0 } }
+        }
+        #expect(nearest("sl", ["ls", "sh", "sw"]) == "ls")
+        #expect(nearest("caz", ["cat", "car"]) == "car")
+        #expect(nearest("gti", ["docker"]) == nil)
+        #expect(nearest("x", ["w"]) == nil, "one letter says nothing")
+    }
+
+    @Test func onlyTheMissingNameChanges() {
+        let message = "zsh: command not found: gti"
+        #expect(correct("gti status", output: message) == "git status")
+        #expect(correct("echo gtin && gti log | cat", output: message) == "echo gtin && git log | cat")
+        #expect(correct("(gti log)", output: message) == "(git log)")
+        #expect(correct("./build.sh", output: message) == nil, "a script misses it, not the line")
+        #expect(correct("gti status", output: message, used: ["gti", "docker"]) == nil)
+    }
+}

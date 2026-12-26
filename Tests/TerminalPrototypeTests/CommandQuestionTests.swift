@@ -264,6 +264,32 @@ struct ShellQuestionTests {
         #expect(harness.pane.shell.line == "echo fixed")
     }
 
+    @Test func aMistypedProgramIsCorrectedWithoutAnAgent() async throws {
+        // Only a stand-in for a program, which says so if somebody asks it.
+        let agents = try FakeAgents(["frobnicate": "echo ran"])
+        defer { agents.remove() }
+        let harness = try await start(agents)
+        defer { harness.close() }
+        harness.type("true | frobnciate --all")
+        harness.press(.return)
+        try await harness.wait { harness.pane.shell.canFix }
+        harness.pane.shell.fixLast()
+        let hint = "There is no program \"frobnciate\". This runs \"frobnicate\"."
+        try await harness.wait { harness.pane.shell.question.state == .answered(hint) }
+        #expect(harness.pane.shell.line == "true | frobnicate --all")
+
+        harness.press(.return)
+        try await harness.wait {
+            harness.pane.shell.last?.record.command == "true | frobnicate --all" && harness.pane.shell.isAtPrompt
+        }
+        harness.type("qqqqqqqqq")
+        harness.press(.return)
+        try await harness.wait {
+            harness.pane.shell.last?.record.command == "qqqqqqqqq" && harness.pane.shell.isAtPrompt
+        }
+        #expect(!harness.pane.shell.canFix, "nothing is near and nobody is there to ask")
+    }
+
     @Test func theMenuStartsAQuestionWithWhatIsTyped() async throws {
         let agents = try FakeAgents(["claude": ""])
         defer { agents.remove() }

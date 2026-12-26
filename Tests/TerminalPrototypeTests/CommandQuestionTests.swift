@@ -78,6 +78,15 @@ struct CommandOutputTests {
             == "zsh: command not found: gti")
     }
 
+    /// So does fish, to point at the mistake.
+    @Test(arguments: ["~ > ", "$(starship prompt)"])
+    func aMessageCanRepeatTheCommand(prompt: String) {
+        let message = "fish: Unknown command: gti\nfish: \ntrue | gti | cat\n       ^~^"
+        let screen = "~ > true | gti | cat\n\(message)\n~ > "
+        #expect(CommandOutput.last(in: screen, prompt: prompt, command: "true | gti | cat", isAtPrompt: true) == message)
+        #expect(CommandOutput.last(in: "ls\none\n", prompt: "", command: "ls", isAtPrompt: false) == "one")
+    }
+
     @Test func aCommandWithSeveralLinesIsSkippedWhole() {
         #expect(CommandOutput.last(
             in: "$ for i in 1; do\n> echo $i\n> done\n1\n$ ", prompt: "$ ", command: "for i in 1; do\necho $i\ndone",

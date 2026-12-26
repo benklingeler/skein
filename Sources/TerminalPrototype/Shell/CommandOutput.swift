@@ -13,15 +13,21 @@ nonisolated enum CommandOutput {
         let prompt = prompt.withoutEscapes.trimmingCharacters(in: .whitespaces)
         let next = isAtPrompt ? lines.last.map { $0.trimmingCharacters(in: .whitespaces) } : nil
 
-        guard let start = lines.lastIndex(where: { line in
-            guard let place = line.range(of: first) else { return false }
-            let before = line[..<place.lowerBound].trimmingCharacters(in: .whitespaces)
-            if !prompt.isEmpty, before.hasSuffix(prompt) { return true }
-            // The shell cannot always tell what its prompt looks like. Then the sign before the command has to be the
-            // one of the prompt at the end.
-            guard let sign = before.last, let nextSign = next?.last else { return before.isEmpty }
-            return sign == nextSign && !sign.isLetter && !sign.isNumber && sign != ":"
-        }) else { return nil }
+        func lastLine(where fits: (_ before: String) -> Bool) -> Int? {
+            lines.lastIndex { line in
+                guard let place = line.range(of: first) else { return false }
+                return fits(line[..<place.lowerBound].trimmingCharacters(in: .whitespaces))
+            }
+        }
+        // The shell cannot always tell what its prompt looks like. Then the sign before the command has to be the one
+        // of the prompt at the end. Without a prompt the command stands alone, but so it does in the messages of fish.
+        guard let start = lastLine(where: { !prompt.isEmpty && $0.hasSuffix(prompt) })
+            ?? lastLine(where: { before in
+                guard let sign = before.last, sign == next?.last else { return false }
+                return !sign.isLetter && !sign.isNumber && sign != ":"
+            })
+            ?? lastLine(where: \.isEmpty)
+        else { return nil }
 
         var output = Array(lines[(start + command.split(whereSeparator: \.isNewline).count)...])
         if isAtPrompt {

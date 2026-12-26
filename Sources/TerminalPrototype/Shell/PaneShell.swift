@@ -156,16 +156,15 @@ final class PaneShell {
     /// Whether the last command failed and the shell waits, so that the app or an assistant can look at it.
     var canFix: Bool {
         guard takesLines, let last, !last.record.command.isEmpty else { return false }
-        return last.record.exitCode != 0 && (services.assistant != nil || correction(from: lastOutput) != nil)
+        return last.record.exitCode != 0 && services.assistant != nil || correction(from: lastOutput) != nil
     }
 
     /// The last command with the right name of its program, if only that was wrong.
     private func correction(from output: @autoclosure () -> String?) -> Suggestion? {
-        guard let record = last?.record, record.exitCode == MistypedProgram.notFound, let output = output() else {
-            return nil
-        }
+        guard let record = last?.record,
+              MistypedProgram.canExplain(status: record.exitCode, of: record.command) else { return nil }
         return MistypedProgram.correction(
-            of: record.command, output: output, path: services.path, used: services.history.workingPrograms,
+            of: record.command, output: output(), path: services.path, used: services.history.workingPrograms,
             uses: services.history.uses
         )
     }

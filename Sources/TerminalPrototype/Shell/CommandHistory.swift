@@ -75,8 +75,9 @@ final class CommandHistory {
 
     /// The first words of the commands that worked, among them aliases and functions of the user.
     var workingPrograms: [String] {
-        Set(records.filter { $0.exitCode == 0 }.compactMap { $0.command.split(separator: " ").first.map(String.init) })
-            .sorted()
+        Set(records.filter { $0.exitCode == 0 && MistypedProgram.isCertain($0.command) }.compactMap {
+            $0.command.split(separator: " ").first.map(String.init)
+        }).sorted()
     }
 
     private func count(_ record: CommandRecord) {

@@ -147,6 +147,21 @@ struct OtherShellTests {
         let hint = "There is no program \"frobnciate\". This runs \"frobnicate\"."
         try await harness.wait { harness.pane.shell.question.state == .answered(hint) }
         #expect(harness.pane.shell.line == "frobnicate --all")
+
+        harness.press(.return)
+        try await harness.wait {
+            harness.pane.shell.last?.record.command == "frobnicate --all" && harness.pane.shell.takesLines
+        }
+        #expect(!harness.pane.shell.canFix, "the stand-in is a program for the app")
+
+        // The status is the one of the last program, which is there.
+        harness.type("true | frobnciate | cat")
+        harness.press(.return)
+        try await harness.wait {
+            harness.pane.shell.last?.record.command == "true | frobnciate | cat" && harness.pane.shell.canFix
+        }
+        harness.pane.shell.fixLast()
+        try await harness.wait { harness.pane.shell.line == "true | frobnicate | cat" }
     }
 
     @Test(arguments: Shell.installed)

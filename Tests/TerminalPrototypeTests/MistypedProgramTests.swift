@@ -39,6 +39,19 @@ struct MistypedProgramTests {
         #expect(nearest("x", ["w"]) == nil, "one letter says nothing")
     }
 
+    @Test func ofSeveralProgramsTheStatusTellsOnlyAboutTheLast() {
+        #expect(MistypedProgram.canExplain(status: 127, of: "gti log"))
+        #expect(!MistypedProgram.canExplain(status: 0, of: "git log"))
+        #expect(!MistypedProgram.canExplain(status: 1, of: "git log"))
+        #expect(MistypedProgram.canExplain(status: 0, of: "gti log | cat"))
+        #expect(MistypedProgram.canExplain(status: 1, of: "gti log; false"))
+        let printed = "x: cat: y\nz: cat"
+        #expect(MistypedProgram.correction(
+            of: "echo 'z: cat' | cat", output: printed, path: "/bin", used: ["cut"], uses: { $0.map { _ in 0 } }
+        ) == nil, "a program that is there is not missing")
+        #expect(correct("ls | gti | cat", output: "bash: gti: command not found") == "ls | git | cat")
+    }
+
     @Test func onlyTheMissingNameChanges() {
         let message = "zsh: command not found: gti"
         #expect(correct("gti status", output: message) == "git status")

@@ -3,13 +3,28 @@ import Foundation
 /// Corrects the name of a program that the shell did not find. It needs no assistant and nothing leaves the Mac.
 nonisolated enum MistypedProgram {
     /// With this status shells end a command that they did not find.
-    static let notFound = 127
+    private static let notFound = 127
+    private static let separators: Set<Character> = ["|", "&", ";", "\n"]
 
+    /// Whether the status tells about each program of the command. Of several, it is often only about the last one.
+    static func isCertain(_ command: String) -> Bool {
+        !command.contains(where: separators.contains)
+    }
+
+    static func canExplain(status: Int?, of command: String) -> Bool {
+        status == notFound || !isCertain(command)
+    }
+
+    /// Reads the output only for a word that is no program in the folders of the path.
     static func correction(
-        of command: String, output: String, path: String, used: [String], uses: ([String]) -> [Int]
+        of command: String, output: @autoclosure () -> String?, path: String, used: [String], uses: ([String]) -> [Int]
     ) -> Suggestion? {
-        guard let (word, range) = missing(in: output).lazy.compactMap({ word in
-            place(of: word, in: command).map { (word, $0) }
+        let folders = path.split(separator: ":")
+        let unknown = programPlaces(in: command).filter { place in
+            !folders.contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(command[place])") }
+        }
+        guard !unknown.isEmpty, let output = output(), let (word, range) = missing(in: output).lazy.compactMap({ word in
+            unknown.first { command[$0] == word }.map { (word, $0) }
         }).first else { return nil }
         let names = Set(used + programs(in: path)).subtracting([word]).sorted()
         guard let name = nearest(to: word, among: names, uses: uses) else { return nil }
@@ -19,15 +34,14 @@ nonisolated enum MistypedProgram {
         )
     }
 
-    /// Where the word stands in the place of a program. A script can also miss a program, which is not in the line.
-    private static func place(of word: String, in command: String) -> Range<String.Index>? {
-        let word = NSRegularExpression.escapedPattern(for: word)
+    /// Where the names of programs stand. A script can also miss a program, which is not in the line.
+    private static func programPlaces(in command: String) -> [Range<String.Index>] {
+        let word = "[^\\s|;&()`'\"]+"
         let before = "\\w+=\\S*|time|nohup|env|exec|command|noglob|if|then|else|elif|while|until|do|not|and|or|!|\\{"
         let pattern = "(?:^|[|;&(`\\n])\\s*(?:(?:\(before))\\s+)*(\(word))(?=$|[\\s|;&)`])"
-        guard let match = try? NSRegularExpression(pattern: pattern)
-            .firstMatch(in: command, range: NSRange(command.startIndex..., in: command))
-        else { return nil }
-        return Range(match.range(at: 1), in: command)
+        let matches = try? NSRegularExpression(pattern: pattern)
+            .matches(in: command, range: NSRange(command.startIndex..., in: command))
+        return (matches ?? []).compactMap { Range($0.range(at: 1), in: command) }
     }
 
     /// The words that can be the missing name, those of the last message first. Shells write "zsh: command not found:

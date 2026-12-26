@@ -161,7 +161,7 @@ struct QuickSearchTests {
     @Test func aLongOutputIsSearchedWhileTyping() {
         let line = "2026-12-25 12:00:00 server handled request /api/things/42 in 12 ms\n"
         let output = OutputSearch(String(repeating: line, count: 150_000))
-        let time = ContinuousClock().measure { #expect(output.matches("request", limit: 200).count == 200) }
+        let time = workingTime { #expect(output.matches("request", limit: 200).count == 200) }
         #expect(time < .seconds(1), "\(time)")
     }
 

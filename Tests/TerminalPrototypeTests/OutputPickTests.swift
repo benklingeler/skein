@@ -46,11 +46,11 @@ struct OutputPickTests {
     @Test func aLongOutputIsReadAtOnce() {
         let line = "2026-12-26 12:00:00 server handled /api/things/42 for 10.0.0.1 in src/app.ts:12 (abc1234)\n"
         let text = String(repeating: line, count: 100_000)
-        let time = ContinuousClock().measure { #expect(picks(text).count == 2) }
+        let time = workingTime { #expect(picks(text).count == 2) }
         #expect(time < .seconds(1), "\(time)")
         // Each word is another one and has to be looked up.
         let words = (0 ..< 2000).map { line in (0 ..< 10).map { "w\(line)/\($0)" }.joined(separator: " ") }
-        let slowest = ContinuousClock().measure { #expect(picks(words.joined(separator: "\n")).isEmpty) }
+        let slowest = workingTime { #expect(picks(words.joined(separator: "\n")).isEmpty) }
         #expect(slowest < .seconds(1), "\(slowest)")
     }
 

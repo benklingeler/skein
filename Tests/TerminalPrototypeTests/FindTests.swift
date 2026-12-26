@@ -98,11 +98,6 @@ struct FindTests {
         #expect(window.firstResponder === session.view)
     }
 
-    private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(3)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
-    }
-
     private func draw(_ window: NSWindow, _ name: String) throws {
         guard let folder = ProcessInfo.processInfo.environment["WINDOW_PICTURES"] else { return }
         let view = try #require(window.contentView?.superview)

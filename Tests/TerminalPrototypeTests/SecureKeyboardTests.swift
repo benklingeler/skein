@@ -99,10 +99,4 @@ struct SecureKeyboardTests {
         harness.press(.return)
         try await harness.wait { harness.isEditingLine && harness.pane.status == nil }
     }
-
-    private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(5)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(condition())
-    }
 }

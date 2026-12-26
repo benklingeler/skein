@@ -33,9 +33,7 @@ struct OpacityTests {
         #expect(blur.isHidden)
 
         store.services.settings.opacity = 80
-        let end = ContinuousClock.now + .seconds(2)
-        while window.isOpaque, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(!window.isOpaque)
+        try await wait { !window.isOpaque }
         #expect(!blur.isHidden)
 
         controller.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))

@@ -127,7 +127,7 @@ final class AppWindowsTests {
         autoreleasepool { closing?.window?.close() }
         #expect(windows.controllers.count == 1)
         #expect(windows.current === first)
-        let end = ContinuousClock.now + .seconds(5)
+        let end = ContinuousClock.now + patience
         while pane != nil || closing != nil, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
         #expect(pane == nil, "The shell would go on without a window.")
         #expect(closing == nil)

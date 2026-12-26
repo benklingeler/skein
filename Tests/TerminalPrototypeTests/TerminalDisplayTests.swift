@@ -41,9 +41,7 @@ struct TerminalDisplayTests {
         let display = TerminalDisplay()
         display.progressed(to: .init(state: .running, fraction: 0.5), lifetime: .milliseconds(20))
         #expect(display.progress != nil)
-        let end = ContinuousClock.now + .seconds(5)
-        while display.progress != nil, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(display.progress == nil)
+        try await wait { display.progress == nil }
     }
 
     // MARK: - Scrolling

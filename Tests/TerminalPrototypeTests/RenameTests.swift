@@ -43,11 +43,6 @@ final class RenameTests {
     private var editor: NSTextView? { window.firstResponder as? NSTextView }
     private var placeholder: String? { (editor?.delegate as? NSTextField)?.placeholderString }
 
-    private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(10)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
-    }
-
     private func mouse(_ type: NSEvent.EventType, clicks: Int, at place: NSPoint? = nil) throws -> NSEvent {
         try #require(NSEvent.mouseEvent(
             with: type, location: place ?? name, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

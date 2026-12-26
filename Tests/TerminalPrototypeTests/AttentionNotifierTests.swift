@@ -42,15 +42,6 @@ struct AttentionNotifierTests {
         store.received(event, for: pane.id)
     }
 
-    private func wait(until isDone: () -> Bool) async throws {
-        // Generous, as the other suites start shells and draw at the same time.
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !isDone(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(isDone())
-    }
-
     /// Long enough for a notice that must not come.
     private func pause() async throws {
         try await Task.sleep(for: .milliseconds(100))

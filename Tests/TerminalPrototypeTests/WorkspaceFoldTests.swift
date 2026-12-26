@@ -42,11 +42,6 @@ final class WorkspaceFoldTests {
         return window
     }
 
-    private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(3)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
-    }
-
     private func event(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) throws -> NSEvent {
         try #require(NSEvent.mouseEvent(
             with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

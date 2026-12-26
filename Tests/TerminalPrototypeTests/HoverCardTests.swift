@@ -34,11 +34,6 @@ struct HoverCardTests {
         return (window, row)
     }
 
-    private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(5)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
-    }
-
     @Test func aCardOpensAfterAMomentAndClosesWithItsReadings() async throws {
         let (window, row) = makeWindow()
         defer { window.close() }

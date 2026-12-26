@@ -30,8 +30,8 @@ struct LocalCommandTests {
 
     @Test func aProgramThatNeedsTooLongIsStopped() async throws {
         let start = ContinuousClock.now
-        await #expect(throws: LocalCommand.Failure.tooSlow) { try await run("sleep 20", timeout: .milliseconds(300)) }
-        #expect(.now - start < .seconds(5))
+        await #expect(throws: LocalCommand.Failure.tooSlow) { try await run("sleep 60", timeout: .milliseconds(300)) }
+        #expect(.now - start < patience)
         #expect(try await run("kill -SEGV $$").status != 0, "one that crashes was not too slow")
     }
 
@@ -42,15 +42,15 @@ struct LocalCommandTests {
         let start = ContinuousClock.now
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(.now - start > .milliseconds(300) && .now - start < .seconds(5))
+        #expect(.now - start > .milliseconds(300) && .now - start < patience)
     }
 
     /// Git can leave a program behind that cleans up, and that keeps the outputs open.
     @Test func aProgramLeftBehindIsNotWaitedFor() async throws {
         let start = ContinuousClock.now
-        let result = try await run("echo done; sleep 8 &")
+        let result = try await run("echo done; sleep 60 &")
         #expect(result.output == "done\n")
-        #expect(.now - start < .seconds(6))
+        #expect(.now - start < patience)
     }
 
     @Test func manyRunAtTheSameTime() async throws {

@@ -7,16 +7,17 @@ struct MistypedProgramTests {
     }
 
     @Test(arguments: [
-        ("zsh: command not found: gti", "gti"),
-        ("zsh: command not found: gti\r", "gti"),
-        ("bash: gti: command not found", "gti"),
-        ("bash: line 1: gti: command not found", "gti"),
-        ("fish: Unknown command: gti\ngti status\n^~^", "gti"),
-        ("first\nzsh: command not found: one\nzsh: command not found: two", "two"),
-        ("fatal: not a git repository", nil),
-    ] as [(String, String?)])
-    func theShellSaysWhatItMisses(output: String, word: String?) {
-        #expect(MistypedProgram.missing(in: output) == word)
+        ("zsh: command not found: gti", ["gti"]),
+        ("zsh: command not found: gti\r", ["gti"]),
+        ("bash: gti: command not found", ["gti"]),
+        ("bash: gti: Kommando nicht gefunden", ["gti"]),
+        ("bash: line 1: gti: command not found", ["gti"]),
+        ("fish: Unknown command: gti\ngti status\n^~^", ["gti"]),
+        ("first\nzsh: command not found: one\nzsh: command not found: two", ["two", "one"]),
+        ("fatal: not a git repository", []),
+    ])
+    func theShellSaysWhatItMisses(output: String, words: [String]) {
+        #expect(MistypedProgram.missing(in: output) == words)
     }
 
     @Test(arguments: [
@@ -43,6 +44,11 @@ struct MistypedProgramTests {
         #expect(correct("gti status", output: message) == "git status")
         #expect(correct("echo gtin && gti log | cat", output: message) == "echo gtin && git log | cat")
         #expect(correct("(gti log)", output: message) == "(git log)")
+        #expect(correct("PAGER=cat gti log", output: message) == "PAGER=cat git log")
+        #expect(correct("time gti log", output: message) == "time git log")
+        #expect(correct("for i in 1 2; do gti log; done", output: message) == "for i in 1 2; do git log; done")
+        #expect(correct("env A=b gti log", output: "env: gti: No such file or directory") == "env A=b git log")
+        #expect(correct("bash gti", output: "bash: gti: No such file or directory") == nil, "a file is missing")
         #expect(correct("./build.sh", output: message) == nil, "a script misses it, not the line")
         #expect(correct("gti status", output: message, used: ["gti", "docker"]) == nil)
     }

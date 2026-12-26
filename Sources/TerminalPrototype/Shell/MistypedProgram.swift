@@ -8,10 +8,9 @@ nonisolated enum MistypedProgram {
     static func correction(
         of command: String, output: String, path: String, used: [String], uses: ([String]) -> [Int]
     ) -> Suggestion? {
-        guard let word = missing(in: output) else { return nil }
-        // Only where the name stands as a word of its own. A script can also miss a program.
-        let place = "(?<![^\\s|;&(])\(NSRegularExpression.escapedPattern(for: word))(?![^\\s|;&)])"
-        guard let range = command.range(of: place, options: .regularExpression) else { return nil }
+        guard let (word, range) = missing(in: output).lazy.compactMap({ word in
+            place(of: word, in: command).map { (word, $0) }
+        }).first else { return nil }
         let names = Set(used + programs(in: path)).subtracting([word]).sorted()
         guard let name = nearest(to: word, among: names, uses: uses) else { return nil }
         return Suggestion(
@@ -20,14 +19,24 @@ nonisolated enum MistypedProgram {
         )
     }
 
-    /// The name in the message of zsh, bash or fish.
-    static func missing(in output: String) -> String? {
-        let messages = [
-            /command not found: (\S+)\s*$/.anchorsMatchLineEndings(),
-            /: (\S+): command not found\s*$/.anchorsMatchLineEndings(),
-            /Unknown command: '?([^\s']+)'?\s*$/.anchorsMatchLineEndings(),
-        ]
-        return messages.lazy.compactMap { output.matches(of: $0).last }.first.map { String($0.1) }
+    /// Where the word stands in the place of a program. A script can also miss a program, which is not in the line.
+    private static func place(of word: String, in command: String) -> Range<String.Index>? {
+        let word = NSRegularExpression.escapedPattern(for: word)
+        let before = "\\w+=\\S*|time|nohup|env|exec|command|noglob|if|then|else|elif|while|until|do|not|and|or|!|\\{"
+        let pattern = "(?:^|[|;&(`\\n])\\s*(?:(?:\(before))\\s+)*(\(word))(?=$|[\\s|;&)`])"
+        guard let match = try? NSRegularExpression(pattern: pattern)
+            .firstMatch(in: command, range: NSRange(command.startIndex..., in: command))
+        else { return nil }
+        return Range(match.range(at: 1), in: command)
+    }
+
+    /// The words that can be the missing name, those of the last message first. Shells write "zsh: command not found:
+    /// gti" or "bash: gti: command not found", but in the language of the user, so only the colons are certain.
+    static func missing(in output: String) -> [String] {
+        output.split(whereSeparator: \.isNewline).reversed().flatMap { line in
+            line.split(separator: ": ").dropFirst().map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && !$0.contains(" ") }
+        }
     }
 
     /// The name with the fewest typing mistakes between it and the word. Of several, one with the same letters in

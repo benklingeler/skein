@@ -55,14 +55,15 @@ final class PaneShell {
     private(set) var last: (command: RunningCommand, record: CommandRecord)?
 
     /// The first lines of the commands that ran here, and what stood in front of them.
-    @ObservationIgnored private(set) var commands: Set<String> = []
-    @ObservationIgnored private(set) var prompts: Set<String> = []
+    private(set) var commands: Set<String> = []
+    private(set) var prompts: Set<String> = []
     @ObservationIgnored private(set) var line = ""
     @ObservationIgnored private let services: ShellServices
     @ObservationIgnored private let door: ShellDoor
     /// What waits for the shell to tell its line.
     @ObservationIgnored private var onLine: (() -> Void)?
     @ObservationIgnored private let readScreen: () -> String
+    @ObservationIgnored private var outputToFix: String?
     /// In the vi mode of the shell, Escape is also the key to its commands.
     @ObservationIgnored private var usesVi = false
     /// Whether a line that starts with # can be a comment. Otherwise it is always a question.
@@ -155,14 +156,16 @@ final class PaneShell {
     /// Whether the last command failed and the shell waits, so that the app or an assistant can look at it.
     var canFix: Bool {
         guard takesLines, let last, !last.record.command.isEmpty else { return false }
-        return last.record.exitCode != 0 && (services.assistant != nil || correction != nil)
+        return last.record.exitCode != 0 && (services.assistant != nil || correction(from: lastOutput) != nil)
     }
 
     /// The last command with the right name of its program, if only that was wrong.
-    private var correction: Suggestion? {
-        guard let record = last?.record, record.exitCode == MistypedProgram.notFound, let lastOutput else { return nil }
+    private func correction(from output: @autoclosure () -> String?) -> Suggestion? {
+        guard let record = last?.record, record.exitCode == MistypedProgram.notFound, let output = output() else {
+            return nil
+        }
         return MistypedProgram.correction(
-            of: record.command, output: lastOutput, path: services.path, used: services.history.workingPrograms,
+            of: record.command, output: output, path: services.path, used: services.history.workingPrograms,
             uses: services.history.uses
         )
     }
@@ -186,6 +189,8 @@ final class PaneShell {
 
     func fixLast() {
         guard canFix else { return }
+        // While bash answers, its prompt is not on the screen, and the output cannot be told from it.
+        outputToFix = lastOutput
         edit(.ask(fix: true))
     }
 
@@ -193,10 +198,10 @@ final class PaneShell {
         let context = QuestionContext(shell: door.shell, folder: environment["PWD"] ?? NSHomeDirectory())
         if let text {
             question.ask(context.question(text), line: line, environment: environment)
-        } else if let correction {
+        } else if let correction = correction(from: outputToFix) {
             question.answer(correction, line: line)
         } else if let last {
-            question.ask(context.fix(last.record, output: lastOutput), line: line, environment: environment)
+            question.ask(context.fix(last.record, output: outputToFix), line: line, environment: environment)
         }
     }
 

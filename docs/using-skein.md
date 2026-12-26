@@ -73,6 +73,7 @@ Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, 
 | Shift+Cmd+H | commands you ran, with their folder and whether they failed |
 | Shift+Cmd+S | your snippets |
 | Shift+Cmd+F | text in the output of all terminals |
+| Shift+Cmd+O | repositories on this Mac |
 
 Return puts a command into the terminal without running it. Cmd+Backspace takes one out of the history.
 
@@ -113,6 +114,58 @@ The Detail page of the settings has three levels:
 Skein asks for the level at its first start. If you used it before there was this question, you have Engineer. Below the levels you can turn each of these on or off alone, and the ports without a web page too. Choosing a level again takes these changes back.
 
 The words compare a terminal with your whole Mac. CPU is medium from 15% of all cores and high from 50%, memory from 10% and 25% of what is installed. In the list of a workspace, only terminals with a high value say so.
+
+## Git
+
+The bar at the bottom of the window shows the repository of the terminal you are in, at its right end: the project on GitHub or GitLab, the branch, the changes since the last commit, the pull or merge request with its checks, and a button for what comes next:
+
+| Button | What it does |
+|---|---|
+| Publish Repository… | Puts a repository that is only on this Mac on GitHub or GitLab |
+| Publish Branch | Pushes a new branch |
+| Pull 3 | Gets three new commits |
+| Push 2 | Sends two of yours |
+| Sync ↓3 ↑2 | Gets theirs, then pushes yours |
+| Finish Branch… | Goes back to the default branch and deletes a branch that is gone on the host, mostly because it was merged |
+| Up to date | Looks for new commits |
+| Not checked | The last look failed, mostly without a connection. A click tries again |
+
+Skein looks for new commits by itself every 15 minutes in the repositories that are on the screen, and again after a minute if there was no connection. The Git page of the settings changes that, turns it off, and says what happens if both sides have new commits. Cmd+/ hides the bar. Everything in it is in the Git menu too.
+
+**Changes.** A click on the changes opens the list of files, and a click on a file shows what is different in it. All files go into the next commit until you take the check mark away from some. Cmd+Return commits, Shift+Cmd+Return pushes too, and for 12 seconds the bar has an Undo. What an agent writes before you saw it in the list stays out of the commit. What you discard goes to the Trash. New files that can hold passwords or keys, such as `.env`, get a warning with a button that adds them to `.gitignore`. Set Aside puts changes away until you bring them back; git calls that a stash.
+
+**Branches.** A click switches, also to a branch that is only on the host. Type a new name to create one. Rename, Merge and Delete are in the menu of each branch, and a deleted one comes back with Undo. If changes are in the way, Skein asks whether to take them along or set them aside. A branch goes to a branch of the same name on the host, also if it began at `origin/main` and git would follow that one. With `push.default` set to `upstream`, Skein pushes to the branch that git follows.
+
+**Requests.** On a branch that the host knows, the bar offers a new pull or merge request. Title and description come from your commits, or from the template of the project. Without an account in Skein it opens the page in your browser instead.
+
+**If something fails,** the bar says what, and has a button for what helps. For a protected branch, that is one that takes your commits to a new branch. After a conflict, the list has the files with Keep Mine and Take Theirs, or opens them at the first conflict. Take Back returns to how it was before. Changes that you had not committed stay out of a pull and come back at the end; only if the pull touches the same files, Skein asks first.
+
+## Repositories
+
+New Repository in the Git menu creates one here and on the host in one step. Skein looks at the repositories beside it to find the right place: if the ones in `~/Code/clients/acme` are in the group `agency/clients/acme`, the new one goes there too, with the same SSH key and the same email address for commits. One level up it works as well. For the first repository of a new client, Skein suggests the new group and creates it. You can choose any other group or account, or keep the repository on this Mac.
+
+It can start from a folder with files too. Folders that a program fills, such as `node_modules`, files that can hold passwords or keys, and files that are too large for the hosts are left out of the first commit, unless you want them in. Publish Repository does the same for one that was never pushed.
+
+Clone Repository searches the projects of all your accounts, or takes an address. It suggests the folder in the same way, from the group.
+
+Ctrl+Cmd+R lists every repository on this Mac with its branch, its changes and its next step. Filters show the ones with changes, with something to pull or push, or that are only here. Pull All gets new commits for all that have no changes and no commits of their own. Shift+Cmd+O searches them by name. A click goes to the workspace of the repository, or makes one.
+
+Skein looks for repositories in usual folders such as `~/Code`, `~/Projects` and `~/Developer`, until you choose others on the Git page of the settings.
+
+## Accounts
+
+The Git page of the settings connects accounts on GitHub, GitLab and your own servers with either of them, also several on the same host. Find on This Mac offers those that `gh`, `glab` and your SSH keys already know. For the keys, it asks GitHub and GitLab over SSH whose they are. While no account is connected, this happens once by itself when you open the page. An account can have its own name and email address for commits, which go into its new repositories.
+
+| | with a token | with an SSH key only |
+|---|---|---|
+| Clone by address, pull, push | yes | yes |
+| New project in a group of GitLab that exists | yes | yes |
+| New repository on GitHub, new groups | yes | no |
+| List of groups and projects, requests, checks | yes | no |
+
+A token that you enter is kept in the keychain. For an account from `gh` or `glab`, Skein asks that program for the token when it needs one.
+
+Skein runs the git of your Mac, with your settings, SSH keys and hooks. Apart from the search for accounts, it only connects to the hosts of your repositories and accounts.
 
 ## Notifications
 

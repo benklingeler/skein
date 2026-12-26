@@ -19,6 +19,7 @@ It is a native app in Swift, and [Ghostty](https://ghostty.org)'s engine draws t
 - **What runs in there.** Rest the pointer on a terminal for its CPU share, memory, programs, open ports and Git branch.
 - **Completions from your own shell.** A menu under the line shows what your zsh, fish or bash 5 knows: options with their meaning, files, branches. Earlier commands show in gray while you type.
 - **Commands from your own agent.** Type `# find large files` and press Tab. Claude, Codex, Gemini or Ollama on your Mac writes the command, and you decide whether to run it.
+- **Git beside the work.** The bar at the bottom shows the branch, the changes and the next step, such as Push 2. A click opens files, branches and history. New repositories go to GitHub or GitLab in one step, into the group where the ones beside them are.
 - **One search for everything.** Shift+Cmd+P finds commands and terminals, and there is one each for the history, your snippets and the output of all terminals.
 - **Sessions survive a restart.** Windows, tabs, splits, folders, agent sessions and the last output come back. A session continues when you open its tab.
 - **Workspaces with the icon of their project**, with tabs and splits that adapt to the width of the window, down to a narrow rail. A workspace can move to a window of its own while its terminals go on.
@@ -106,6 +107,10 @@ The Shortcuts page of the settings changes most of these.
 | Cmd+G, Shift+Cmd+G | Next, previous match |
 | Cmd+E | Search for the selected text |
 | Cmd+O | Open a file in a new tab |
+| Ctrl+Cmd+G, Ctrl+Cmd+B | Changes and commits, branches |
+| Ctrl+Cmd+Y | Next step in the repository: pull, push, publish |
+| Ctrl+Cmd+R, Shift+Cmd+O | All repositories on this Mac, search them |
+| Cmd+/ | Hide or show the bar at the bottom |
 | Cmd+K | Clear |
 | Opt+Cmd+R | Reset a terminal that a program left in a mess |
 | Ctrl+Cmd+S | Fold the sidebar into a narrow rail, or unfold it |
@@ -114,7 +119,7 @@ The Shortcuts page of the settings changes most of these.
 | Cmd+Left, Cmd+Right | Start, end of the line |
 | Opt+Backspace, Cmd+Backspace | Delete the word, the line up to the cursor |
 
-[Using Skein](docs/using-skein.md) covers the rest: workspaces, completions, questions, search, splits, the card on hover, notifications, files, other apps, closing and restarts.
+[Using Skein](docs/using-skein.md) covers the rest: workspaces, completions, questions, search, splits, the card on hover, Git, accounts on GitHub and GitLab, notifications, files, other apps, closing and restarts.
 
 ## Contributing
 
@@ -122,6 +127,6 @@ The Shortcuts page of the settings changes most of these.
 
 ## License
 
-Skein is under the [MIT License](LICENSE). Two parts have licenses of their own: the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the fonts in `site/fonts` are under the SIL Open Font License, with the texts beside them.
+Skein is under the [MIT License](LICENSE). Two parts have licenses of their own: the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the fonts in `site/fonts` are under the SIL Open Font License, with the texts beside them. The marks of GitHub, GitLab and Bitbucket come from [Simple Icons](https://simpleicons.org) and belong to these companies.
 
-Skein is not made by Anthropic, Google, OpenAI, GitHub or the Ghostty project.
+Skein is not made by Anthropic, Google, OpenAI, GitHub, GitLab or the Ghostty project.

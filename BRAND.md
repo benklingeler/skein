@@ -25,13 +25,18 @@ The versions for 16 and 32 points show on Retina displays. Other displays scale 
 | Sheet | `#FFFFFF` | `#14171A` | terminals |
 | Line | `#D9DEE2` | `#2E343A` | edges of a terminal, the outline around the halves of a split in the sidebar |
 | Selection | `#FFFFFF` | `#2E343A` | the open row in the sidebar, the card that opens on hover |
+| Highlight | `#E3E8EC` | `#424A52` | the chosen row in what stands on Selection itself |
 | Text | `#1B1F22` | `#E6E9EB` | names and titles |
 | Muted | `#5C666E` | `#9BA3AA` | everything secondary, the outline of the focused half |
-| Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session |
+| Coral | `#C4341D` | `#FF6A52` | only what needs you: a waiting or failed session, a conflict, something that git could not do |
+| Added | `#1F7A4D` | `#6CC495` | new lines in a diff, nothing else |
+| Removed | `#C4341D` | `#FF7A66` | old lines in a diff, nothing else |
 
-The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under what lies above the window: the hover card, the completion menu with its hint, and the search panel. All of them stand on Selection with an edge of Line. The colors inside a terminal come from the theme that the user chose. A theme never changes the frame around it. Text has a contrast of at least 4.5 to 1.
+The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under what lies above the window: the hover card, the completion menu with its hint, the search panel and the git panel. All of them stand on Selection with an edge of Line. The colors inside a terminal come from the theme that the user chose. A theme never changes the frame around it. Text has a contrast of at least 4.5 to 1.
 
-**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port and the arrow and plus at a workspace are the system's own (SF Symbols).
+**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port, the arrow and plus at a workspace and everything about git are the system's own (SF Symbols). The checks of a host have the shapes of a session: spinner, check, triangle, pause.
+
+**Hosts:** the marks of GitHub, GitLab and Bitbucket ([HostMark.swift](Sources/TerminalPrototype/Brand/HostMark.swift)) come from [Simple Icons](https://simpleicons.org) and stand in one color, the one of the text beside them. They only say where a repository is, and belong to these companies.
 
 **Project icons** ([WorkspaceIcon.swift](Sources/TerminalPrototype/UI/WorkspaceIcon.swift)): a workspace shows the icon of its project, the only place for colors that are not ours. It is a square with round corners, 20 points in the list and 28 in the rail. A drawing without a background gets a white or black one, whichever shows it. Without an icon, a symbol of the system that fits the name stands on a neutral square ([ProjectSymbol.swift](Sources/TerminalPrototype/Model/ProjectSymbol.swift)), or the first letters if none fits. No symbol there looks like a status. In the rail, a folded workspace carries its state or its number of terminals on the lower right corner, with a gap of 2 points around it.
 
@@ -44,6 +49,8 @@ The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. 
 | 820 points or wider | list, or rail if you fold it | as you made them |
 | narrower | rail with project icons, symbols and numbers | halves below 220 points go on top of each other |
 | too small for all halves | rail | only the focused half |
+
+The bar at the bottom takes the place of the gap there: 28 points high, on the frame, without a line above it. The repository stands at its right end and what git says left of it. In a narrow window it loses words first, then the branch, and never the next step. The git panel opens above it, 400 points wide. The list keeps its place, and a file or commit opens left of it.
 
 **Opacity:** 100% unless the user lowers it, down to 60%. Then the desktop shows through the frame and the terminals, always blurred. The frame lets more of it through than the terminals. Text, selections and everything that lies above the window stay solid.
 

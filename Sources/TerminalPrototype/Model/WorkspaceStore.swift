@@ -101,7 +101,6 @@ final class WorkspaceStore {
 
     /// Opens a workspace with a new terminal in its folder.
     func addTab(to workspace: Workspace) {
-        workspace.isFolded = false
         active = workspace
         addTab(in: workspace.folder)
     }

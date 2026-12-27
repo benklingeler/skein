@@ -107,6 +107,14 @@ final class WorkspaceFoldTests {
         #expect(!first.isFolded)
     }
 
+    @Test func aNewTabOrSplitShowsInAFoldedWorkspace() {
+        for add in [{ self.store.addTab() }, { self.store.split(.stacked) }] {
+            store.active.isFolded = true
+            add()
+            #expect(!store.active.isFolded)
+        }
+    }
+
     @Test func aFoldedWorkspaceOpensWithItsTerminals() {
         store.workspaces[0].isFolded = true
         store.open(store.workspaces[1])

@@ -91,10 +91,12 @@ final class Workspace: Identifiable {
         tabs.append(Tab(tree: .pane(pane.id), focusedPaneID: pane.id))
         selectedIndex = tabs.count - 1
         panes.append(pane)
+        isFolded = false
     }
 
     func split(_ axis: SplitTree.Axis, adding pane: Pane) {
         guard var tab = selectedTab else { return addTab(with: pane) }
+        isFolded = false
         tab.tree = tab.tree.splitting(tab.focusedPaneID, along: axis, adding: pane.id)
         tab.focusedPaneID = pane.id
         tab.isZoomed = false

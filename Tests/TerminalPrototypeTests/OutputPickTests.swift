@@ -34,6 +34,8 @@ struct OutputPickTests {
         #expect(found[4].insertion == "src/app.ts")
         #expect(found[4].path(in: folder.path) == folder.path + "/src/app.ts")
         #expect(picks("").isEmpty)
+        // Some shells put one behind an address that is typed in front of a quote.
+        #expect(picks(#"curl https://example.com/a\"#).map(\.text) == ["https://example.com/a"])
     }
 
     @Test func aShellGetsOneWord() {

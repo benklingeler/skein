@@ -79,7 +79,8 @@ nonisolated struct OutputPick: Equatable {
             }
             // One that belongs to the word has its opening one in it.
             let isLeftOver = opening.map { opening in word.count { $0 == last } > word.count { $0 == opening } }
-            guard ".,;:!?".contains(last) || isLeftOver == true else { break }
+            // A backslash is left over from a shell that quoted what came next.
+            guard ".,;:!?\\".contains(last) || isLeftOver == true else { break }
             word = word.dropLast()
         }
         return word

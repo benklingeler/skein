@@ -1,5 +1,5 @@
 // Draws docs/banner-light.svg and docs/banner-dark.svg, the moving lines at the top of the README:
-// node scripts/banner.mjs
+// deno run -A scripts/banner.mjs
 // The geometry is the one of scripts/icon/Mark.swift, stretched to the width of the page.
 import { writeFileSync } from "node:fs";
 

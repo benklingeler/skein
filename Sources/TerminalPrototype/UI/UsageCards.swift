@@ -288,7 +288,7 @@ extension UInt64 {
         let megabytes = Double(self) / 1_048_576
         return megabytes < 1000
             ? "\(Swift.max(1, Int(megabytes.rounded()))) MB"
-            : "\((megabytes / 1024).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US")))) GB"
+            : "\((megabytes / 1024).formatted(.number.precision(.fractionLength(1)).locale(.interface))) GB"
     }
 }
 

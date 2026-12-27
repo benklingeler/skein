@@ -211,6 +211,17 @@ struct SavedOutputTests {
         #expect(SavedOutput.text(of: screen, line: "") == "~ % ls\nREADME.md")
     }
 
+    /// Whatever region the Mac is set to.
+    @Test func theTimeIsWrittenInTheLanguageOfTheApp() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-output-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let output = SavedOutput(in: folder), pane = UUID()
+        let parts = DateComponents(year: 2026, month: 12, day: 27, hour: 10, minute: 58)
+        output.save("hello", for: pane, date: try #require(Calendar(identifier: .gregorian).date(from: parts)))
+        let text = try String(contentsOf: output.file(for: pane), encoding: .utf8)
+        #expect(text.replacing("\u{202F}", with: " ").contains("Restored from Dec 27, 2026 at 10:58 AM"))
+    }
+
     @Test func onlyTheOwnerCanReadTheFilesAndOldOnesGo() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-output-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

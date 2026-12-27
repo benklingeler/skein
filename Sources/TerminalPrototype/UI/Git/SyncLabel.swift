@@ -59,7 +59,7 @@ struct SyncLabel: Equatable {
     private static func lastLook(_ date: Date?, host: String, now: Date) -> String {
         guard let date else { return "Click to look for new commits on \(host)" }
         let time = now.timeIntervalSince(date) < 60 ? "a moment ago" : date.formatted(
-            .relative(presentation: .numeric).locale(Locale(identifier: "en_US"))
+            .relative(presentation: .numeric).locale(.interface)
         )
         return "Looked for new commits on \(host) \(time). Click to look again."
     }

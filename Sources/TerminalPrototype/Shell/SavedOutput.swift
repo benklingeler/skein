@@ -17,7 +17,7 @@ final class SavedOutput {
 
     func save(_ text: String, for pane: UUID, date: Date = .now) {
         guard !text.isEmpty else { return remove(pane) }
-        let time = date.formatted(date: .abbreviated, time: .shortened)
+        let time = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .interface))
         let faint = "\u{1B}[2m", plain = "\u{1B}[0m"
         do {
             try FileManager.default.createDirectory(

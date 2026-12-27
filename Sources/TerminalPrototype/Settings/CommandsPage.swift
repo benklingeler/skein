@@ -46,7 +46,7 @@ struct CommandsPage: View {
                     Explained("Keep commands after quitting", "Skein keeps its own list, for suggestions and search. "
                         + "Only you can read the file. The history of your shell is not changed.")
                 }
-                LabeledContent("\(services.history.records.count.formatted()) commands") {
+                LabeledContent("\(services.history.records.count.formatted(.number.locale(.interface))) commands") {
                     Button("Clear…") { isClearing = true }.disabled(services.history.records.isEmpty)
                 }
             }

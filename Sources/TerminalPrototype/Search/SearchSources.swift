@@ -103,7 +103,7 @@ extension QuickSearch {
     private static func historyResult(_ record: CommandRecord, insert: @escaping (String) -> Void) -> SearchResult {
         // The history file of the shell has no folders, and often no times.
         let time = record.date == .distantPast ? nil : record.date.formatted(
-            .relative(presentation: .named).locale(Locale(identifier: "en_US"))
+            .relative(presentation: .named).locale(.interface)
         )
         let note = [
             record.hasFailed ? "Failed" : nil, record.directory?.folderName, time, record.time.map { "took \($0)" },

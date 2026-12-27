@@ -232,7 +232,7 @@ extension GitRepository {
 
     static func count(_ number: Int, _ word: String) -> String {
         guard number != 1 else { return "1 \(word)" }
-        return "\(number.formatted()) \(word.hasSuffix("y") ? word.dropLast() + "ie" : word)s"
+        return "\(number.formatted(.number.locale(.interface))) \(word.hasSuffix("y") ? word.dropLast() + "ie" : word)s"
     }
 }
 

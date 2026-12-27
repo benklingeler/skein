@@ -125,7 +125,7 @@ nonisolated final class ProjectNameTests {
         try write("# Heron", to: "messages/README.md")
         let store = makeStore()
         let workspace = store.workspaces[0]
-        #expect(workspace.name == "Workspace 1")
+        #expect(workspace.name == "Home")
         await store.changeFolder(of: workspace, to: path("terminal"))
         await settle(workspace)
         #expect(workspace.name == "Skein")
@@ -160,7 +160,7 @@ nonisolated final class ProjectNameTests {
         store.addWorkspace(folder: path("terminal"))
         store.addWorkspace(folder: path("terminal"), name: "Mine")
         store.saveForQuit()
-        #expect(makeStore().workspaces.map(\.hasOwnName) == [false, false, false, true])
+        #expect(makeStore().workspaces.map(\.hasOwnName) == [false, false, true])
     }
 
     @MainActor @Test func namesFromBeforeAreTakenForWhatTheyWere() throws {

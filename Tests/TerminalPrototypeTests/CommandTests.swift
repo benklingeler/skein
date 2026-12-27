@@ -99,16 +99,15 @@ struct CommandTests {
 
         store.open(OpenRequest(path: "\(directory)/my site", inNewWorkspace: true))
         #expect(store.workspaces.map(\.name).last == "My Site")
-        #expect(store.active === store.workspaces[2])
+        #expect(store.active === store.workspaces[1])
         #expect(store.active.panes.map(\.directory) == ["\(directory)/my site"])
 
         store.open(OpenRequest(path: "\(directory)/notes.md", line: 3))
         #expect(starts == [nil, nil, .edit(FileReference(path: "\(directory)/notes.md", line: 3))])
 
         store.close(store.active)
-        #expect(store.active === store.workspaces[1])
+        #expect(store.active === store.workspaces[0])
         #expect(store.active.panes.count == 1)
-        store.close(store.workspaces[0])
         store.close(store.workspaces[0])
         #expect(store.workspaces.count == 1)
     }

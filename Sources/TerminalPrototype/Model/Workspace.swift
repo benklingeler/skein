@@ -30,6 +30,8 @@ final class Workspace: Identifiable {
     @ObservationIgnored private(set) var nameSearch: Task<Void, Never>?
     /// A name for a new folder, offered in place of the user's own one until they take or drop it.
     var offeredName: String?
+    /// Whether the sidebar shows a field for the name.
+    var isRenaming = false
     /// The icon of the project in the folder, if it has one.
     private(set) var icon: ProjectIcon?
     @ObservationIgnored private(set) var iconSearch: Task<Void, Never>?

@@ -25,7 +25,7 @@ final class WorkspaceFoldTests {
     }
 
     private static func makeStore(_ file: URL) -> WorkspaceStore {
-        WorkspaceStore(file: file) { _, directory, _ in TerminalSession(directory: directory, environment: [:]) }
+        WorkspaceStore(file: file.withTwoWorkspaces) { _, directory, _ in TerminalSession(directory: directory, environment: [:]) }
     }
 
     private func showSidebar(width: CGFloat = 232, theme: String = "light") async throws -> NSWindow {
@@ -55,36 +55,43 @@ final class WorkspaceFoldTests {
         try await Task.sleep(for: .milliseconds(50))
     }
 
-    private func pause() async throws {
-        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval + 0.1))
-    }
-
     /// On the name of the first workspace.
     private let name = NSPoint(x: 80, y: 376)
+    /// On its icon, which is an arrow under a real pointer.
+    private let icon = NSPoint(x: 24, y: 376)
 
     @Test func aClickOnTheOpenWorkspaceFoldsAndUnfoldsIt() async throws {
         let window = try await showSidebar()
         try await click(name, in: window)
         #expect(store.workspaces[0].isFolded)
         #expect(store.active === store.workspaces[0])
-        try await pause()
+        // At once, as every click counts.
         try await click(name, in: window)
         #expect(!store.workspaces[0].isFolded)
         #expect(store.panes.count == 1)
     }
 
-    @Test(arguments: [false, true])
-    func aDoubleClickRenamesAndLeavesTheFoldAsItWas(isFolded: Bool) async throws {
-        store.workspaces[0].isFolded = isFolded
+    @Test func theArrowFoldsAWorkspaceWithoutOpeningIt() async throws {
+        store.open(store.workspaces[1])
         let window = try await showSidebar()
-        // Without a pause, in which other tests could make the time between the clicks too long.
-        for _ in 0 ..< 2 {
-            window.sendEvent(try event(.leftMouseDown, at: name, in: window))
-            window.sendEvent(try event(.leftMouseUp, at: name, in: window))
-        }
-        try await wait { window.firstResponder is NSTextView }
-        #expect(window.firstResponder is NSTextView)
-        #expect(store.workspaces[0].isFolded == isFolded)
+        try await click(icon, in: window)
+        #expect(store.workspaces[0].isFolded)
+        try await click(icon, in: window)
+        #expect(!store.workspaces[0].isFolded)
+        #expect(store.active === store.workspaces[1])
+        try await click(name, in: window)
+        #expect(store.active === store.workspaces[0])
+        #expect(!store.workspaces[0].isFolded)
+    }
+
+    @Test func theIconOfAnEmptyWorkspaceOpensIt() async throws {
+        store.workspaces[0].remove(store.workspaces[0].panes[0].id)
+        store.open(store.workspaces[1])
+        let window = try await showSidebar()
+        try await click(icon, in: window)
+        #expect(store.active === store.workspaces[0])
+        #expect(store.workspaces[0].panes.count == 1)
+        #expect(!store.workspaces[0].isFolded)
     }
 
     /// What the plus does. It shows only under a real pointer, which a window off screen never gets.

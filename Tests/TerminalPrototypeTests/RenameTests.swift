@@ -15,7 +15,7 @@ final class RenameTests {
 
     init() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
-        store = WorkspaceStore(file: folder.appending(path: "workspaces.json")) { _, directory, _ in
+        store = WorkspaceStore(file: folder.appending(path: "workspaces.json").withTwoWorkspaces) { _, directory, _ in
             TerminalSession(directory: directory, environment: [:])
         }
         controller = MainWindowController(store: store, defaults: try #require(UserDefaults(suiteName: suite)))
@@ -82,8 +82,10 @@ final class RenameTests {
         #expect(editor?.selectedRange() == NSRange(location: 0, length: 11))
     }
 
-    @Test func aDoubleClickRenamesAndReturnGivesTheKeyboardBack() async throws {
-        try await click(times: 2)
+    @Test(arguments: [false, true])
+    func theMenuRenamesAndReturnGivesTheKeyboardBack(isRail: Bool) async throws {
+        if isRail { controller.toggleSidebar(nil) }
+        controller.renameWorkspace(nil)
         try await wait { self.editor != nil }
         try #require(editor).insertText("Client work", replacementRange: NSRange(location: 0, length: 11))
         try press("\r", code: 36)
@@ -93,7 +95,7 @@ final class RenameTests {
     }
 
     @Test func escapeKeepsTheOldName() async throws {
-        try await click(times: 2)
+        controller.renameWorkspace(nil)
         try await wait { self.editor != nil }
         try #require(editor).insertText("Client work", replacementRange: NSRange(location: 0, length: 11))
         try press("\u{1B}", code: 53)
@@ -103,7 +105,7 @@ final class RenameTests {
     }
 
     @Test func aClickElsewhereKeepsTheNewName() async throws {
-        try await click(times: 2)
+        controller.renameWorkspace(nil)
         try await wait { self.editor != nil }
         try #require(editor).insertText("Client work", replacementRange: NSRange(location: 0, length: 11))
         window.makeFirstResponder(terminal)
@@ -142,7 +144,7 @@ final class RenameTests {
     @Test func anEmptyNameGoesBackToTheOneOfTheFolder() async throws {
         await store.changeFolder(of: store.workspaces[0], to: folder.appending(path: "ticket-shop").path)
         store.rename(store.workspaces[0], to: "Client work")
-        try await click(times: 2)
+        controller.renameWorkspace(nil)
         try await wait { self.editor != nil }
         #expect(placeholder == "Ticket Shop")
         try #require(editor).insertText("", replacementRange: NSRange(location: 0, length: 11))
@@ -199,10 +201,12 @@ final class RenameTests {
         #expect(store.active.focusedPaneID == tabs[1].focusedPaneID)
     }
 
-    @Test func aSingleClickDoesNotRename() async throws {
-        try await click(times: 1)
+    @Test(arguments: [1, 2])
+    func clicksOnAWorkspaceDoNotRename(times: Int) async throws {
+        try await click(times: times)
         try await Task.sleep(for: .milliseconds(600))
         #expect(editor == nil)
+        #expect(store.workspaces[0].isFolded == (times == 1))
         #expect(window.firstResponder === terminal)
     }
 

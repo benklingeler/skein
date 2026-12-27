@@ -81,7 +81,7 @@ struct OtherAppsTests {
         #expect(directories == [folder.path])
         items.openWorkspace(pasteboard, userData: "", error: &error)
         #expect(store.active.folder == folder.path)
-        #expect(store.workspaces.count == 3)
+        #expect(store.workspaces.count == 2)
         #expect(error == "")
         pasteboard.clearContents()
         items.openTab(pasteboard, userData: "", error: &error)

@@ -7,7 +7,7 @@ struct TabTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-tabs-\(UUID().uuidString)")
 
     private func makeStore(starts: ((StartCommand?) -> Void)? = nil) -> WorkspaceStore {
-        WorkspaceStore(file: folder.appending(path: "workspaces.json")) { _, directory, start in
+        WorkspaceStore(file: folder.appending(path: "workspaces.json").withTwoWorkspaces) { _, directory, start in
             starts?(start)
             return TerminalSession(directory: directory, environment: [:])
         }

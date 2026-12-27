@@ -532,9 +532,7 @@ final class WorkspaceStore {
 
         static var initial: Saved {
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            return Saved(workspaces: [
-                .init(name: "Workspace 1", folder: home), .init(name: "Workspace 2", folder: home),
-            ])
+            return Saved(workspaces: [.init(name: "Home", folder: home)])
         }
     }
 

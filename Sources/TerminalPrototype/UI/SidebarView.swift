@@ -24,33 +24,38 @@ struct SidebarView: View {
                     .padding(.top, 4)
                 }
             }
+            .background { WindowHandle() }
         }
         .foregroundStyle(Color.brandText)
     }
 
     private func list(isRail: Bool) -> some View {
-        ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
-                    ForEach(store.workspaces) { workspace in
-                        WorkspaceSection(
-                            store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
-                        )
+        GeometryReader { geometry in
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
+                        ForEach(store.workspaces) { workspace in
+                            WorkspaceSection(
+                                store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
+                            )
+                        }
                     }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .moves(with: store.workspaces.map(Shown.init))
+                    .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
+                    .coordinateSpace(.named(SidebarDrag.space))
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
+                    .frame(minHeight: geometry.size.height, alignment: .top)
+                    .background { WindowHandle() }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .moves(with: store.workspaces.map(Shown.init))
-                .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
-                .coordinateSpace(.named(SidebarDrag.space))
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
-            }
-            // With a mouse, the bar would stay and take its width from the names.
-            .scrollIndicators(isRail || NSScroller.preferredScrollerStyle == .legacy ? .never : .automatic)
-            .scrollBounceBehavior(.basedOnSize)
-            // A new workspace comes last, which can be out of view.
-            .onChange(of: store.workspaces.count) { before, now in
-                if now > before { scroller.scrollTo(store.active.id) }
+                // With a mouse, the bar would stay and take its width from the names.
+                .scrollIndicators(isRail || NSScroller.preferredScrollerStyle == .legacy ? .never : .automatic)
+                .scrollBounceBehavior(.basedOnSize)
+                // A new workspace comes last, which can be out of view.
+                .onChange(of: store.workspaces.count) { before, now in
+                    if now > before { scroller.scrollTo(store.active.id) }
+                }
             }
         }
     }
@@ -69,6 +74,18 @@ struct SidebarView: View {
             rows = panes.map(\.id)
             rowsWithStatus = panes.filter { $0.statusText() != nil }.map(\.id)
         }
+    }
+}
+
+/// Moves the window like its title bar. Lies behind the rows, so it only gets what they leave empty.
+private struct WindowHandle: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSView { HandleView() }
+    func updateNSView(_: NSView, context _: Context) {}
+
+    private final class HandleView: NSView {
+        /// A window in the background moves at once too.
+        override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
     }
 }
 

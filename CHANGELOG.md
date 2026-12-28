@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 (2026-12-28)
+
+### New
+
+- **sidebar:** Fold a workspace with every click. A double-click no longer renames it, a right-click does
+- **sidebar:** Start a workspace from the bottom, for a folder or blank
+- **sidebar:** Drag an empty place to move the window
+
+### Fixed
+
+- **git:** Align the commit form with the list
+- **git:** Show the email example as plain text
+- **output:** Leave a backslash out of a pick
+- **settings:** Fit the Appearance page
+- **app:** Write dates and numbers in English
+- **sidebar:** Show a new tab in a folded workspace
+
+### Faster
+
+- **git:** Open New Repository at once
+
 ## 0.2.1 (2026-12-26)
 
 ### Better

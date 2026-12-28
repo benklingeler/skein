@@ -34,6 +34,9 @@ function wing(x, y, shift = 0, center = 0.56) {
   return 0.17 * bell(x - crest, x < crest ? 0.17 : 0.12) * bell(y - center, 0.36);
 }
 
+/** Lifts a height without crossing the upper edge at 0: the lines press together below it and keep their order. */
+const liftBelowEdge = (y, lift) => (y > 0 ? y * Math.exp(-lift / y) : 0);
+
 /** An outline from the upper and the lower edge of a line at every column. */
 function band(columns, edges) {
   const upper = [];
@@ -196,8 +199,9 @@ function drawField(field) {
         const lift = isLeft ? 1 - smooth(left * 0.75, left, x) : 0;
         const at = (line) => {
           const share = (line + 0.5) / LINES;
-          const y = mix(share * height, rowAt(line), toRows);
-          return y - unit * lift * wing(x / unit, share, shift, now.y);
+          // Room above the first line, or it would stick to the edge when the wing is high.
+          const y = mix(height * mix(0.03, 1, share), rowAt(line), toRows);
+          return liftBelowEdge(y, unit * lift * wing(x / unit, share, shift, now.y));
         };
         const half = THICKNESS * (at(index + 0.5) - at(index - 0.5));
         return [at(index) - half, at(index) + half];

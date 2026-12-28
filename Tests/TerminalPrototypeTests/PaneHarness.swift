@@ -35,6 +35,7 @@ final class PaneHarness {
     private var isReady = false
     let store: WorkspaceStore
     private let integration: AgentIntegration
+    private let relay: Relay
     private let window: NSWindow
     private var outputCount = 0
 
@@ -58,7 +59,11 @@ final class PaneHarness {
             folder: folder, plugin: Self.plugin, sk: Self.command, shellScript: Self.shellScript,
             bashScript: Self.bashScript, fishScript: Self.fishScript, loginShell: shell,
             message: { pane, message in relay.store?.received(message, for: pane) },
-            shell: { pane, message in relay.store?.received(message, for: pane) ?? "" }, handler: receive
+            shell: { pane, message in
+                // Without what is in it, as a question comes with all variables of the shell.
+                relay.heard.append(String("\(message)".prefix { $0 != "(" }))
+                return relay.store?.received(message, for: pane) ?? ""
+            }, handler: receive
         )
         try await integration.start()
         integration.apply(services.settings)
@@ -74,6 +79,7 @@ final class PaneHarness {
             )
         }
         relay.store = store
+        self.relay = relay
         if previous == nil { store.active.folder = directory ?? folder.path }
         if start != nil { store.addTab(running: start) }
         store.open(store.active)
@@ -281,6 +287,7 @@ final class PaneHarness {
         phases: \(phases)
         title: \(pane.title)
         line: \(pane.shell.line), menu: \(pane.shell.menu.completions.map(\.label)), question: \(pane.shell.question.state)
+        told by the shell: \(relay.heard.suffix(12)), at the prompt: \(pane.shell.isAtPrompt)
         screen:
         \(pane.session.text.suffix(2000))
         """)
@@ -318,6 +325,8 @@ final class PaneHarness {
 
     private final class Relay {
         var store: WorkspaceStore?
+        /// The kinds of messages from the shells, the last one at the end.
+        var heard: [String] = []
     }
 }
 

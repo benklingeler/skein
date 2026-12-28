@@ -30,7 +30,8 @@ nonisolated enum HostFailure: Error, Equatable, Sendable {
         case let .forbidden(reason): reason.isEmpty ? nil : reason
         case .notThere, .other: nil
         case .taken: "Choose another one."
-        case let .tooMany(date): date.map { "Try again at \($0.formatted(date: .omitted, time: .shortened))." }
+        case let .tooMany(date):
+            date.map { "Try again at \($0.formatted(Date.FormatStyle(time: .shortened, locale: .interface)))." }
         case .noConnection: "Check your connection, then try again."
         }
     }

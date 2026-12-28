@@ -15,6 +15,7 @@ final class AppWindowsTests {
 
     private func makeWindows() throws -> AppWindows {
         NSApplication.shared.setActivationPolicy(.accessory)
+        _ = folder.appending(path: "workspaces.json").withTwoWorkspaces
         let windows = AppWindows(
             folder: folder, services: ShellServices(output: SavedOutput(in: folder)),
             defaults: try #require(UserDefaults(suiteName: suite))

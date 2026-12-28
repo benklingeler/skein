@@ -101,7 +101,6 @@ final class WorkspaceStore {
 
     /// Opens a workspace with a new terminal in its folder.
     func addTab(to workspace: Workspace) {
-        workspace.isFolded = false
         active = workspace
         addTab(in: workspace.folder)
     }
@@ -112,6 +111,11 @@ final class WorkspaceStore {
         workspaces.append(workspace)
         if name == nil { takeProposedName(workspace) }
         open(workspace)
+    }
+
+    /// Opens a new workspace without a project, in the home folder like the one of a first start.
+    func addBlankWorkspace() {
+        addWorkspace(folder: FileManager.default.homeDirectoryForCurrentUser.path)
     }
 
     /// Opens a new workspace like a layout and starts its commands.
@@ -532,9 +536,7 @@ final class WorkspaceStore {
 
         static var initial: Saved {
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            return Saved(workspaces: [
-                .init(name: "Workspace 1", folder: home), .init(name: "Workspace 2", folder: home),
-            ])
+            return Saved(workspaces: [.init(name: "Home", folder: home)])
         }
     }
 

@@ -4,31 +4,60 @@ import SwiftUI
 /// As a rail it keeps the symbols and numbers and leaves the names to the cards that open on hover.
 struct SidebarView: View {
     let store: WorkspaceStore
+    /// Asks for the folder of a new workspace. Without it there is no row for one.
+    var chooseNewWorkspace: (() -> Void)?
     @State private var hoverCard = HoverCard()
     @State var drag = SidebarDrag()
 
     var body: some View {
         GeometryReader { geometry in
             let isRail = geometry.size.width < 120
-            ScrollView {
-                VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
-                    ForEach(store.workspaces) { workspace in
-                        WorkspaceSection(
-                            store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
-                        )
-                    }
+            VStack(spacing: 0) {
+                list(isRail: isRail)
+                if let chooseNewWorkspace {
+                    NewWorkspaceRow(
+                        isRail: isRail, chooseFolder: chooseNewWorkspace, startBlank: store.addBlankWorkspace
+                    )
+                    .padding(.horizontal, 8)
+                    // On one line with the bar at the bottom of the window.
+                    .frame(height: GitBar.height)
+                    .padding(.top, 4)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .moves(with: store.workspaces.map(Shown.init))
-                .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
-                .coordinateSpace(.named(SidebarDrag.space))
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
             }
-            .scrollIndicators(isRail ? .never : .automatic)
-            .scrollBounceBehavior(.basedOnSize)
+            .background { WindowHandle() }
         }
         .foregroundStyle(Color.brandText)
+    }
+
+    private func list(isRail: Bool) -> some View {
+        GeometryReader { geometry in
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
+                        ForEach(store.workspaces) { workspace in
+                            WorkspaceSection(
+                                store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .moves(with: store.workspaces.map(Shown.init))
+                    .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
+                    .coordinateSpace(.named(SidebarDrag.space))
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
+                    .frame(minHeight: geometry.size.height, alignment: .top)
+                    .background { WindowHandle() }
+                }
+                // With a mouse, the bar would stay and take its width from the names.
+                .scrollIndicators(isRail || NSScroller.preferredScrollerStyle == .legacy ? .never : .automatic)
+                .scrollBounceBehavior(.basedOnSize)
+                // A new workspace comes last, which can be out of view.
+                .onChange(of: store.workspaces.count) { before, now in
+                    if now > before { scroller.scrollTo(store.active.id) }
+                }
+            }
+        }
     }
 
     /// Changes when rows come, go, fold away or get a second line.
@@ -48,20 +77,54 @@ struct SidebarView: View {
     }
 }
 
+/// Moves the window like its title bar. Lies behind the rows, so it only gets what they leave empty.
+private struct WindowHandle: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSView { HandleView() }
+    func updateNSView(_: NSView, context _: Context) {}
+
+    private final class HandleView: NSView {
+        /// A window in the background moves at once too.
+        override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    }
+}
+
+/// Stays at the bottom while the workspaces scroll.
+private struct NewWorkspaceRow: View {
+    let isRail: Bool
+    let chooseFolder: () -> Void
+    let startBlank: () -> Void
+
+    var body: some View {
+        HoverMenuRow(verticalPadding: 4) {
+            Button("Choose Folder…", action: chooseFolder)
+            Button("Start Blank", action: startBlank)
+        } content: {
+            Image(systemName: "plus")
+                .font(.system(size: 13))
+                .frame(width: 16, height: 16)
+                .frame(maxWidth: isRail ? .infinity : nil)
+            if !isRail { Text("New Workspace").font(.system(size: 12)).lineLimit(1) }
+        }
+        .foregroundStyle(Color.brandMuted)
+        .help(isRail ? "New Workspace" : "")
+        .accessibilityLabel("New Workspace")
+    }
+}
+
 private struct WorkspaceSection: View {
     let store: WorkspaceStore
     let workspace: Workspace
     let isRail: Bool
     let hoverCard: HoverCard
     let drag: SidebarDrag
-    @State private var isRenaming = false
     @State private var isHovered = false
-    @State private var lastClick: (time: Date, wasFolded: Bool)?
+    @State private var isFoldHovered = false
     @State private var lastRowClick: (time: Date, pane: UUID)?
 
     private var isOpen: Bool { store.active === workspace }
     private var isFolded: Bool { workspace.isFolded && !workspace.panes.isEmpty }
-    private var showsField: Bool { (isRenaming || workspace.offeredName != nil) && !isRail }
+    private var showsField: Bool { (workspace.isRenaming || workspace.offeredName != nil) && !isRail }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -72,7 +135,7 @@ private struct WorkspaceSection: View {
                 ) { name, isKeyboardFree in
                     // A click elsewhere is no yes to an offered name.
                     if let name, isKeyboardFree || name != workspace.offeredName { store.rename(workspace, to: name) }
-                    isRenaming = false
+                    workspace.isRenaming = false
                     workspace.offeredName = nil
                     if isKeyboardFree { store.active.focusedPane?.session.focus() }
                 }
@@ -108,6 +171,7 @@ private struct WorkspaceSection: View {
     private func row(for pane: Pane) -> some View {
         PaneRow(
             pane: pane,
+            title: pane.title(below: workspace.folder),
             isSelected: isOpen && workspace.focusedPaneID == pane.id,
             number: number(of: pane),
             hasNumbers: workspace.panes.first.flatMap(number) != nil,
@@ -159,7 +223,7 @@ private struct WorkspaceSection: View {
     }
 
     private var header: some View {
-        HoverRow(isSelected: isOpen && (isFolded || workspace.panes.isEmpty), action: click) {
+        HoverRow(isSelected: isOpen && (isFolded || workspace.panes.isEmpty), action: { store.openOrFold(workspace) }) {
             if isRail {
                 WorkspaceIcon(workspace: workspace, size: 28, letters: 2)
                     .modifier(Badge(isShown: isFolded) {
@@ -171,18 +235,8 @@ private struct WorkspaceSection: View {
                     })
                     .frame(maxWidth: .infinity)
             } else {
-                // The arrow says what a click does, so it shows only under the pointer.
-                let showsArrow = isHovered && !workspace.panes.isEmpty
-                ZStack {
-                    WorkspaceIcon(workspace: workspace, size: 20, letters: 1)
-                        .opacity(showsArrow ? 0 : 1)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .rotationEffect(.degrees(isFolded ? 0 : 90))
-                        .foregroundStyle(Color.brandMuted)
-                        .opacity(showsArrow ? 1 : 0)
-                }
-                .frame(width: 16, height: 16)
+                // The fold button lies above it.
+                Color.clear.frame(width: 16, height: 16)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(workspace.name)
                         .font(.system(size: 12, weight: .semibold))
@@ -207,6 +261,9 @@ private struct WorkspaceSection: View {
         }
         .lineLimit(1)
         .accessibilityLabel(description)
+        .overlay(alignment: .leading) {
+            if !isRail { foldButton.padding(.leading, 4) }
+        }
         .overlay(alignment: .trailing) {
             if isHovered, !isRail {
                 IconButton(label: "New Terminal", symbol: "plus", action: addTerminal).padding(.trailing, 4)
@@ -218,7 +275,7 @@ private struct WorkspaceSection: View {
         .contextMenu {
             Button("New Terminal", action: addTerminal)
             Divider()
-            if !isRail { Button("Rename") { isRenaming = true } }
+            if !isRail { Button("Rename") { workspace.isRenaming = true } }
             Button("Choose Folder…", action: chooseFolder)
             let others = store.otherWindows?() ?? []
             if !others.isEmpty {
@@ -237,9 +294,39 @@ private struct WorkspaceSection: View {
             }
             if store.workspaces.count > 1 {
                 Divider()
-                Button("Close Workspace", action: close)
+                Button("Close Workspace") { store.close(workspace, askingIn: NSApp.mainWindow) }
             }
         }
+    }
+
+    /// The icon, which turns into an arrow under the pointer. Folds a workspace without opening it.
+    private var foldButton: some View {
+        let hasTerminals = !workspace.panes.isEmpty
+        let showsArrow = isHovered && hasTerminals
+        let label = isFolded ? "Show Terminals" : "Fold Terminals"
+        return Button { workspace.isFolded.toggle() } label: {
+            ZStack {
+                WorkspaceIcon(workspace: workspace, size: 20, letters: 1)
+                    .opacity(showsArrow ? 0 : 1)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .rotationEffect(.degrees(isFolded ? 0 : 90))
+                    .foregroundStyle(isFoldHovered ? Color.brandText : .brandMuted)
+                    .opacity(showsArrow ? 1 : 0)
+            }
+            .frame(width: IconButton.side, height: IconButton.side)
+            .background(Color.brandText.opacity(showsArrow && isFoldHovered ? 0.08 : 0), in: .rect(cornerRadius: 6))
+            .contentShape(.rect)
+            .fades(with: isFoldHovered)
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .onHover { isFoldHovered = $0 }
+        .help(label)
+        .accessibilityLabel("\(label) of \(workspace.name)")
+        // Without terminals there is nothing to fold, and the click opens the workspace.
+        .allowsHitTesting(hasTerminals)
+        .accessibilityHidden(!hasTerminals)
     }
 
     private var isStuck: Bool { !workspace.stuckPanes.isEmpty }
@@ -258,35 +345,8 @@ private struct WorkspaceSection: View {
             .compactMap(\.self).joined(separator: "\n")
     }
 
-    /// The second click of a double-click renames and takes back what the first one folded.
-    private func click() {
-        if !isRail, let lastClick, -lastClick.time.timeIntervalSinceNow < NSEvent.doubleClickInterval {
-            self.lastClick = nil
-            workspace.isFolded = lastClick.wasFolded
-            isRenaming = true
-        } else {
-            lastClick = (.now, workspace.isFolded)
-            store.openOrFold(workspace)
-        }
-    }
-
     private func addTerminal() {
         store.addTab(to: workspace)
-    }
-
-    private func close() {
-        if !workspace.panes.isEmpty {
-            let alert = NSAlert()
-            let count = workspace.panes.count
-            alert.messageText = "Close \(workspace.name)?"
-            alert.informativeText = count == 1
-                ? "Its terminal and what runs in it will be closed."
-                : "Its \(count) terminals and what runs in them will be closed."
-            alert.addButton(withTitle: "Close")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-        }
-        store.close(workspace)
     }
 
     private func chooseFolder() {
@@ -365,6 +425,7 @@ private struct SplitFrame: ViewModifier {
 
 private struct PaneRow: View {
     let pane: Pane
+    let title: String
     let isSelected: Bool
     let number: Int?
     /// Whether any terminal of the workspace has a number.
@@ -384,7 +445,7 @@ private struct PaneRow: View {
             } else {
                 StatusGlyph(pane: pane)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(pane.displayTitle)
+                    Text(title)
                         .font(.system(size: 13))
                         .truncationMode(pane.isNamedAfterFolder ? .head : .tail)
                     status
@@ -419,7 +480,7 @@ private struct PaneRow: View {
 
     private var description: String {
         let status = pane.isPaused ? "Continues when you open it" : pane.statusText(at: pane.status?.since ?? .now)
-        return [pane.displayTitle, status].compactMap(\.self).joined(separator: "\n")
+        return [title, status].compactMap(\.self).joined(separator: "\n")
     }
 }
 

@@ -20,7 +20,7 @@ struct AccountProblem: Equatable {
         } else if let scopes = user?.scopes, !scopes.contains(HostAccount.neededScope(of: account.kind)) {
             text = "The token cannot create repositories. It needs the right “\(HostAccount.neededScope(of: account.kind))”."
         } else if let expires = user?.expires, expires.timeIntervalSince(now) < 14 * 24 * 60 * 60 {
-            text = "The token runs out on \(expires.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "en_US"))))"
+            text = "The token runs out on \(expires.formatted(.dateTime.day().month(.wide).locale(.interface)))"
         } else {
             return nil
         }

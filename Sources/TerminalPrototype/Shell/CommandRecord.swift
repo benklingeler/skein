@@ -20,7 +20,7 @@ nonisolated extension CommandRecord {
                 allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2,
                 fractionalPart: seconds < 10 ? .init(lengthLimits: 0 ... 1) : .hide
             )
-            .locale(Locale(identifier: "en_US"))
+            .locale(.interface)
         )
     }
 

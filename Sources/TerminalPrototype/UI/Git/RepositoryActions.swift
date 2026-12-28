@@ -49,7 +49,8 @@ extension MainWindowController {
         let folder = gitFocus.folder
         let repository = gitFocus.repository?.folder
         Task {
-            if !git.list.isKnown { await git.list.update() }
+            // The first search takes seconds, and beside an open repository nothing depends on it.
+            if repository == nil, !git.list.isKnown { await git.list.update() }
             let (start, folder) = RepositoryCreation.beginning(in: folder, repository: repository, service: git)
             show(RepositoryCreation(start, in: folder, service: git), over: window)
         }

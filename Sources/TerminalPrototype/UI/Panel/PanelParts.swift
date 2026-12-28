@@ -65,7 +65,7 @@ struct PanelTab: View {
         Button(action: select) {
             HStack(spacing: 5) {
                 Text(title).foregroundStyle(isSelected ? Color.brandText : .brandMuted)
-                if count > 0 { Text(count.formatted()).foregroundStyle(Color.brandMuted) }
+                if count > 0 { Text(count.formatted(.number.locale(.interface))).foregroundStyle(Color.brandMuted) }
             }
             .font(.system(size: 13, weight: .medium).monospacedDigit())
             .padding(.horizontal, 9)

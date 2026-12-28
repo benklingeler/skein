@@ -120,7 +120,7 @@ struct RepositoriesView: View {
 
     private var noRepositories: some View {
         let folders = model.list.folders
-        let names = folders.map(\.abbreviatingHome).formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
+        let names = folders.map(\.abbreviatingHome).formatted(.list(type: .and).locale(.interface))
         return PanelNote(
             title: folders.isEmpty ? "Where are your projects?" : "No repositories in \(names)",
             text: folders.isEmpty

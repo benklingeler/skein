@@ -195,7 +195,7 @@ extension MainMenuTests {
     private func makeController() -> (MainWindowController, NSMenu) {
         NSApplication.shared.setActivationPolicy(.accessory)
         let file = FileManager.default.temporaryDirectory.appending(path: "terminal-search-\(UUID().uuidString).json")
-        let store = WorkspaceStore(file: file) { _, directory, _ in TerminalSession(directory: directory, environment: [:]) }
+        let store = WorkspaceStore(file: file.withTwoWorkspaces) { _, directory, _ in TerminalSession(directory: directory, environment: [:]) }
         let controller = MainWindowController(store: store)
         return (controller, MainMenu.make(appName: "Skein", controller: controller))
     }

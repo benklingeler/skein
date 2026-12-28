@@ -30,9 +30,9 @@ struct SitePictureTests {
         let window = try #require(controller.window)
         window.setFrameAutosaveName("")
         window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
-        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
         window.setContentSize(NSSize(width: 1180, height: 690))
         window.orderBack(nil)
+        try Self.hideBesideRetina(window)
         defer { window.orderOut(nil) }
         try await Task.sleep(for: .seconds(3))
         Self.stage(store.panes)
@@ -360,9 +360,26 @@ struct SitePictureTests {
         window.close()
     }
 
+    /// A window has the resolution of the display it is on. One point of it stays on a Retina display, whichever display
+    /// is the main one, and the rest where nobody sees it.
+    private static func hideBesideRetina(_ window: NSWindow) throws {
+        let screens = NSScreen.screens
+        let retina = try #require(screens.first { $0.backingScaleFactor == 2 }, "The pictures need a Retina display.")
+        let (screen, size) = (retina.frame, window.frame.size)
+        let corners = [screen.minX - size.width + 1, screen.maxX - 1].flatMap { x in
+            [screen.minY - size.height + 1, screen.maxY - 1].map { NSRect(origin: NSPoint(x: x, y: $0), size: size) }
+        }
+        let place = try #require(corners.first { corner in
+            screens.allSatisfy { $0 == retina || !$0.frame.intersects(corner) }
+        })
+        window.setFrameOrigin(place.origin)
+    }
+
     /// The end of the name says the format. A width, in points, cuts the picture off on the right.
     private func save(_ window: NSWindow, _ name: String, width: CGFloat? = nil, quality: Double = 0.7) async throws {
+        try Self.hideBesideRetina(window)
         try await Task.sleep(for: .milliseconds(500))
+        try #require(window.backingScaleFactor == 2)
         let view = try #require(window.contentView?.superview)
         let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: picture)

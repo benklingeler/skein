@@ -19,6 +19,13 @@ extension Pane {
 
     var displayTitle: String { name ?? automaticTitle }
 
+    /// What the terminal is called below its workspace, whose folder does not have to be said again.
+    func title(below folder: String) -> String {
+        guard isNamedAfterFolder, settings.shows(.folderPaths), folder.abbreviatingHome != "~" else { return displayTitle }
+        if directory == folder { return folder.folderName }
+        return directory.hasPrefix(folder + "/") ? String(directory.dropFirst(folder.count + 1)) : displayTitle
+    }
+
     /// What the terminal is called without a name from the user.
     var automaticTitle: String {
         if titleIsFolder { return folderLabel }

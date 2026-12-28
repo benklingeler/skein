@@ -55,7 +55,8 @@ struct CommitDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(commit.subject).font(.system(size: 14, weight: .medium))
             if !commit.body.isEmpty { Text(commit.body).font(.system(size: 12)) }
-            Text("\(commit.author.name), \(commit.date.formatted(date: .abbreviated, time: .shortened))")
+            let date = commit.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .interface))
+            Text("\(commit.author.name), \(date)")
                 .font(.system(size: 12))
                 .foregroundStyle(Color.brandMuted)
                 .help(commit.author.email)

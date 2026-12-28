@@ -60,6 +60,9 @@ enum MainMenu {
         menu.addItem(item("New Tab", #selector(MainWindowController.newTab), "t", target: controller))
         menu.addItem(item("New Workspace", #selector(MainWindowController.newWorkspace), "n", target: controller))
         menu.addItem(item(
+            "New Workspace in Folder…", #selector(MainWindowController.newWorkspaceInFolder), target: controller
+        ))
+        menu.addItem(item(
             "New Window", #selector(MainWindowController.newWindow), "n", [.command, .shift], target: controller
         ))
         menu.addItem(item("Open File…", #selector(MainWindowController.openFile), "o", target: controller))
@@ -97,6 +100,7 @@ enum MainMenu {
             "Rename Terminal…", #selector(MainWindowController.renameTerminal), "r", [.command, .shift],
             target: controller
         ))
+        menu.addItem(item("Rename Workspace…", #selector(MainWindowController.renameWorkspace), target: controller))
         menu.addItem(item(
             "Move Tab Up", #selector(MainWindowController.moveTabUp), character(NSUpArrowFunctionKey),
             [.command, .shift], target: controller
@@ -118,6 +122,7 @@ enum MainMenu {
         menu.addItem(otherWindows)
         menu.addItem(.separator())
         menu.addItem(item("Close Terminal", #selector(MainWindowController.closePane), "w", target: controller))
+        menu.addItem(item("Close Workspace", #selector(MainWindowController.closeWorkspace), target: controller))
         // Without a target it also closes the settings.
         menu.addItem(item("Close Window", #selector(NSWindow.performClose), "w", [.command, .shift]))
         menu.addItem(item(

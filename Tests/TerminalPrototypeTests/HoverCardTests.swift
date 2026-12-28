@@ -81,7 +81,7 @@ struct HoverCardTests {
         NSApplication.shared.setActivationPolicy(.accessory)
         let file = FileManager.default.temporaryDirectory.appending(path: "terminal-card-\(UUID().uuidString)/w.json")
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        let store = WorkspaceStore(file: file) { _, directory, _ in
+        let store = WorkspaceStore(file: file.withTwoWorkspaces) { _, directory, _ in
             TerminalSession(directory: directory, environment: [:])
         }
         store.addTab()

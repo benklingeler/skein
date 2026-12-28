@@ -11,7 +11,7 @@ struct DiffLines: View {
             note("The text is the same.")
         } else {
             ForEach(diff.lines) { DiffLine(line: $0, numberWidth: numberWidth) }
-            if diff.hidden > 0 { note("\(diff.hidden.formatted()) more lines are left out.") }
+            if diff.hidden > 0 { note("\(diff.hidden.formatted(.number.locale(.interface))) more lines are left out.") }
         }
     }
 

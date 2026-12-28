@@ -13,7 +13,7 @@ struct WindowPictureTests: PictureSuite {
         NSApplication.shared.setActivationPolicy(.accessory)
         let state = FileManager.default.temporaryDirectory.appending(path: "terminal-window-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: state) }
-        let store = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
+        let store = WorkspaceStore(file: state.appending(path: "workspaces.json").withTwoWorkspaces) { _, directory, _ in
             TerminalSession(directory: directory, environment: [:])
         }
         let controller = MainWindowController(store: store)
@@ -174,7 +174,7 @@ struct WindowPictureTests: PictureSuite {
         NSApplication.shared.setActivationPolicy(.accessory)
         let state = FileManager.default.temporaryDirectory.appending(path: "terminal-window-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: state) }
-        let store = WorkspaceStore(file: state.appending(path: "workspaces.json")) { _, directory, _ in
+        let store = WorkspaceStore(file: state.appending(path: "workspaces.json").withTwoWorkspaces) { _, directory, _ in
             TerminalSession(directory: directory, environment: [:])
         }
         let appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)

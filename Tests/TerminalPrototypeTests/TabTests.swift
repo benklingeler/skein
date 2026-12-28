@@ -7,7 +7,7 @@ struct TabTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-tabs-\(UUID().uuidString)")
 
     private func makeStore(starts: ((StartCommand?) -> Void)? = nil) -> WorkspaceStore {
-        WorkspaceStore(file: folder.appending(path: "workspaces.json")) { _, directory, start in
+        WorkspaceStore(file: folder.appending(path: "workspaces.json").withTwoWorkspaces) { _, directory, start in
             starts?(start)
             return TerminalSession(directory: directory, environment: [:])
         }
@@ -209,6 +209,17 @@ struct SavedOutputTests {
     @Test func theNoteOfTheLastRestartDoesNotPileUp() {
         let screen = "~ % ls\nREADME.md\nRestored from 24 Dec 2026 at 10:00\n~ % "
         #expect(SavedOutput.text(of: screen, line: "") == "~ % ls\nREADME.md")
+    }
+
+    /// Whatever region the Mac is set to.
+    @Test func theTimeIsWrittenInTheLanguageOfTheApp() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-output-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let output = SavedOutput(in: folder), pane = UUID()
+        let parts = DateComponents(year: 2026, month: 12, day: 27, hour: 10, minute: 58)
+        output.save("hello", for: pane, date: try #require(Calendar(identifier: .gregorian).date(from: parts)))
+        let text = try String(contentsOf: output.file(for: pane), encoding: .utf8)
+        #expect(text.replacing("\u{202F}", with: " ").contains("Restored from Dec 27, 2026 at 10:58 AM"))
     }
 
     @Test func onlyTheOwnerCanReadTheFilesAndOldOnesGo() throws {

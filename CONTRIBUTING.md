@@ -41,7 +41,7 @@ The tests for git work with real repositories in temporary folders, see `GitSand
 python3 -m http.server 8741 --bind 127.0.0.1 --directory site
 ```
 
-The window pictures, also those in the README, come from the real app with made-up projects and sessions. Draw them again when the window changes:
+The window pictures, also those in the README, come from the real app with made-up projects and sessions. Draw them again when the window changes. This needs a Retina display, which does not have to be the main one:
 
 ```bash
 SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests

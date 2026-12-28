@@ -8,7 +8,7 @@ struct WorkspaceStoreTests {
     private var file: URL { folder.appending(path: "workspaces.json") }
 
     private func makeStore(starts: ((StartCommand?) -> Void)? = nil) -> WorkspaceStore {
-        WorkspaceStore(file: file) { _, directory, start in
+        WorkspaceStore(file: file.withTwoWorkspaces) { _, directory, start in
             starts?(start)
             return TerminalSession(directory: directory, environment: [:])
         }
@@ -89,7 +89,7 @@ struct WorkspaceStoreTests {
             return
         }
         #expect(try Data(contentsOf: copy) == old)
-        #expect(store.workspaces.count == 2)
+        #expect(store.workspaces.count == 1)
         store.rename(store.workspaces[0], to: "New")
         store.saveForQuit()
         #expect(makeStore().workspaces[0].name == "New")
@@ -114,9 +114,14 @@ struct WorkspaceStoreTests {
         #expect(try Data(contentsOf: file) == old)
     }
 
-    @Test func aFirstStartIsNoDamage() {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        #expect(makeStore().damage == nil)
+    @Test func aFirstStartHasOneWorkspaceAndIsNoDamage() {
+        let store = WorkspaceStore(file: file) { _, directory, _ in
+            TerminalSession(directory: directory, environment: [:])
+        }
+        #expect(store.damage == nil)
+        #expect(store.workspaces.map(\.name) == ["Home"])
+        #expect(!store.workspaces[0].hasOwnName)
+        #expect(store.workspaces[0].folder.abbreviatingHome == "~")
     }
 
     @Test func theNextWaitingTerminalComesAfterTheFocusedOne() throws {

@@ -170,4 +170,19 @@ struct DetailTests {
         #expect(shop.displayTitle == "shop")
         #expect(home.displayTitle == "Home")
     }
+
+    @Test func aRowLeavesOutTheFolderOfItsWorkspace() {
+        let settings = AppSettings()
+        let pane = makePane(settings)
+        #expect(pane.title(below: "/tmp/shop") == "shop")
+        #expect(pane.title(below: "/tmp") == "shop")
+        #expect(pane.title(below: "/tmp/sho") == "/tmp/shop")
+        #expect(pane.title(below: NSHomeDirectory()) == "/tmp/shop")
+        #expect(makePane(settings, directory: "/tmp/shop/src/api").title(below: "/tmp/shop") == "src/api")
+        #expect(makePane(settings, directory: NSHomeDirectory()).title(below: NSHomeDirectory()) == "~")
+        pane.titleChanged(to: "Fix the login page")
+        #expect(pane.title(below: "/tmp/shop") == "Fix the login page")
+        pane.rename(to: "Server")
+        #expect(pane.title(below: "/tmp/shop") == "Server")
+    }
 }

@@ -331,7 +331,9 @@ private extension FolderContent.Suspect.Reason {
         switch self {
         case .made: "Programs download or build it again at any time."
         case .secret: "It can hold passwords or keys."
-        case let .large(bytes): "It has \(bytes.formatted(.byteCount(style: .file))). GitHub and GitLab take no file above 100 MB."
+        case let .large(bytes):
+            "It has \(bytes.formatted(.byteCount(style: .file).locale(.interface))). "
+                + "GitHub and GitLab take no file above 100 MB."
         case .repository: "It is a repository of its own."
         }
     }

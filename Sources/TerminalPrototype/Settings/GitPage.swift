@@ -145,7 +145,7 @@ struct GitPage: View {
                 let usual = LocalRepository.usualFolders().map(\.abbreviatingHome)
                 Text(usual.isEmpty
                     ? "Skein finds your repositories in the folders that you add."
-                    : "Skein finds your repositories in \(usual.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))), "
+                    : "Skein finds your repositories in \(usual.formatted(.list(type: .and).locale(.interface))), "
                     + "until you add a folder.")
                     .foregroundStyle(.secondary)
             }

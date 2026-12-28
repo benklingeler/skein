@@ -35,8 +35,9 @@ final class MainWindowController: NSWindowController {
         titleText.autoresizingMask = [.width, .height]
         title.addSubview(titleText)
         (titleLeading, titleTrailing) = Self.placeTitle(title, over: content.view)
+        let sidebar = SidebarView(store: store) { controller?.newWorkspaceInFolder(nil) }
         splitController = SidebarSplitController(
-            sidebar: Self.belowToolbar(Self.hosting(SidebarView(store: store))), content: content, defaults: defaults
+            sidebar: Self.belowToolbar(Self.hosting(sidebar)), content: content, defaults: defaults
         )
         backdrop = BackdropController(content: splitController)
         let window = NSWindow(
@@ -181,6 +182,26 @@ final class MainWindowController: NSWindowController {
 
     @objc func newTab(_: Any?) { store.addTab() }
     @objc func newWorkspace(_: Any?) { store.addWorkspace() }
+
+    /// Starts beside the open folder, where other projects usually are.
+    @objc func newWorkspaceInFolder(_: Any?) {
+        guard let window else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.message = "The new workspace starts its terminals in this folder."
+        panel.prompt = "Choose"
+        let folder = store.active.folder
+        panel.directoryURL = URL(
+            filePath: folder.abbreviatingHome == "~" ? folder : (folder as NSString).deletingLastPathComponent,
+            directoryHint: .isDirectory
+        )
+        panel.beginSheetModal(for: window) { [store] response in
+            if response == .OK, let folder = panel.url { store.addWorkspace(folder: folder.path) }
+        }
+    }
+
     @objc func splitRight(_: Any?) { store.split(.sideBySide) }
     @objc func splitDown(_: Any?) { store.split(.stacked) }
     @objc func nextPane(_: Any?) { store.focusPane(offset: 1) }
@@ -239,8 +260,10 @@ final class MainWindowController: NSWindowController {
 
     @objc func closePane(_: Any?) {
         if let otherWindow { return otherWindow.performClose(nil) }
-        if let pane = store.active.focusedPane { store.close(pane, askingIn: window) }
+        if let pane = store.active.focusedPane { store.close(pane, askingIn: window) } else { store.close(store.active) }
     }
+
+    @objc func closeWorkspace(_: Any?) { store.close(store.active, askingIn: window) }
 
     @objc func reopenClosed(_: Any?) { store.reopen() }
 
@@ -248,6 +271,11 @@ final class MainWindowController: NSWindowController {
         if splitController.isRail { splitController.toggle() }
         store.active.isFolded = false
         store.active.focusedPane?.isRenaming = true
+    }
+
+    @objc func renameWorkspace(_: Any?) {
+        if splitController.isRail { splitController.toggle() }
+        store.active.isRenaming = true
     }
 
     @objc func moveTabUp(_: Any?) { store.moveTab(-1) }
@@ -354,7 +382,11 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(moveTabDown):
             return store.canMoveTab(1)
         case #selector(closePane):
-            return otherWindow != nil || store.active.focusedPane != nil
+            let closesTerminal = otherWindow != nil || store.active.focusedPane != nil
+            item.title = closesTerminal ? "Close Terminal" : "Close Empty Workspace"
+            return closesTerminal || store.workspaces.count > 1
+        case #selector(closeWorkspace):
+            return store.workspaces.count > 1
         case #selector(clearTerminal), #selector(find), #selector(renameTerminal),
              #selector(increaseFontSize), #selector(decreaseFontSize), #selector(resetFontSize):
             return store.active.focusedPane != nil

@@ -129,10 +129,10 @@ struct TerminalSessionTests {
     @Test func aRunningProgramIsFoundAndAnIdleShellIsNot() async throws {
         let harness = try await PaneHarness()
         defer { harness.close() }
-        #expect(RunningWork(in: [harness.pane]).isEmpty)
+        // The shell may start a program of its own for a moment.
+        try await harness.wait { RunningWork(in: [harness.pane]).isEmpty }
         harness.type("sleep 60")
         harness.press(.return)
-        // Not for just any program, because the shell may start one of its own for a moment.
         try await harness.wait { RunningWork(in: [harness.pane]).programs == ["sleep"] }
     }
 

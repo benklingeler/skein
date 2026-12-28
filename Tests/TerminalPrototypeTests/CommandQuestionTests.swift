@@ -276,7 +276,7 @@ struct ShellQuestionTests {
         try await harness.wait {
             harness.pane.shell.last?.record.command == #"echo it\'s "done""# && harness.pane.shell.isAtPrompt
         }
-        #expect(harness.pane.shell.lastOutput == "it's done")
+        try await harness.wait { harness.pane.shell.lastOutput == "it's done" }
     }
 
     @Test func aFailedCommandIsFixed() async throws {
@@ -292,7 +292,7 @@ struct ShellQuestionTests {
         harness.type("echo broken; (exit 3)")
         harness.press(.return)
         try await harness.wait { harness.pane.shell.canFix }
-        #expect(harness.pane.shell.lastOutput == "broken")
+        try await harness.wait { harness.pane.shell.lastOutput == "broken" }
         harness.pane.shell.fixLast()
         try await harness.wait { harness.pane.shell.question.state == .answered("Repairs it.") }
         #expect(harness.pane.shell.line == "echo fixed")

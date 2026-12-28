@@ -44,7 +44,7 @@ scripts/publish-release.sh
 A merge does not deploy `site`. On an up-to-date `main`:
 
 ```bash
-pnpm dlx wrangler@4 deploy
+deno x wrangler@4 deploy
 ```
 
 ## Go back
@@ -55,7 +55,7 @@ pnpm dlx wrangler@4 deploy
 
 ```bash
 git switch --detach <commit>
-pnpm dlx wrangler@4 deploy
+deno x wrangler@4 deploy
 git switch main
 ```
 

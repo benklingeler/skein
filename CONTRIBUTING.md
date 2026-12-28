@@ -55,7 +55,7 @@ SITE_PICTURES="$PWD/site/images" scripts/test.sh --filter SitePictureTests
 
 Everything that moves must stop with "Pause motion" and under reduced motion, in its last state.
 
-`scripts/icon.sh` draws the app icon and `node scripts/banner.mjs` the lines at the top of the README. Both use the geometry of [Mark.swift](scripts/icon/Mark.swift).
+`scripts/icon.sh` draws the app icon and `deno run -A scripts/banner.mjs` the lines at the top of the README. Both use the geometry of [Mark.swift](scripts/icon/Mark.swift).
 
 [RUNBOOK.md](RUNBOOK.md) says how the maintainer releases the app and deploys the website.
 

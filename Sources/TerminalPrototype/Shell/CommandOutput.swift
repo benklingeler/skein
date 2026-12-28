@@ -54,9 +54,13 @@ nonisolated enum CommandOutput {
         while !rest.isEmpty {
             let start = rest.utf8.lastIndex(of: UInt8(ascii: "\n"))
             if let found = parts(of: start.map { rest[rest.utf8.index(after: $0)...] } ?? rest) {
-                // The same prompt further down belongs to a command that the app does not know.
+                // The same prompt further down belongs to a command that the app does not know. Here too, what was typed
+                // before the prompt came stands in front of it: "ls -lafruit $ ls -la".
+                let typedAhead = found.command.map { found.prompt.commonPrefix(with: $0).count } ?? 0
+                let prompts = Set([found.prompt, String(found.prompt.dropFirst(typedAhead))]).subtracting([""])
                 let below = text[rest.endIndex...].split(separator: "\n").map(String.init) + next
-                return below.contains { isPrompt($0, like: found.prompt) } ? nil : found.command
+                let isOver = below.contains { line in prompts.contains { isPrompt(line, like: $0) } }
+                return isOver ? nil : found.command
             }
             rest = start.map { rest[..<$0] } ?? ""
         }

@@ -271,12 +271,11 @@ final class PaneHarness {
     }
 
     func wait(seconds: Double = 30, at place: Int = #line, for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < end {
+        let isMet = try await comesTrue(within: .seconds(seconds), every: .milliseconds(20)) {
             if phases.last != .some(pane.agent?.phase) { phases.append(pane.agent?.phase) }
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(20))
+            return condition()
         }
+        if isMet { return }
         throw Timeout(description: """
         still waiting in line \(place)
         phases: \(phases)

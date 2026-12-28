@@ -23,7 +23,6 @@ struct ClosedTerminalTests {
                 #expect(isRunning(shell))
             }
             try await wait { view == nil }
-            #expect(view == nil)
             #expect(!isRunning(shell))
         }
     }
@@ -73,7 +72,6 @@ struct ClosedTerminalTests {
                     session.search.change(to: "a")
                 }
                 try await wait { view == nil }
-                #expect(view == nil)
             }
         }
     }
@@ -96,7 +94,6 @@ struct ClosedTerminalTests {
         case .window: _ = harness.store.end()
         }
         try await wait { !isRunning(shell) }
-        #expect(!isRunning(shell))
     }
 
     @Test func theShellGoesOnWhenItsWorkspaceMoves() async throws {
@@ -164,10 +161,5 @@ struct ClosedTerminalTests {
 
     private func isRunning(_ process: pid_t) -> Bool {
         kill(process, 0) == 0 || errno == EPERM
-    }
-
-    private func wait(for condition: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(20)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
     }
 }

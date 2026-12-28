@@ -138,9 +138,8 @@ final class GitSandbox {
     func wait(
         every pause: Duration = .milliseconds(10), for condition: () -> Bool, at place: SourceLocation = #_sourceLocation
     ) async throws {
-        let end = ContinuousClock.now + .seconds(30)
-        while !condition(), ContinuousClock.now < end { try await Task.sleep(for: pause) }
-        try #require(condition(), sourceLocation: place)
+        let isMet = try await comesTrue(every: pause, condition)
+        try #require(isMet, sourceLocation: place)
     }
 
     /// Someone else pushes a change.

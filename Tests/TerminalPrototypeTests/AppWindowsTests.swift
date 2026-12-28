@@ -128,8 +128,7 @@ final class AppWindowsTests {
         autoreleasepool { closing?.window?.close() }
         #expect(windows.controllers.count == 1)
         #expect(windows.current === first)
-        let end = ContinuousClock.now + patience
-        while pane != nil || closing != nil, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+        _ = try await comesTrue { pane == nil && closing == nil }
         #expect(pane == nil, "The shell would go on without a window.")
         #expect(closing == nil)
         let files = try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "windows").path)

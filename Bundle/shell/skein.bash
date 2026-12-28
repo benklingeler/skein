@@ -207,6 +207,8 @@ if (( BASH_VERSINFO[0] >= 5 )); then
     _skein_line_starts() {
         _skein_line="" _skein_cursor=0 _skein_asked=""
         (( ++_skein_line_id ))
+        # One that the user has set.
+        _skein_interrupt_trap="$(builtin trap -p INT)"
         _skein_bind
         local keys="emacs" comments="off"
         if builtin shopt -qo vi; then keys="vi"; fi
@@ -291,18 +293,16 @@ if (( BASH_VERSINFO[0] >= 5 )); then
         _skein_ask typed
     }
 
-    # A copy of this shell computes them, so that a slow one never stops the typing. Behind two brackets bash does not
-    # report it as a job.
+    # A copy of this shell computes them, so that a slow one never stops the typing. Started in a substitution, bash
+    # does not report it as a job. With brackets instead, bash loses a Control-C that comes while it waits for them.
     _skein_ask() {
         _skein_asked="${_skein_line:0:_skein_cursor}"
-        {
+        : "$(
             (
-                (
-                    builtin unset READLINE_LINE READLINE_POINT
-                    builtin source "$_skein_folder/matches.bash" "$_skein_line_id" "$1" "$_skein_cursor" "$_skein_line"
-                ) &
-            )
-        } >/dev/null 2>&1 </dev/null
+                builtin unset READLINE_LINE READLINE_POINT
+                builtin source "$_skein_folder/matches.bash" "$_skein_line_id" "$1" "$_skein_cursor" "$_skein_line"
+            ) >/dev/null 2>&1 </dev/null &
+        )"
     }
 
     # Lets the app ask a command line agent, about a line like "# find large files" or about the last command. The app
@@ -324,6 +324,21 @@ if (( BASH_VERSINFO[0] >= 5 )); then
             _skein_ask tab
         else
             _skein_then complete
+        fi
+    }
+
+    # Runs a function of the app from a key, and passes Control-C on only after it. A copy of this shell that gets it
+    # right as it starts tries forever to give back a terminal that is not its own, and this shell waits for it.
+    _skein_run() {
+        _skein_is_interrupted=0
+        builtin trap '_skein_is_interrupted=1' INT
+        "$1"
+        builtin trap - INT
+        builtin eval "$_skein_interrupt_trap"
+        if (( _skein_is_interrupted )); then
+            builtin kill -INT "$$"
+            # bash gives up the line before the next command, so there has to be one.
+            builtin :
         fi
     }
 
@@ -349,8 +364,8 @@ if (( BASH_VERSINFO[0] >= 5 )); then
             _skein_is_bound=1
             _skein_then ""
             for map in emacs vi-insert vi-command; do
-                builtin bind -m "$map" -x '"\e[83;77~": _skein_sync'
-                builtin bind -m "$map" -x '"\e[83;79~": _skein_tab'
+                builtin bind -m "$map" -x '"\e[83;77~": _skein_run _skein_sync'
+                builtin bind -m "$map" -x '"\e[83;79~": _skein_run _skein_tab'
                 builtin bind -m "$map" '"\e[24;16~": "\e[83;77~\e[83;78~"'
             done
             for map in emacs vi-insert; do

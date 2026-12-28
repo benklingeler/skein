@@ -76,7 +76,7 @@ struct BashTests {
 
         try await harness.wait { pane.shell.last != nil }
         #expect(pane.shell.last?.record.command.hasSuffix("test\".command'") == true)
-        #expect(pane.session.text.contains("started with 0"))
+        try await harness.wait { pane.session.text.contains("started with 0") }
     }
 
     @Test func theOutputComesBackAfterARestart() async throws {
@@ -87,6 +87,7 @@ struct BashTests {
         harness.type("echo from before")
         harness.press(.return)
         try await harness.wait { harness.pane.shell.last != nil && harness.pane.shell.isAtPrompt }
+        try await harness.wait { harness.pane.session.text.contains("\nfrom before") }
         SavedOutput(in: harness.folder).save(try #require(harness.pane.savableOutput), for: harness.pane.id)
         harness.quit()
 

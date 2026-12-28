@@ -41,7 +41,8 @@ struct ShellKeysTests {
         let harness = try await PaneHarness(services: services)
         defer { harness.close() }
         let keys = try await harness.output(of: #"echo "$SSH_AUTH_SOCK";"#)
-        #expect(services.git.tools.environment["SSH_AUTH_SOCK", default: ""] == keys)
+        // The message of the shell and the text in the terminal come on two ways, and the text can be first.
+        try await harness.wait { services.git.tools.environment["SSH_AUTH_SOCK", default: ""] == keys }
         #expect(services.git.program != nil)
     }
 

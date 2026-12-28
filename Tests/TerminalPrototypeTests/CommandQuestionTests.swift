@@ -105,6 +105,10 @@ struct CommandOutputTests {
         ("~/app main\n❯ make all\nbuilding\n", "❯", nil),
         ("app $ make all\nbuilding\n secapp $  secret\nhidden\n", "more", nil),
         ("app $ make all\nbuilding app $ 5\n", "more", "make all"),
+        ("make allapp $ make all\nbuilding\n", "more", "make all"),
+        ("make allapp $ make all\nbuilding\napp $  secret\nhidden\n", "more", nil),
+        ("makapp $ make all\nbuilding\napp $  secret\nhidden\n", "more", nil),
+        ("main $ make all\nbuilding\nmain $  secret\nhidden\n", "more", nil),
         ("~ ❯ make all\n+ ls\n- ls\n", "more", "make all"),
         ("Restored\nold output\n", "more", nil),
         ("", "more", nil),
@@ -272,7 +276,7 @@ struct ShellQuestionTests {
         try await harness.wait {
             harness.pane.shell.last?.record.command == #"echo it\'s "done""# && harness.pane.shell.isAtPrompt
         }
-        #expect(harness.pane.shell.lastOutput == "it's done")
+        try await harness.wait { harness.pane.shell.lastOutput == "it's done" }
     }
 
     @Test func aFailedCommandIsFixed() async throws {
@@ -288,7 +292,7 @@ struct ShellQuestionTests {
         harness.type("echo broken; (exit 3)")
         harness.press(.return)
         try await harness.wait { harness.pane.shell.canFix }
-        #expect(harness.pane.shell.lastOutput == "broken")
+        try await harness.wait { harness.pane.shell.lastOutput == "broken" }
         harness.pane.shell.fixLast()
         try await harness.wait { harness.pane.shell.question.state == .answered("Repairs it.") }
         #expect(harness.pane.shell.line == "echo fixed")

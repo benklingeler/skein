@@ -13,24 +13,28 @@ struct SidebarView: View {
         GeometryReader { geometry in
             let isRail = geometry.size.width < 120
             ScrollView {
-                VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
-                    ForEach(store.workspaces) { workspace in
-                        WorkspaceSection(
-                            store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
-                        )
+                VStack {
+                    VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
+                        ForEach(store.workspaces) { workspace in
+                            WorkspaceSection(
+                                store: store, workspace: workspace, isRail: isRail, hoverCard: hoverCard, drag: drag
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .moves(with: store.workspaces.map(Shown.init))
+                    .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
+                    .coordinateSpace(.named(SidebarDrag.space))
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
+                    if let chooseNewWorkspace {
+                        NewWorkspaceRow(isRail: isRail, action: chooseNewWorkspace)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, isRail ? 8 : 12)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .moves(with: store.workspaces.map(Shown.init))
-                .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
-                .coordinateSpace(.named(SidebarDrag.space))
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
-                if let chooseNewWorkspace {
-                    NewWorkspaceRow(isRail: isRail, action: chooseNewWorkspace)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, isRail ? 8 : 12)
-                }
+                .frame(minHeight: geometry.size.height, alignment: .top)
+                .background { WindowHandle() }
             }
             // With a mouse, the bar would stay and take its width from the names.
             .scrollIndicators(isRail || NSScroller.preferredScrollerStyle == .legacy ? .never : .automatic)
@@ -53,6 +57,18 @@ struct SidebarView: View {
             rows = panes.map(\.id)
             rowsWithStatus = panes.filter { $0.statusText() != nil }.map(\.id)
         }
+    }
+}
+
+/// Moves the window like its title bar. Lies behind the rows, so it only gets what they leave empty.
+private struct WindowHandle: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSView { HandleView() }
+    func updateNSView(_: NSView, context _: Context) {}
+
+    private final class HandleView: NSView {
+        /// A window in the background moves at once too.
+        override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
     }
 }
 

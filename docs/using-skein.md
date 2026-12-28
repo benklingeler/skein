@@ -14,7 +14,7 @@ A name that you gave a workspace stays when you choose another folder. In the li
 
 A workspace shows the icon of the project in its folder: a favicon, app icon or logo, such as `public/favicon.svg` or `AppIcon.icns`. To choose another one, put it at `.idea/icon.svg` or `.idea/icon.png`, where JetBrains editors look too. Skein looks when it starts and when the folder of the workspace changes. Without an icon you see a symbol that fits the name, such as a cart for "Ticket Shop", or else the first letters.
 
-A terminal is called after its program or folder. In the sidebar, a folder inside the one of the workspace stands without the path to it. Double-click it in the sidebar to give it a name of your own, which stays until you empty the field. Drag tabs and workspaces to put them in another order, also from one workspace into another. Shift+Cmd+T opens what you closed last, up to 20 terminals and workspaces back, with its folder, name and output. An agent session continues, other programs are not started again.
+A terminal is called after its program or folder. In the sidebar, a folder inside the one of the workspace stands without the path to it. Double-click it in the sidebar to give it a name of your own, which stays until you empty the field. Drag tabs and workspaces to put them in another order, also from one workspace into another. Drag an empty place in the sidebar to move the window. Shift+Cmd+T opens what you closed last, up to 20 terminals and workspaces back, with its folder, name and output. An agent session continues, other programs are not started again.
 
 Right-click a terminal in the sidebar to rename it, show its folder in the Finder, copy the path of the folder or close the terminal.
 

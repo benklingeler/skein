@@ -113,6 +113,11 @@ final class WorkspaceStore {
         open(workspace)
     }
 
+    /// Opens a new workspace without a project, in the home folder like the one of a first start.
+    func addBlankWorkspace() {
+        addWorkspace(folder: FileManager.default.homeDirectoryForCurrentUser.path)
+    }
+
     /// Opens a new workspace like a layout and starts its commands.
     func open(_ layout: SavedLayout) {
         let layout = layout.withNewTerminals()

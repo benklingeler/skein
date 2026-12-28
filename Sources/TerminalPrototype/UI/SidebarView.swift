@@ -12,6 +12,24 @@ struct SidebarView: View {
     var body: some View {
         GeometryReader { geometry in
             let isRail = geometry.size.width < 120
+            VStack(spacing: 0) {
+                list(isRail: isRail)
+                if let chooseNewWorkspace {
+                    NewWorkspaceRow(
+                        isRail: isRail, chooseFolder: chooseNewWorkspace, startBlank: store.addBlankWorkspace
+                    )
+                    .padding(.horizontal, 8)
+                    // On one line with the bar at the bottom of the window.
+                    .frame(height: GitBar.height)
+                    .padding(.top, 4)
+                }
+            }
+        }
+        .foregroundStyle(Color.brandText)
+    }
+
+    private func list(isRail: Bool) -> some View {
+        ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: isRail ? 12 : 20) {
                     ForEach(store.workspaces) { workspace in
@@ -26,17 +44,15 @@ struct SidebarView: View {
                 .overlay(alignment: .top) { SidebarDropLine(drag: drag) }
                 .coordinateSpace(.named(SidebarDrag.space))
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { drag.width = $0 }
-                if let chooseNewWorkspace {
-                    NewWorkspaceRow(isRail: isRail, action: chooseNewWorkspace)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, isRail ? 8 : 12)
-                }
             }
             // With a mouse, the bar would stay and take its width from the names.
             .scrollIndicators(isRail || NSScroller.preferredScrollerStyle == .legacy ? .never : .automatic)
             .scrollBounceBehavior(.basedOnSize)
+            // A new workspace comes last, which can be out of view.
+            .onChange(of: store.workspaces.count) { before, now in
+                if now > before { scroller.scrollTo(store.active.id) }
+            }
         }
-        .foregroundStyle(Color.brandText)
     }
 
     /// Changes when rows come, go, fold away or get a second line.
@@ -56,22 +72,26 @@ struct SidebarView: View {
     }
 }
 
-/// Stands below the last workspace.
+/// Stays at the bottom while the workspaces scroll.
 private struct NewWorkspaceRow: View {
     let isRail: Bool
-    let action: () -> Void
+    let chooseFolder: () -> Void
+    let startBlank: () -> Void
 
     var body: some View {
-        HoverRow(action: action) {
+        HoverMenuRow(verticalPadding: 4) {
+            Button("Choose Folder…", action: chooseFolder)
+            Button("Start Blank", action: startBlank)
+        } content: {
             Image(systemName: "plus")
                 .font(.system(size: 13))
                 .frame(width: 16, height: 16)
                 .frame(maxWidth: isRail ? .infinity : nil)
-            if !isRail { Text("New Workspace…").font(.system(size: 12)).lineLimit(1) }
+            if !isRail { Text("New Workspace").font(.system(size: 12)).lineLimit(1) }
         }
         .foregroundStyle(Color.brandMuted)
-        .help(isRail ? "New Workspace…" : "")
-        .accessibilityLabel("New Workspace…")
+        .help(isRail ? "New Workspace" : "")
+        .accessibilityLabel("New Workspace")
     }
 }
 

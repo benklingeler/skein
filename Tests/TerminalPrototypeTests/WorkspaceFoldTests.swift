@@ -36,7 +36,7 @@ final class WorkspaceFoldTests {
         windows.append(window)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: theme == "dark" ? .darkAqua : .aqua)
-        window.contentView = NSHostingView(rootView: SidebarView(store: store).background(Color.brandFrame))
+        window.contentView = NSHostingView(rootView: SidebarView(store: store) {}.background(Color.brandFrame))
         window.orderBack(nil)
         try await Task.sleep(for: .milliseconds(300))
         return window

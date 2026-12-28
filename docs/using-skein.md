@@ -2,7 +2,7 @@
 
 ## Workspaces and terminals
 
-Skein starts with one workspace for your home folder. New Workspace at the end of the sidebar asks for a folder and makes one for it. Cmd+N does so at once for the folder you are in.
+Skein starts with one workspace for your home folder. New Workspace at the bottom of the sidebar makes another one: Choose Folder asks for its folder, Start Blank takes your home folder. Cmd+N makes one at once for the folder you are in.
 
 Click a workspace to open it. Click the open one to fold its terminals away, and again to show them. The arrow that takes the place of the icon under the pointer folds any workspace without opening it. A folded workspace shows how many terminals it has and whether an agent needs you or has finished in one of them. Rest the pointer on a workspace and click the plus to start a terminal in its folder.
 

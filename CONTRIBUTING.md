@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports, ideas and pull requests are welcome. For a larger change, open an [issue](https://github.com/benklingeler/skein/issues) first, so that nobody works for nothing.
+Bug reports, ideas and pull requests are welcome. For a larger change, open an [issue](https://github.com/benklingeler/skein/issues) first, so that nobody works for nothing. Pull requests go to `main`.
 
 ## Start
 
@@ -23,7 +23,7 @@ The setup downloads the engine and turns on two Git hooks. One checks the commit
 scripts/check.sh
 ```
 
-This runs the linters, checks the paths in the documents, and runs all tests. `scripts/test.sh` runs the tests alone, and `scripts/test.sh --filter SplitTreeTests` one suite. Six suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `GitPictureTests` of everything about git, `MotionPictureTests` of the way between two states, and `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
+This runs the linters, checks the paths in the documents, and runs all tests. `scripts/test.sh` runs the tests alone, and `scripts/test.sh --filter SplitTreeTests` one suite. Six suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state and page of the settings, `GitPictureTests` of everything about git, `MotionPictureTests` of the way between two states, and `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
 
 ## Commits
 

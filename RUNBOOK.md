@@ -32,7 +32,7 @@ The app has no signature of an Apple developer account. Homebrew does not mark w
 
 ### Without the workflow
 
-On a Mac, with the merged release on `main`:
+On a Mac, with the merged release on `main` and `gh` signed in. A release made this way has no attestation:
 
 ```bash
 scripts/release.sh
@@ -41,11 +41,13 @@ scripts/publish-release.sh
 
 ## Deploy the website
 
-A merge does not deploy `site`. On an up-to-date `main`:
+A merge does not deploy `site`. With [Deno](https://deno.com), on an up-to-date `main`:
 
 ```bash
 deno x wrangler@4 deploy
 ```
+
+Then open <https://skein.synode.dev> and look for the change.
 
 ## Go back
 

@@ -7,7 +7,7 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 | Command | Does |
 | --- | --- |
 | `scripts/setup.sh` | Turns on the Git hooks and downloads the engine |
-| `scripts/dev.sh` | Builds SkeinTest, an app with data of its own, and opens it beside Skein |
+| `scripts/dev.sh` | Builds SkeinTest, an app with data of its own, and opens it beside Skein. Quit a SkeinTest that still runs first |
 | `scripts/test.sh` | Runs the tests. One suite alone: `scripts/test.sh --filter SplitTreeTests` |
 | `scripts/check.sh` | Linters, paths in the documents and all tests. Has to pass before a commit |
 | `scripts/bundle.sh` | Builds `build/Skein.app` |
@@ -16,6 +16,7 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 ## Structure
 
 - `Sources/Skein`: the app. `Engine` is the only folder that may import the Ghostty package.
+- A new setting goes into `AppSettings.swift` and onto a page in `Sources/Skein/Settings`. `SettingsWindow.swift` holds the height of each page.
 - `Sources/sk`: the command. `Sources/SkeinLink`: what the app and the command say to each other, without any UI.
 - `Tests/SkeinTests`: the same folders as the app. `Support` holds what stands in for repositories, hosts and terminals, `Pictures` the suites that draw.
 - `Bundle/agents`: hooks and the skill for each agent. `Bundle/shell`: what the terminals add to zsh, bash and fish. Both are copied into the app as they are.
@@ -43,4 +44,4 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 
 ## Done means
 
-`scripts/check.sh` passes. A visible change was drawn with `WindowPictureTests` or `GitPictureTests` and looked at in light and dark. A changed command, key or path is changed in the documents too.
+`scripts/check.sh` passes. A visible change was drawn with `WindowPictureTests` or `GitPictureTests` and looked at in light and dark. A changed command, key, setting or path is changed in the documents too.

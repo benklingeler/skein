@@ -500,11 +500,9 @@ final class WorkspaceStore {
     struct Saved: Codable {
         struct Entry: Codable {
             var name: String
-            /// Missing in files from before names followed the folder.
-            var hasOwnName: Bool?
+            var hasOwnName = false
             var folder: String
-            /// Missing in files from before workspaces could fold.
-            var isFolded: Bool?
+            var isFolded = false
             var tabs: [Workspace.Tab] = []
             var selectedIndex = 0
             var panes: [Pane.Saved] = []
@@ -522,12 +520,6 @@ final class WorkspaceStore {
                 tabs = workspace.tabs
                 selectedIndex = workspace.selectedIndex
                 panes = workspace.panes.map(\.saved)
-            }
-
-            /// Before, a workspace was called "Workspace 1", "Home" or exactly like its folder until the user renamed it.
-            var isNamedByUser: Bool {
-                hasOwnName ?? (name.wholeMatch(of: /Workspace \d+|Home/) == nil
-                    && name.lowercased() != (folder as NSString).lastPathComponent.lowercased())
             }
         }
 
@@ -611,7 +603,7 @@ final class WorkspaceStore {
         let panes = entry.panes.map(restore)
         let known = Set(panes.map(\.id))
         return Workspace(
-            name: entry.name, hasOwnName: entry.isNamedByUser, folder: entry.folder, isFolded: entry.isFolded ?? false,
+            name: entry.name, hasOwnName: entry.hasOwnName, folder: entry.folder, isFolded: entry.isFolded,
             tabs: entry.tabs.filter { known.isSuperset(of: $0.tree.paneIDs) },
             selectedIndex: entry.selectedIndex, panes: panes
         )

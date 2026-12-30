@@ -162,20 +162,4 @@ nonisolated final class ProjectNameTests {
         store.saveForQuit()
         #expect(makeStore().workspaces.map(\.hasOwnName) == [false, false, true])
     }
-
-    @MainActor @Test func namesFromBeforeAreTakenForWhatTheyWere() throws {
-        try write(
-            ##"""
-            {"activeIndex": 0, "workspaces": [
-                {"name": "Workspace 2", "folder": "/a", "tabs": [], "selectedIndex": 0, "panes": []},
-                {"name": "terminal", "folder": "/a/terminal", "tabs": [], "selectedIndex": 0, "panes": []},
-                {"name": "Client", "folder": "/a/terminal", "tabs": [], "selectedIndex": 0, "panes": []}
-            ]}
-            """##, to: "workspaces.json"
-        )
-        let store = makeStore()
-        #expect(store.damage == nil)
-        #expect(store.workspaces.map(\.hasOwnName) == [false, false, true])
-        #expect(store.workspaces.map(\.name) == ["Workspace 2", "terminal", "Client"])
-    }
 }

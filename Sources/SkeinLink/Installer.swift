@@ -63,7 +63,7 @@ public struct Installer {
     }
 
     /// Codex and Copilot have copies of the hooks. This brings those that are installed up to date with the app;
-    /// the other agents read everything from the app. Links to the folder of an earlier version lead to the new one.
+    /// the other agents read everything from the app.
     public func refresh() throws {
         if isOurs(commandFile, "/Contents/MacOS/sk") { try linkCommand() }
         if isOurs(skillFile, "/skills/skein") { try linkSkill() }
@@ -235,9 +235,8 @@ public struct Installer {
     private func isOurs(_ file: URL, _ ending: String) -> Bool {
         guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: file.withoutTrailingSlash)
         else { return false }
-        let folders = [folder, EarlierData.folder(beside: folder)]
         return target.hasSuffix(ending) && (target.contains("/Skein.app/")
-            || folders.contains { target.hasPrefix(AppLink.file(in: $0).withoutTrailingSlash + "/") })
+            || target.hasPrefix(AppLink.file(in: folder).withoutTrailingSlash + "/"))
     }
 
     private func exists(_ file: URL) throws -> Bool {

@@ -132,19 +132,10 @@ final class WorkspaceFoldTests {
         #expect(!store.workspaces[1].isFolded)
     }
 
-    @Test func aRestartKeepsTheFoldAndReadsFilesFromBefore() throws {
+    @Test func aRestartKeepsTheFold() {
         store.openOrFold(store.active)
         store.saveForQuit()
         #expect(Self.makeStore(file).workspaces.map(\.isFolded) == [true, false])
-
-        let saved = try String(contentsOf: file, encoding: .utf8)
-        let before = saved.replacing("\"isFolded\":true,", with: "").replacing("\"isFolded\":false,", with: "")
-        #expect(!before.contains("isFolded"))
-        try before.write(to: file, atomically: true, encoding: .utf8)
-        let restarted = Self.makeStore(file)
-        #expect(restarted.damage == nil)
-        #expect(restarted.workspaces.map(\.isFolded) == [false, false])
-        #expect(restarted.panes.count == 1)
     }
 
     @Test func aFoldedWorkspaceSaysFirstWhatNeedsTheUser() {

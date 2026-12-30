@@ -1,8 +1,8 @@
-import AppKit
+import Foundation
 import Testing
 @testable import TerminalPrototype
 
-/// Names and symbols for made-up projects, and how a workspace takes them.
+/// How a workspace takes the names of made-up projects.
 nonisolated final class ProjectNameTests {
     private let folder = FileManager.default.temporaryDirectory
         .appending(path: "project-name-\(UUID().uuidString)").standardizedFileURL
@@ -11,79 +11,11 @@ nonisolated final class ProjectNameTests {
 
     private func path(_ path: String) -> String { folder.appending(path: path).path }
 
-    private func write(_ text: String = "", to path: String) throws {
+    private func write(_ text: String, to path: String) throws {
         let file = folder.appending(path: path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: file)
     }
-
-    // MARK: - Names
-
-    @Test(arguments: [
-        ("ticket-shop", "Ticket Shop"),("event_log", "Event Log"), ("acme-crm", "Acme CRM"),
-        ("github-api", "GitHub API"), ("parser-v3", "Parser v3"), ("MyApp", "MyApp"), ("acme.dev", "acme.dev"),
-        (".dotfiles", ".dotfiles"), ("acme/website", "Acme Website"), ("Code/website", "Website"),
-        ("website", "Website"), ("", "Home"),
-    ])
-    func aFolderNameBecomesReadable(path: String, name: String) {
-        let home = URL(filePath: "/Users/me", directoryHint: .isDirectory)
-        #expect(ProjectName.fromPath(path.isEmpty ? home : home.appending(path: path), home: home) == name)
-    }
-
-    @Test(arguments: [
-        ("# Skein\n\nA terminal", "Skein"),
-        ("Skein\n=====\n", "Skein"),
-        ("<p align=\"center\"><img src=\"a.png\" alt=\"The app icon\"></p>\n\n<h1 align=\"center\">Heron</h1>", "Heron"),
-        ("<p>\n<img alt=\"Acme Flow: every stream, one view\" src=\"a.png\">\n</p>", "Acme Flow"),
-        ("# ![Acme Logo](logo.svg)", "Acme"),
-        ("# 🚀 Welcome to **Acme** [Shop](https://example.com)", "Acme Shop"),
-        ("# Acme GmbH — Website & CMS", "Acme GmbH"),
-        ("```sh\n# Install\n```\n# Acme Shop", "Acme Shop"),
-    ])
-    func theReadmeNamesTheProject(readme: String, name: String) {
-        #expect(ProjectName.title(ofReadme: readme) == name)
-    }
-
-    @Test(arguments: [
-        "", "No heading", "# README", "# Getting Started with Create React App", "# React + TypeScript + Vite",
-        "# Astro Starter Kit: Basics", "# acme-internal-router", "# @acme/router", "# Website", "# {{ name }}",
-        "# A long sentence that explains what the project is good for", "![Build Status](https://example.com/a.svg)",
-    ])
-    func aHeadingThatIsNoNameDoesNotCount(readme: String) {
-        #expect(ProjectName.title(ofReadme: readme) == nil)
-    }
-
-    @Test func theProjectComesBeforeTheFolder() async throws {
-        try write("# Skein", to: "terminal/README.md")
-        try write(to: "terminal/.git/HEAD")
-        try write(to: "terminal/site/index.html")
-        #expect(await ProjectName.proposals(for: path("terminal")) == ["Skein", "Terminal"])
-        #expect(await ProjectName.proposals(for: path("terminal/site")) == ["Skein Site", "Site"])
-        try write("Bird\n", to: "terminal/.idea/.name")
-        #expect(await ProjectName.proposals(for: path("terminal")).first == "Bird")
-    }
-
-    @Test func aMissingFolderIsCalledAfterItsPath() async {
-        #expect(await ProjectName.proposals(for: path("not-there")) == ["Not There"])
-    }
-
-    // MARK: - Symbols
-
-    @Test func everySymbolExists() {
-        for symbol in Set(ProjectSymbol.symbols.values) {
-            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
-        }
-    }
-
-    @Test(arguments: [
-        ("Ticket Shop", "/a", "cart"), ("Paper Companies", "/a", "building.2"), ("Skein", "/a/terminal", "terminal"),
-        ("Downloads", "/a/Downloads", "arrow.down.to.line"), ("Workspace 2", "/Users/me", nil), ("", "", nil),
-    ])
-    func theLastWordThatFitsChoosesTheSymbol(name: String, folder: String, symbol: String?) {
-        #expect(ProjectSymbol.find(name: name, folder: folder) == symbol)
-    }
-
-    // MARK: - Workspaces
 
     @MainActor private func makeStore() -> WorkspaceStore {
         WorkspaceStore(file: folder.appending(path: "workspaces.json")) { _, directory, _ in

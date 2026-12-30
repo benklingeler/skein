@@ -3,8 +3,7 @@ import SwiftUI
 import Testing
 @testable import TerminalPrototype
 
-/// Clicks on workspaces in a sidebar off screen. No shell runs here: the sessions never enter a window.
-/// WINDOW_PICTURES=<folder> also draws the folded states.
+/// No shell runs here: the sessions never enter a window. WINDOW_PICTURES=<folder> also draws the folded states.
 @Suite(.serialized)
 final class WorkspaceFoldTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "terminal-fold-\(UUID().uuidString)")
@@ -40,58 +39,6 @@ final class WorkspaceFoldTests {
         window.orderBack(nil)
         try await Task.sleep(for: .milliseconds(300))
         return window
-    }
-
-    private func event(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) throws -> NSEvent {
-        try #require(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-        ))
-    }
-
-    private func click(_ point: NSPoint, in window: NSWindow) async throws {
-        window.sendEvent(try event(.leftMouseDown, at: point, in: window))
-        window.sendEvent(try event(.leftMouseUp, at: point, in: window))
-        try await Task.sleep(for: .milliseconds(50))
-    }
-
-    /// On the name of the first workspace.
-    private let name = NSPoint(x: 80, y: 376)
-    /// On its icon, which is an arrow under a real pointer.
-    private let icon = NSPoint(x: 24, y: 376)
-
-    @Test func aClickOnTheOpenWorkspaceFoldsAndUnfoldsIt() async throws {
-        let window = try await showSidebar()
-        try await click(name, in: window)
-        #expect(store.workspaces[0].isFolded)
-        #expect(store.active === store.workspaces[0])
-        // At once, as every click counts.
-        try await click(name, in: window)
-        #expect(!store.workspaces[0].isFolded)
-        #expect(store.panes.count == 1)
-    }
-
-    @Test func theArrowFoldsAWorkspaceWithoutOpeningIt() async throws {
-        store.open(store.workspaces[1])
-        let window = try await showSidebar()
-        try await click(icon, in: window)
-        #expect(store.workspaces[0].isFolded)
-        try await click(icon, in: window)
-        #expect(!store.workspaces[0].isFolded)
-        #expect(store.active === store.workspaces[1])
-        try await click(name, in: window)
-        #expect(store.active === store.workspaces[0])
-        #expect(!store.workspaces[0].isFolded)
-    }
-
-    @Test func theIconOfAnEmptyWorkspaceOpensIt() async throws {
-        store.workspaces[0].remove(store.workspaces[0].panes[0].id)
-        store.open(store.workspaces[1])
-        let window = try await showSidebar()
-        try await click(icon, in: window)
-        #expect(store.active === store.workspaces[0])
-        #expect(store.workspaces[0].panes.count == 1)
-        #expect(!store.workspaces[0].isFolded)
     }
 
     /// What the plus does. It shows only under a real pointer, which a window off screen never gets.

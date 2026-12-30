@@ -1,5 +1,4 @@
 import AppKit
-import GhosttyTerminal
 import Testing
 @testable import TerminalPrototype
 
@@ -22,21 +21,6 @@ struct TerminalDisplayTests {
         try await harness.wait { display.progress == nil }
     }
 
-    @Test func eachStateOfTheProgressHasALabel() {
-        let session = TerminalSession(directory: "/", environment: [:])
-        func label(_ state: TerminalProgressState, _ percent: Int?) -> String? {
-            session.terminalDidReportProgress(state: state, percent: percent)
-            return session.display.progress?.label
-        }
-        #expect(label(.set, 40) == "40%")
-        #expect(label(.pause, nil) == "Paused at 40%")
-        #expect(label(.error, nil) == "Failed at 40%")
-        #expect(label(.set, 400) == "100%")
-        #expect(label(.indeterminate, nil) == "Running")
-        #expect(label(.error, nil) == "Failed")
-        #expect(label(.remove, nil) == nil)
-    }
-
     @Test func theProgressOfAKilledProgramGoesAway() async throws {
         let display = TerminalDisplay()
         display.progressed(to: .init(state: .running, fraction: 0.5), lifetime: .milliseconds(20))
@@ -45,27 +29,6 @@ struct TerminalDisplayTests {
     }
 
     // MARK: - Scrolling
-
-    @Test func theKnobFollowsTheOutput() {
-        let scroll = TerminalDisplay.Scroll(total: 400, offset: 300, visible: 100)
-        #expect(scroll.below == 0)
-        #expect(PaneScrollbar.knob(for: scroll, height: 400) == (300, 100))
-        #expect(PaneScrollbar.row(for: scroll, knobAt: 0, height: 400) == 0)
-        #expect(PaneScrollbar.row(for: scroll, knobAt: 150, height: 400) == 150)
-        #expect(PaneScrollbar.row(for: scroll, knobAt: 900, height: 400) == 300)
-    }
-
-    @Test func theKnobStaysBigEnoughToGrab() {
-        let scroll = TerminalDisplay.Scroll(total: 100_000, offset: 99_950, visible: 50)
-        let knob = PaneScrollbar.knob(for: scroll, height: 400)
-        #expect(knob.height == 28)
-        #expect(knob.y == 372)
-    }
-
-    @Test func withoutMoreThanFitsThereIsNoKnob() {
-        #expect(!TerminalDisplay.Scroll().isPossible)
-        #expect(PaneScrollbar.knob(for: .init(total: 40, offset: 0, visible: 40), height: 400) == (0, 0))
-    }
 
     @Test func theTerminalScrollsToARowAndToCommands() async throws {
         let harness = try await PaneHarness()

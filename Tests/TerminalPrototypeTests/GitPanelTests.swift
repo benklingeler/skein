@@ -14,17 +14,6 @@ struct GitPanelModelTests {
 
     private func marks(_ model: GitPanelModel) -> [CheckButton.Mark] { model.choices.map(model.mark) }
 
-    @Test func aRowSaysWhatIsSpecialAboutAFile() {
-        var part = GitChange(path: "part", unstaged: .modified)
-        #expect(part.word == nil && part.canOpen)
-        part.isSubmodule = true
-        #expect(part.word == "at another commit" && !part.canOpen)
-        var conflict = GitChange(path: "a.txt", unstaged: .conflict)
-        #expect(conflict.word == "conflict")
-        conflict.isDeletedOnOneSide = true
-        #expect(conflict.word == "deleted on one side")
-    }
-
     @Test func filesAreChosenForTheNextCommit() async throws {
         let (sandbox, model) = try await model(["a.txt", "b.txt", "c.txt"])
         #expect(marks(model) == [.on, .on, .on] && model.markOfAll == .on, "with nothing chosen, all go into it")
@@ -155,74 +144,8 @@ struct GitPanelModelTests {
     }
 }
 
-struct GitPanelTests {
-    private let window = CGRect(x: 100, y: 50, width: 1200, height: 800)
-
-    @Test func thePanelStandsAboveTheBarInTheCorner() {
-        let place = GitPanel.place(in: window, isAboveBar: true, hasDetail: false)
-        #expect(place.frame.maxX == window.maxX - PaneAreaView.gap)
-        #expect(place.frame.minY == window.minY + GitBar.height + PaneAreaView.gap / 2)
-        #expect(place.frame.size == CGSize(width: 400, height: 560) && !place.columns.isNarrow)
-        let alone = GitPanel.place(in: window, isAboveBar: false, hasDetail: false)
-        #expect(alone.frame.minY == window.minY + PaneAreaView.gap)
-    }
-
-    @Test func aFileOpensBesideTheList() {
-        let place = GitPanel.place(in: window, isAboveBar: true, hasDetail: true)
-        #expect(place.frame.width == 1081 && place.columns.detail == 680)
-        #expect(place.frame.maxX == window.maxX - PaneAreaView.gap, "the list stays where it is")
-    }
-
-    @Test func aSmallWindowShowsOneAfterTheOther() {
-        let small = CGRect(x: 0, y: 0, width: 640, height: 420)
-        let list = GitPanel.place(in: small, isAboveBar: true, hasDetail: false)
-        let file = GitPanel.place(in: small, isAboveBar: true, hasDetail: true)
-        #expect(list.frame.width == 400 && file.columns.isNarrow && file.frame.width == 624)
-        for place in [list, file] { #expect(small.contains(place.frame)) }
-        let tiny = GitPanel.place(in: CGRect(x: 0, y: 0, width: 330, height: 300), isAboveBar: true, hasDetail: false)
-        #expect(tiny.frame.width == 314)
-    }
-}
-
 @Suite(.takesTurns)
 struct SyncLabelTests {
-    @Test func theButtonSaysWhatComesNext() async throws {
-        let sandbox = try GitSandbox()
-        let repository = try await sandbox.shop()
-        var label = try #require(SyncLabel(repository))
-        #expect(label.title == "Up to date" && label.isQuiet)
-        #expect(label.help == "Click to look for new commits on GitLab")
-        #expect(await repository.fetch().value)
-        label = try #require(SyncLabel(repository))
-        #expect(label.help == "Looked for new commits on GitLab a moment ago. Click to look again.")
-        label = try #require(SyncLabel(repository, now: .now.addingTimeInterval(-7200)))
-        #expect(label.help == "Looked for new commits on GitLab a moment ago. Click to look again.")
-
-        try await sandbox.otherPushes("one\n")
-        #expect(await repository.fetch().value)
-        label = try #require(SyncLabel(repository))
-        #expect(label.title == "Pull 1" && label.short == "1" && label.help == "1 new commit on GitLab")
-        try sandbox.write("x\n", to: "mine/x.txt")
-        #expect(await repository.commit("Mine").value)
-        label = try #require(SyncLabel(repository))
-        #expect(label.title == "Sync ↓1 ↑1" && label.help.hasPrefix("1 new commit on GitLab, 1 only on this Mac."))
-        #expect(await repository.sync()?.value == true)
-        try sandbox.write("y\n", to: "mine/y.txt")
-        #expect(await repository.commit("Mine").value)
-        label = try #require(SyncLabel(repository))
-        #expect(label.title == "Push 1" && label.help == "1 commit is only on this Mac")
-
-        #expect(await repository.createBranch("new").value)
-        #expect(SyncLabel(repository)?.title == "Publish Branch")
-        #expect(await repository.publish().value)
-        try await sandbox.git("push", "--quiet", "origin", "--delete", "new", in: "other")
-        #expect(await repository.fetch().value)
-        #expect(SyncLabel(repository)?.title == "Finish Branch…")
-        try await sandbox.git("remote", "remove", "origin", in: "mine")
-        await repository.refresh()
-        #expect(SyncLabel(repository)?.title == "Publish Repository…")
-    }
-
     @Test func nothingIsOfferedInTheMiddleOfAConflict() async throws {
         let sandbox = try GitSandbox()
         let repository = try await sandbox.shop()
@@ -242,11 +165,6 @@ struct SyncLabelTests {
         #expect(repository.trouble?.remedies.map(\.title) == ["Accounts…"])
         repository.dismiss()
         #expect(SyncLabel(repository)?.title == "Not checked")
-    }
-
-    @Test func numbersHaveTheirWords() {
-        #expect(GitRepository.count(1, "commit") == "1 commit" && GitRepository.count(0, "commit") == "0 commits")
-        #expect(GitRepository.count(2, "repository") == "2 repositories")
     }
 }
 

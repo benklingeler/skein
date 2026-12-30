@@ -10,6 +10,7 @@ CLAUDE.local.md
 build/
 .swiftpm/
 .wrangler/
+.claude/worktrees/
 
 # System
 .DS_Store

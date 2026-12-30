@@ -5,7 +5,7 @@
 | App | [Releases on GitHub](https://github.com/benklingeler/skein/releases), installed with the formula in [homebrew-tap](https://github.com/benklingeler/homebrew-tap/blob/main/Formula/skein.rb) |
 | Website | <https://skein.synode.dev>, static files on Cloudflare Workers. Account and domain are in `wrangler.jsonc` |
 | Version | About Skein in the Skein menu |
-| Logs | On the Mac of the user: Console, process `TerminalPrototype`. No log reaches the maintainer |
+| Logs | On the Mac of the user: Console, process `Skein`. No log reaches the maintainer |
 | Secrets | None in the repository. The release uses the token of its workflow, the website the Cloudflare sign-in of the maintainer |
 | Ask | [benklingeler](https://github.com/benklingeler) |
 

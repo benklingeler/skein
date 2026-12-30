@@ -21,7 +21,7 @@ products=$(xcrun swift build -c release --show-bin-path "$@")
 app=$folder/$name.app
 stage=$(mktemp -d "${TMPDIR:-/tmp}/skein.XXXXXX")/$name.app
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" "$folder"
-cp "$products/TerminalPrototype" "$products/sk" "$stage/Contents/MacOS/"
+cp "$products/Skein" "$products/sk" "$stage/Contents/MacOS/"
 cp Bundle/Info.plist "$stage/Contents/Info.plist"
 if [ "$name" = SkeinTest ]; then
     plutil -replace CFBundleIdentifier -string dev.synode.skein.test "$stage/Contents/Info.plist"
@@ -40,7 +40,7 @@ cp -R "$products/GhosttyKit_GhosttyTerminal.bundle" "$stage/Contents/Resources/"
 plutil -lint -s "$stage/Contents/Info.plist"
 
 # The debug records name the folders of the Mac that built it, and only help there.
-[ "$folder" != build/release ] || strip -S "$stage/Contents/MacOS/TerminalPrototype" "$stage/Contents/MacOS/sk"
+[ "$folder" != build/release ] || strip -S "$stage/Contents/MacOS/Skein" "$stage/Contents/MacOS/sk"
 
 # A development certificate only counts on the Mac of its owner and names their Apple account, so a release has none.
 [ "$folder" = build/release ] ||

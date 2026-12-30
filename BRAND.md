@@ -2,7 +2,7 @@
 
 <img src="docs/icon.png" width="96" alt="The Skein icon">
 
-**Name:** Skein, a flock flying in a V: many sessions, one direction. The bundle ID and the data folder are `dev.synode.skein`. Only the Swift module keeps the first name, `TerminalPrototype`.
+**Name:** Skein, a flock flying in a V: many sessions, one direction. The bundle ID and the data folder are `dev.synode.skein`.
 
 **Mark:** Slipstream, lines of terminal output lifted by a wing you do not see. The middle line is coral: the session that needs you. Lines swell and thin with the space between them and never touch. The mark is the app icon and never appears in the window, where it would read as one more status symbol.
 
@@ -17,7 +17,7 @@
 
 The versions for 16 and 32 points show on Retina displays. Other displays scale the one with 7 lines down, because macOS 27 puts a black frame around pictures that small. macOS also redraws the background of the icon, so check a changed icon in the Finder and the Dock, not only as a file.
 
-**Colors** ([Palette.swift](Sources/TerminalPrototype/Brand/Palette.swift))
+**Colors** ([Palette.swift](Sources/Skein/Brand/Palette.swift))
 
 | Name | Light | Dark | Use |
 |---|---|---|---|
@@ -34,11 +34,11 @@ The versions for 16 and 32 points show on Retina displays. Other displays scale 
 
 The icon uses Paper `#F4F4F1`, Ink `#111315` and a coral of its own, `#FF4B2E`. No gradients, no second accent, and a shadow only under what lies above the window: the hover card, the completion menu with its hint, the search panel and the git panel. All of them stand on Selection with an edge of Line. The colors inside a terminal come from the theme that the user chose. A theme never changes the frame around it. Text has a contrast of at least 4.5 to 1.
 
-**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/TerminalPrototype/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port, the arrow and plus at a workspace and everything about git are the system's own (SF Symbols). The checks of a host have the shapes of a session: spinner, check, triangle, pause.
+**Icons:** the status icons are [Solar](https://www.figma.com/community/file/1166831539721848736) in the Bold style, by 480 Design under CC BY 4.0. [SolarIcon.swift](Sources/Skein/Brand/SolarIcon.swift) holds them, and [Credits.html](Bundle/Credits.html) puts the credit into the About window. Each status has its own shape. Only a finished session keeps its check once you have seen it, and turns from Text to Muted. The spinner, the toolbar, the find bar, the arrow at a port, the arrow and plus at a workspace and everything about git are the system's own (SF Symbols). The checks of a host have the shapes of a session: spinner, check, triangle, pause.
 
-**Hosts:** the marks of GitHub, GitLab and Bitbucket ([HostMark.swift](Sources/TerminalPrototype/Brand/HostMark.swift)) come from [Simple Icons](https://simpleicons.org) and stand in one color, the one of the text beside them. They only say where a repository is, and belong to these companies.
+**Hosts:** the marks of GitHub, GitLab and Bitbucket ([HostMark.swift](Sources/Skein/Brand/HostMark.swift)) come from [Simple Icons](https://simpleicons.org) and stand in one color, the one of the text beside them. They only say where a repository is, and belong to these companies.
 
-**Project icons** ([WorkspaceIcon.swift](Sources/TerminalPrototype/UI/WorkspaceIcon.swift)): a workspace shows the icon of its project, the only place for colors that are not ours. It is a square with round corners, 20 points in the list and 28 in the rail. A drawing without a background gets a white or black one, whichever shows it. Without an icon, a symbol of the system that fits the name stands on a neutral square ([ProjectSymbol.swift](Sources/TerminalPrototype/Model/ProjectSymbol.swift)), or the first letters if none fits. No symbol there looks like a status. In the rail, a folded workspace carries its state or its number of terminals on the lower right corner, with a gap of 2 points around it.
+**Project icons** ([WorkspaceIcon.swift](Sources/Skein/UI/WorkspaceIcon.swift)): a workspace shows the icon of its project, the only place for colors that are not ours. It is a square with round corners, 20 points in the list and 28 in the rail. A drawing without a background gets a white or black one, whichever shows it. Without an icon, a symbol of the system that fits the name stands on a neutral square ([ProjectSymbol.swift](Sources/Skein/Model/ProjectSymbol.swift)), or the first letters if none fits. No symbol there looks like a status. In the rail, a folded workspace carries its state or its number of terminals on the lower right corner, with a gap of 2 points around it.
 
 **Type:** SF Pro for the window, JetBrains Mono (built into Ghostty) for the terminals. Semibold for names of workspaces and the title, regular for the rest.
 

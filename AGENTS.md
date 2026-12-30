@@ -15,7 +15,7 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 
 ## Structure
 
-- `Sources/TerminalPrototype`: the app. The module still has its first name. `Engine` is the only folder that may import the Ghostty package.
+- `Sources/Skein`: the app. `Engine` is the only folder that may import the Ghostty package.
 - `Sources/sk`: the command. `Sources/SkeinLink`: what the app and the command say to each other, without any UI.
 - `Bundle/agents`: hooks and the skill for each agent. `Bundle/shell`: what the terminals add to zsh, bash and fish. Both are copied into the app as they are.
 - `site`: plain HTML, CSS and JavaScript without a build step. The window pictures in `site/images` are drawn by a test.

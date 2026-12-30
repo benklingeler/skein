@@ -15,7 +15,7 @@ The setup downloads the engine and turns on two Git hooks. One checks the commit
 
 `scripts/dev.sh` builds and opens `build/SkeinTest.app`, which runs beside Skein with data of its own, to try a change. Start it from there: macOS refuses notifications to an app in the temporary folder. `scripts/bundle.sh` builds `build/Skein.app`.
 
-The Swift module still has the first name of the app, `TerminalPrototype`. `Sources/TerminalPrototype/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar. [AGENTS.md](AGENTS.md) lists the rules and traps, for people as much as for coding agents.
+`Sources/Skein/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar. [AGENTS.md](AGENTS.md) lists the rules and traps, for people as much as for coding agents.
 
 ## Before a commit
 

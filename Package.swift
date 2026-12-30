@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "TerminalPrototype",
+    name: "Skein",
     platforms: [.macOS("15.0")],
     dependencies: [
         .package(url: "https://github.com/Lakr233/libghostty-spm", exact: "2.2.2026122402"),
     ],
     targets: [
         .executableTarget(
-            name: "TerminalPrototype",
+            name: "Skein",
             dependencies: [
                 "SkeinLink",
                 .product(name: "GhosttyKit", package: "libghostty-spm"),
@@ -22,8 +22,8 @@ let package = Package(
         // What the app and the sk command say to each other.
         .target(name: "SkeinLink"),
         .testTarget(
-            name: "TerminalPrototypeTests",
-            dependencies: ["TerminalPrototype", "SkeinLink"],
+            name: "SkeinTests",
+            dependencies: ["Skein", "SkeinLink"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
     ],

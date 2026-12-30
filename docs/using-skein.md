@@ -6,7 +6,7 @@ Skein starts with one workspace for your home folder. New Workspace at the botto
 
 Click a workspace to open it. Click the open one to fold its terminals away, and again to show them. The arrow that takes the place of the icon under the pointer folds any workspace without opening it. A folded workspace shows how many terminals it has and whether an agent needs you or has finished in one of them. Rest the pointer on a workspace and click the plus to start a terminal in its folder.
 
-Right-click a workspace to rename it, choose its folder or close it. Its first terminal starts in that folder. Rename Workspace and Close Workspace are in the Shell menu too, for the open one. Cmd+W closes a terminal, and in a workspace without any it closes the workspace.
+Right-click a workspace to rename it, choose its folder or close it. Its first terminal starts in that folder. Rename Workspace and Close Workspace are in the Shell menu too, for the open one. Cmd+W closes a terminal, and in a workspace without any it closes the workspace. The last workspace of a window stays.
 
 A new workspace takes its name from the project in its folder: the title of the README, else the name of the folder in a readable form, so `ticket-shop` becomes "Ticket Shop". Folders such as `website` get the project in front. If another workspace has that name, the new one is called after its folder or gets a number.
 
@@ -14,7 +14,7 @@ A name that you gave a workspace stays when you choose another folder. In the li
 
 A workspace shows the icon of the project in its folder: a favicon, app icon or logo, such as `public/favicon.svg` or `AppIcon.icns`. To choose another one, put it at `.idea/icon.svg` or `.idea/icon.png`, where JetBrains editors look too. Skein looks when it starts and when the folder of the workspace changes. Without an icon you see a symbol that fits the name, such as a cart for "Ticket Shop", or else the first letters.
 
-A terminal is called after its program or folder. In the sidebar, a folder inside the one of the workspace stands without the path to it. Double-click it in the sidebar to give it a name of your own, which stays until you empty the field. Drag tabs and workspaces to put them in another order, also from one workspace into another. Drag an empty place in the sidebar to move the window. Shift+Cmd+T opens what you closed last, up to 20 terminals and workspaces back, with its folder, name and output. An agent session continues, other programs are not started again.
+A terminal is called after its program or folder. In the sidebar, a folder inside the one of the workspace stands without the path to it. Double-click it in the sidebar to give it a name of your own, which stays until you empty the field. Drag tabs and workspaces to put them in another order, also from one workspace into another. Drag an empty place in the sidebar to move the window. Shift+Cmd+T opens what you closed last, up to 20 terminals and workspaces back until you quit, with its folder, name and output. An agent session continues, other programs are not started again.
 
 Right-click a terminal in the sidebar to rename it, show its folder in the Finder, copy the path of the folder or close the terminal.
 
@@ -84,7 +84,7 @@ Skein uses the first of `claude`, `codex`, `gemini` and `ollama` that it finds, 
 
 Return puts a command into the terminal without running it. Cmd+Backspace takes one out of the history.
 
-Skein keeps its own list of the last 10,000 commands in a file that only you can read. What your zsh leaves out with `HISTORY_IGNORE` or `HIST_IGNORE_SPACE` is left out here too, and so is what bash leaves out with `HISTIGNORE` or `ignorespace`. The Commands page of the settings clears the list or keeps it only until you quit.
+Skein keeps its own list of the last 10,000 commands in a file that only you can read. What your zsh leaves out with `HISTORY_IGNORE` or `HIST_IGNORE_SPACE` is left out here too, and so is what bash leaves out with `HISTIGNORE` or `ignorespace`. The Commands page of the settings clears the list. If you turn off "Keep commands after quitting" there, new commands stay out of the file, but what it already holds remains until you clear the list.
 
 A snippet is a command with a name. Write `{{host}}` for a part that changes, and Skein asks for it each time. Save as Snippet in the Command menu starts one from the line you are typing, or from the last command.
 
@@ -225,6 +225,6 @@ Closing a terminal, a workspace or a window, or quitting, asks first while an ag
 
 Windows, tabs, splits, folders and agent sessions come back. A session shows as "Paused" and continues when you open its tab, for example with `claude --resume`, so many sessions do not start at once. Options from the first start, such as `--model`, are not passed again. Other programs are not started again.
 
-The last 2,000 lines of output come back above the new prompt, in terminals with zsh, bash or fish. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
+The last 2,000 lines of output come back above the new prompt, in terminals with zsh, bash or fish. An agent session shows its conversation again itself. Skein saves them when it quits, in files that only you can read, and deletes each one once it shows again. The Terminal page of the settings turns this off.
 
 If the file with the saved workspaces cannot be read, Skein says so, keeps it under a new name and starts with a new workspace.

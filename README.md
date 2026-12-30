@@ -40,6 +40,16 @@ This installs the finished app, for Apple silicon and Intel. `brew upgrade skein
 
 In Skein, choose **Install sk and Agent Hooks** in the Skein menu. This connects your [agents](#agents) and links the `sk` command into `~/.local/bin`. Claude Code works in a Skein terminal without it.
 
+### Remove it
+
+Run `sk uninstall` while the app is still there, because the command is part of it. If you entered a token for GitHub or GitLab, remove that account in the settings, which takes the token out of the keychain. Then quit Skein:
+
+```bash
+brew uninstall skein
+```
+
+Your workspaces and history stay in `~/Library/Application Support/dev.synode.skein` until you delete that folder. [Files](docs/agents.md#files) says what is in it.
+
 ### Build it yourself
 
 You need Xcode 26 or later.

@@ -90,7 +90,7 @@ struct OtherAppsTests {
 
     @Test func theServicesInTheBundleExist() throws {
         let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appending(path: "Bundle/Info.plist")
+            .deletingLastPathComponent().deletingLastPathComponent().appending(path: "Bundle/Info.plist")
         let info = try #require(NSDictionary(contentsOf: file))
         let services = try #require(info["NSServices"] as? [[String: Any]])
         #expect(services.count == 2)

@@ -20,7 +20,7 @@ final class PaneHarness {
     nonisolated static let bashScript = repository.appending(path: "Bundle/shell/skein.bash")
     nonisolated static let fishScript = repository.appending(path: "Bundle/shell/skein.fish")
     private nonisolated static let repository = URL(filePath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     nonisolated static let plugin = agents.appending(path: "claude/plugins/skein")
     /// The sk command that was built with the tests.
     nonisolated static let command = Bundle(for: PaneHarness.self).bundleURL.deletingLastPathComponent().appending(path: "sk")

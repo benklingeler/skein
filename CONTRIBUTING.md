@@ -13,9 +13,9 @@ scripts/dev.sh
 
 The setup downloads the engine and turns on two Git hooks. One checks the commit message, the other uses Gitleaks to look for keys and tokens in what you commit.
 
-`scripts/dev.sh` builds and opens `build/SkeinTest.app`, which runs beside Skein with data of its own, to try a change. Start it from there: macOS refuses notifications to an app in the temporary folder. `scripts/bundle.sh` builds `build/Skein.app`.
+`scripts/dev.sh` builds and opens `build/SkeinTest.app`, which runs beside Skein with data of its own, to try a change.
 
-`Sources/Skein/Engine` is the only code that uses the engine package, [libghostty-spm](https://github.com/Lakr233/libghostty-spm), which is pinned to an exact version. `Sources/sk` is the command, and `Bundle/agents` holds the hooks. [How the status works](docs/agents.md#how-the-status-works) explains the way from an agent to the sidebar. [AGENTS.md](AGENTS.md) lists the rules and traps, for people as much as for coding agents.
+[AGENTS.md](AGENTS.md) lists the commands, the structure, the rules and the traps, for people as much as for coding agents. The engine is [libghostty-spm](https://github.com/Lakr233/libghostty-spm), pinned to an exact version.
 
 ## Before a commit
 
@@ -24,10 +24,6 @@ scripts/check.sh
 ```
 
 This runs the linters, checks the paths in the documents, and runs all tests. `scripts/test.sh` runs the tests alone, and `scripts/test.sh --filter SplitTreeTests` one suite. Six suites run only when asked: `LiveClaudeTests` starts short Haiku sessions with your account, `LiveGeminiTests` a Gemini session, `WindowPictureTests` saves pictures of every sidebar state, `GitPictureTests` of everything about git, `MotionPictureTests` of the way between two states, and `SitePictureTests` draws the pictures of the website. The first lines of each file show the command.
-
-If a change is visible in the window, draw the pictures with `WindowPictureTests` or `GitPictureTests` in light and dark, and keep to [BRAND.md](BRAND.md).
-
-The tests for git work with real repositories in temporary folders, see `GitSandbox`. Folders and a stub stand in for GitHub and GitLab, so no test reads your accounts, your settings of git or your keychain. Keep it that way in new ones.
 
 ## Commits
 

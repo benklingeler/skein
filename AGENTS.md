@@ -17,6 +17,7 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 
 - `Sources/Skein`: the app. `Engine` is the only folder that may import the Ghostty package.
 - `Sources/sk`: the command. `Sources/SkeinLink`: what the app and the command say to each other, without any UI.
+- `Tests/SkeinTests`: the same folders as the app. `Support` holds what stands in for repositories, hosts and terminals, `Pictures` the suites that draw.
 - `Bundle/agents`: hooks and the skill for each agent. `Bundle/shell`: what the terminals add to zsh, bash and fish. Both are copied into the app as they are.
 - `site`: plain HTML, CSS and JavaScript without a build step. The window pictures in `site/images` are drawn by a test.
 - [docs/agents.md](docs/agents.md) explains the way from an agent to the sidebar.
@@ -25,7 +26,7 @@ A Mac terminal that shows which coding agent needs you: a Swift app with Ghostty
 
 - Everything visible follows [BRAND.md](BRAND.md). Coral only ever means that the user is needed.
 - Hooks stay silent and never fail outside Skein or when the app is gone, because they run inside the sessions of other programs.
-- Tests never read the accounts, Git settings, keychain or shell history of whoever runs them. `GitSandbox`, `FakeHost` and `PaneHarness` stand in for them.
+- Tests never read the accounts, Git settings, keychain or shell history of whoever runs them. `GitSandbox` makes real repositories in a temporary folder, `FakeHost` answers for GitHub and GitLab, and `PaneHarness` runs a shell that keeps its history in a folder of its own.
 - The Swift code is laid out by hand, up to 120 characters a line. Do not run `swift format` over it; `scripts/lint.sh` checks only its rules, not its layout.
 - Commits follow Conventional Commits, because changelog and version come from them. The scope `site` stays out of the changelog of the app.
 - Never edit by hand: released parts of `CHANGELOG.md`, the two versions in `Bundle/Info.plist`, `Package.resolved`, `Bundle/AppIcon.icns`, the banners in `docs` and the pictures in `site/images`.

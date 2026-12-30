@@ -120,8 +120,8 @@ final class AppWindowsTests {
         defer { close(windows) }
         let first = try #require(windows.current)
         first.newWindow(nil)
-        weak var closing = windows.current
-        weak var pane = closing?.store.panes.first
+        weak let closing = windows.current
+        weak let pane = closing?.store.panes.first
         let id = try #require(pane?.id)
         #expect(pane != nil)
 

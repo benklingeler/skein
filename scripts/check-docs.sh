@@ -1,5 +1,6 @@
 #!/bin/sh
-# Fails if a document links to a file that is gone, or names a path or script of this repository that is gone.
+# Fails if a document links to a file that is gone, or names a path, a Swift file or a test suite of this repository
+# that is gone.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -21,6 +22,12 @@ dead=$(
                 [ -d "${path%%/*}" ] || continue
                 [ -e "$path" ] || git check-ignore -q "$path" || echo "$document: $path"
             done || true
+
+        # A Swift file or a suite by its name alone.
+        grep -oE '[A-Za-z0-9+]+(\.swift|Tests)\b' "$document" | sort -u | while read -r name; do
+            [ -d "Tests/$name" ] || [ -n "$(git ls-files --cached --others --exclude-standard "*/$name" "*/$name.swift")" ] ||
+                git grep --untracked -qwE "(struct|class) $name" -- Tests || echo "$document: $name"
+        done || true
     done
 )
 [ -z "$dead" ] || { printf 'Gone, but still in the documents:\n%s\n' "$dead" >&2; exit 1; }
